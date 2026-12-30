@@ -16,6 +16,8 @@ import {revised} from './paper.js';
 
 import {scenery} from './skyline.js';
 import {guestEntry,gameTicket,countdown} from './room.js';
+import {nextButton,gameChanges} from './circuit.js';
+import {journal,flagJournal,rewardLink} from './journal.js';
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
@@ -182,14 +184,16 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.8.0';
-bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
-let updatePending='',reloading=false,retryInvite='';
+const RELEASE='2.9.0';
+$('journal').onclick=()=>journal(showDialog);
+bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen);flagJournal()}});
+let updatePending='',reloading=false,retryInvite=null;
 function restartIfReady(){
   if(!updatePending||reloading||document.hidden)return;
   // Пока гость ещё не нажал «Войти», можно обновиться без потери приглашения.
-  const invite=current?.invite||retryInvite;
-  const waiting=current?.kind==='net'&&!current.host&&!current.playing&&
+  const invite=current?.invite||retryInvite?.code;
+  const game=current?.inviteGame||retryInvite?.id;
+  const waiting=current?.kind==='net'&&!current.host&&!current.playing&&!current.joining&&
     roomFormat.test(invite)&&$('room-input')?.value===invite;
   if(current&&!waiting)return;
   try{
@@ -202,7 +206,7 @@ function restartIfReady(){
   }catch{}
   if(roomFormat.test(invite)){
     const url=new URL(location.href);
-    url.hash='room='+invite+'&game='+chosen;
+    url.hash='room='+invite+(ids.includes(game)?'&game='+game:'');
     history.replaceState(null,'',url);
   }
   reloading=true;
@@ -237,7 +241,8 @@ async function saveOffline() {
       }
       if(updatePending===e.data.version)return;
       updatePending=e.data.version;
-      if(current)notify('Новая версия готова. Обновим при выходе в меню.');
+      if(current&&!current.playing)notify('Новая версия готова. Обновим при выходе в меню.');
+      if(current?.playing&&$('exit-update'))$('exit-update').hidden=false;
       restartIfReady();
     });
   async function refresh(){
@@ -295,6 +300,8 @@ function screen(view) {
   for (const section of document.querySelectorAll('.view')) section.hidden=section.id!==view;
   $('install').hidden=!['home','library'].includes(view);
   $('fast').hidden=view!=='library';
+  $('journal').hidden=view!=='library';
+  if(view==='library')flagJournal();
   document.body.dataset.view=view;
   lockField(view==='game');
   document.title=(view==='library'?'Игры для двоих':games[chosen][0])+' · Вдвоём';
@@ -325,9 +332,10 @@ function loading(title, hint) { step(title,hint,'<div class="spinner" role="stat
 function clear() {
   const ctx=current;
   current=null;
-  retryInvite='';
+  retryInvite=null;
   stopScan();
   if(ctx) {
+    ctx.switcher?.reset();
     ctx.cancelCountdown?.();
     ctx.stopAward?.();
     stopReplay(ctx);
@@ -357,6 +365,7 @@ function fail(ctx, why) {
   if (ctx!==current||ctx.detached) return;
   // После финала итог и повтор уже полностью доступны на этом устройстве.
   if(ctx.link&&ctx.playing&&ctx.match.finished){
+    ctx.switcher?.reset();
     ctx.detached=true;
     ctx.ready=ctx.stale=false;
     clearInterval(ctx.tick);
@@ -377,14 +386,14 @@ function fail(ctx, why) {
   const wasConnected=ctx.playing;
   const near=ctx.kind==='near';
   clear();
-  if(!wasConnected&&ctx.kind==='net'&&!ctx.host)retryInvite=ctx.invite;
+  if(!wasConnected&&ctx.kind==='net'&&!ctx.host)retryInvite={code:ctx.invite,id:ctx.inviteGame};
   step(wasConnected?'Партия завершена':'Нет соединения',why,`
     <button id="retry" class="btn primary">${icon('again')}${ctx.host?'Создать заново':'Повторить вход'}</button>
     ${near?'<button id="try-paper" class="btn">По QR без сети</button><button id="switch-mode" class="btn">Играть онлайн</button>':''}
     <button id="instead" class="link">Играть на одном экране</button>`);
   $('instead').hidden=chosen==='hockey';
   if(near)$('try-paper').hidden=chosen==='hockey';
-  $('retry').onclick=()=>begin(ctx.kind,ctx.host,ctx.invite);
+  $('retry').onclick=()=>begin(ctx.kind,ctx.host,ctx.invite,null,[],ctx.inviteGame);
   if (near) $('switch-mode').onclick=()=>home('net');
   if (near) $('try-paper').onclick=()=>home('paper');
   $('instead').onclick=()=>begin('single',true);
@@ -540,7 +549,14 @@ function enterRoom(ctx,invite){
   guestEntry(invite,ctx.inviteGame,{
     step,
     track:fn=>{stopCamera=fn},
-    join:code=>{if(ctx!==current)return;ctx.invite=code;startOnline(ctx,code)}
+    join:(code,id)=>{
+      if(ctx!==current)return;
+      ctx.joining=true;
+      ctx.invite=code;
+      ctx.inviteGame=id;
+      if(id)selectTitle(id);
+      startOnline(ctx,code);
+    }
   });
 }
 function shareRoom(ctx,id) {
@@ -601,7 +617,8 @@ function deliver(ctx,attempt=1) {
   return true;
 }
 function send(ctx,obj) {
-  if(ctx.kind!=='net' || !['move','text','again'].includes(obj.type)) return transmit(ctx,obj);
+  if(ctx.leg)obj={...obj,leg:ctx.leg};
+  if(ctx.kind!=='net' || !['move','text','again','next'].includes(obj.type)) return transmit(ctx,obj);
   if(obj.type==='text' && ctx.queue.length>=24) {
     notify('Подождите, пока друг получит предыдущие сообщения.');
     return false;
@@ -614,7 +631,7 @@ function ping(ctx) {
   const n=++ctx.num;
   ctx.sent.set(n,performance.now());
   if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
-  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size,rules:26});
+  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size,rules:26,change:1});
 }
 function connected(ctx) {
   if(ctx.ready||ctx.detached) return;
@@ -622,6 +639,11 @@ function connected(ctx) {
   ctx.ready=true;
   loading('Проверяем связь','Ждём ответ от второго устройства…');
   ctx.sent=new Map(); ctx.num=0; ctx.echoes=0; ctx.last=performance.now();
+  watchLink(ctx);
+  deadline(ctx,14500,ctx.kind==='near'?LOCAL_FAIL:CLOUD_FAIL);
+  ping(ctx);
+}
+function watchLink(ctx){
   const interval=ctx.kind==='net'?8500:2500;
   ctx.tick=setInterval(()=>{
     if (ctx!==current) return;
@@ -637,8 +659,6 @@ function connected(ctx) {
     }
     ping(ctx);
   },interval);
-  deadline(ctx,14500,ctx.kind==='near'?LOCAL_FAIL:CLOUD_FAIL);
-  ping(ctx);
 }
 document.addEventListener('visibilitychange',()=>{
   const ctx=current;
@@ -664,6 +684,7 @@ function receive(ctx,data) {
       selectTitle(m.game);
       ctx.match=new Match(m.game,m.seed);
     }
+    ctx.canChange=m.change===1;
     ctx.heard=true;
     send(ctx,{type:'pong',n:m.n,side:ctx.side});
     if (ctx===current && ctx.echoes && !ctx.playing) play(ctx);
@@ -681,7 +702,7 @@ function receive(ctx,data) {
   }
   if (!ctx.playing) return;
   if(m.type==='live'){
-    if(ctx.match.id==='hockey'&&!ctx.match.finished)ctx.hockeyReceive?.(m.payload);
+    if(ctx.match.id==='hockey'&&!ctx.match.finished&&(m.leg??0)===(ctx.leg??0))ctx.hockeyReceive?.(m.payload);
     return;
   }
   if(ctx.kind==='net'){
@@ -693,7 +714,7 @@ function receive(ctx,data) {
       }
       return;
     }
-    if(!['move','again','text'].includes(m.type) || !Number.isSafeInteger(m.order) ||
+    if(!['move','again','text','next'].includes(m.type) || !Number.isSafeInteger(m.order) ||
        m.order<1 || m.order>ctx.inOrder+1) return;
     if(!transmit(ctx,{type:'ack',order:m.order}) || m.order<=ctx.inOrder) return;
     ctx.inOrder=m.order;
@@ -701,8 +722,12 @@ function receive(ctx,data) {
   if(m.type==='text' && typeof m.body==='string' && m.body.length<=160 && m.body.trim()) {
     pushChat(ctx,m.body,false); return;
   }
+  // Сначала подтверждаем доставку, потом проверяем, к какой игре относится ход.
+  if((m.leg??0)!==(ctx.leg??0))return;
+  if(m.type==='next'){ctx.switcher?.receive(m);return}
   if (m.type==='move' || m.type==='again') {
     if (ctx.match.apply(m,1-ctx.side)) {
+      if(m.type==='again')ctx.switcher?.reset();
       if(m.type==='again'&&ctx.review)notify('Друг предлагает реванш');
       paint(ctx);
     }
@@ -728,6 +753,36 @@ $('meter').onclick=()=>{
   $('ping').onclick=()=>{ $('diagnosis').textContent='Отправляем запрос…'; ping(ctx); };
 };
 
+// Новая игровая сессия сохраняет транспорт и очередь с подтверждениями.
+// Обработчики жестов, локальный таймер и повтор остаются у старой доски.
+function changeGame(old,id,seed){
+  if(old!==current||!old.match.finished||old.detached||old.paper)return;
+  if(!old.link){
+    selectTitle(id);
+    begin(old.kind,old.host);
+    return;
+  }
+  old.stopAward?.();
+  old.hockeyStop?.();
+  stopReplay(old);
+  clearInterval(old.tick);
+  clearTimeout(old.flipTimer);
+  clearTimeout(old.deliveryTimer);
+  old.closed=true;
+  const ctx=current={
+    match:new Match(id,seed),leg:(old.leg||0)+1,canChange:true,
+    local:false,training:false,host:old.host,side:old.side,kind:old.kind,
+    messages:old.messages,link:old.link,ready:true,heard:true,echoes:old.echoes,
+    rtt:old.rtt,last:performance.now(),num:old.num,sent:new Map(),
+    queue:old.queue,outOrder:old.outOrder,inOrder:old.inOrder
+  };
+  ctx.link.events=callbacks(ctx);
+  selectTitle(id);
+  watchLink(ctx);
+  if(ctx.queue.length)ctx.deliveryTimer=setTimeout(()=>deliver(ctx,2),3800);
+  play(ctx);
+  ping(ctx);
+}
 function play(ctx) {
   clearTimeout(ctx.deadline);
   ctx.playing=true;
@@ -739,7 +794,8 @@ function play(ctx) {
   $('single-label').textContent=ctx.training?'Тренировка · '+(ctx.hard?'Сильный':'Лёгкий'):ctx.paper?'По QR':'Один экран';
   $('exchange').hidden=!ctx.paper;
   const id=ctx.match.id;
-  ctx.sendLive=payload=>{if(ctx===current&&id==='hockey'&&!ctx.stale)transmit(ctx,{type:'live',payload})};
+  ctx.switcher=gameChanges(ctx,{dialog:showDialog,send,notify,current:()=>current,change:changeGame});
+  ctx.sendLive=payload=>{if(ctx===current&&id==='hockey'&&!ctx.stale)transmit(ctx,{type:'live',payload,leg:ctx.leg||0})};
   $('playing').textContent=games[id][0];
   $('game').style.setProperty('--tile',colors[id]);
   $('board').setAttribute('aria-label',games[id][0]+', игровое поле');
@@ -767,9 +823,9 @@ $('undo').onclick=()=>{
   const target=ctx.local?m.seq-1:ctx.checkpoints[ctx.checkpoints.length-1];
   const restored=rewind(m,target);
   if(!restored)return;
-  if(ctx.local&&!target&&ctx.saved)device.discard(m.id);
+  if(ctx.local)device.trackUndo(m,restored);
   begin(ctx.kind,ctx.host,'',restored,ctx.checkpoints.slice(0,-1));
-  device.feedback('move');
+  device.feedback('move',m.id);
 };
 function scheduleBot(ctx){
   const m=ctx.match;
@@ -794,12 +850,13 @@ function paint(ctx) {
   }
   const changed=ctx.key!==m.round+'/'+m.seq;
   if(changed){
-    if(ctx.tape&&modal.open&&$('dialogbody').querySelector('.round-report'))modal.close();
+    if(ctx.tape&&modal.open&&$('dialogbody').querySelector('.round-report,.journal-view,.medal-detail,.pick-next'))modal.close();
     ctx.tape=null;
     if(ctx.training)observe(m,ctx.brain,(1-ctx.side)^m.x);
-    if(ctx.local)ctx.saved=m.seq>0&&device.saveLocal(m);
-    if(ctx.key!==undefined&&m.seq)device.feedback(m.finished?'result':id==='hockey'?'goal':'move');
+    if(ctx.local)device.syncLocal(ctx);
+    if(ctx.key!==undefined&&m.seq)device.feedback(m.finished?'result':id==='hockey'?'goal':'move',id);
     if(m.finished)device.complete(ctx);
+    else {ctx.recorded=undefined;ctx.earned=[]}
   }
   const active=m.finished?(m.winner===null?-1:m.winner^m.x):id==='hockey'?-1:m.turn;
   $('game').dataset.active=String(active);
@@ -872,7 +929,9 @@ function showTotals(ctx){
   if(!m.finished||ctx!==current)return;
   const tape=ctx.tape??=timeline(m);
   const names=[$('redname').textContent,$('mintname').textContent];
-  showDialog('Итоги партии',reportCard(m,tape,names,$('turn').textContent));
+  showDialog('Итоги партии',reportCard(m,tape,names,$('turn').textContent)+rewardLink(ctx.earned)+(ctx.switcher?nextButton(ctx):''));
+  if($('earned-now'))$('earned-now').onclick=()=>journal(showDialog,ctx.earned[0],()=>{if(ctx===current&&m.finished)showTotals(ctx)});
+  if($('next-game'))$('next-game').onclick=ctx.switcher.choose;
   if(tape.playable)$('review').onclick=()=>{
     if(ctx!==current||ctx.tape!==tape)return;
     modal.close();
@@ -888,6 +947,7 @@ function showTotals(ctx){
   };
 }
 $('totals').onclick=()=>showTotals(current);
+modal.addEventListener('close',()=>current?.switcher?.closed());
 function stopReplay(ctx){
   if(!ctx.review)return;
   clearTimeout(ctx.review.timer);
@@ -960,6 +1020,7 @@ $('seek').oninput=e=>stepTape(Number(e.target.value));
 $('end-tape').onclick=()=>{if(current?.review)finishReplay(current)};
 $('again').onclick=()=>{
   const ctx=current, m=ctx.match;
+  if(ctx.switcher?.busy){ctx.switcher.choose();return}
   if(ctx.review||!m.finished)return;
   if(ctx.detached){home();return}
   if(ctx.paper&&!ctx.paper.readyForRematch())return;
@@ -976,12 +1037,15 @@ $('leave').onclick=()=>{
   const ctx=current;
   if(ctx.review){finishReplay(ctx);return}
   if(ctx.detached){home();return}
-  const note=ctx.training?'Тренировка завершится. Сохранённая игра на двоих останется на месте.':
-    ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
-    ctx.match.finished?'Результат записан. Вы можете остаться и сыграть ещё раз.':
+  const note=ctx.match.finished?
+    (ctx.recorded===false?'Не удалось записать результат на этом устройстве.':'Результат записан. Вы можете остаться и сыграть ещё раз.')+(ctx.saveIssue?' '+ctx.saveIssue:''):
+    ctx.saveIssue?ctx.saveIssue:
+    ctx.training?'Тренировка завершится. Сохранённая игра на двоих останется на месте.':
+    ctx.local&&ctx.saved?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
     ctx.local?'Незавершённая партия не сохранится.':'Соединение с другом закроется. Продолжить эту партию не получится.';
   showDialog('Выйти из игры?',`
     <p>${note}</p>
+    <p id="exit-update" class="hint" ${updatePending?'':'hidden'}>При выходе в меню приложение обновится автоматически.</p>
     <button class="btn primary" id="stay">Остаться</button>
     <button class="btn" id="quit">Выйти в меню</button>`);
   $('stay').onclick=()=>modal.close();
@@ -1047,8 +1111,19 @@ $('talk').onclick=()=>{
 function handleLink() {
   const params=new URLSearchParams(location.hash.slice(1));
   const code=params.get('room');
-  if(!code || !roomFormat.test(code)) return;
+  if(code===null)return;
   history.replaceState(null,'',location.pathname+location.search);
+  if(!roomFormat.test(code)){
+    notify('Приглашение неполное. Попросите друга прислать полную ссылку.');
+    return;
+  }
+  if(current?.kind==='net'&&!current.host&&!current.playing&&$('room-input')){
+    current.invite=code;
+    current.inviteGame=ids.includes(params.get('game'))?params.get('game'):'';
+    if(current.inviteGame)selectTitle(current.inviteGame);
+    enterRoom(current,code);
+    return;
+  }
   if(current) {notify('Выйдите из текущей игры перед входом по ссылке');return;}
   if(ids.includes(params.get('game')))selectTitle(params.get('game'));
   choose('net');
@@ -1056,7 +1131,13 @@ function handleLink() {
 }
 window.addEventListener('hashchange',handleLink);
 window.addEventListener('pagehide',()=>{ if (current) clear(); });
-window.addEventListener('pageshow',e=>{ if(e.persisted && !current) screen('library'); });
+function syncLibrary(){
+  catalog();showDetails(chosen);flagJournal();
+}
+window.addEventListener('storage',e=>{
+  if(!current&&(e.key===null||/^vd\.(save1\.|autosave|recent|favorites|profile1|seenMedals|scores|training\.)/.test(e.key)))syncLibrary();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!current){syncLibrary();screen('library')}});
 catalog();selectTitle('run');screen('library');choose('near');
 handleLink();
 saveOffline();

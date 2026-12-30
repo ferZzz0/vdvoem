@@ -1,4 +1,5 @@
 import {orbitalScene} from './orbit.js';
+import {feedback} from './personal.js';
 
 const duration=16.3,showTitle=13.05,fullTitle=13.86,stillFrame=3.4;
 
@@ -35,9 +36,11 @@ export function celebrate(ctx,team,name,calm){
   stage.querySelector('p').textContent=name+' · Раунд '+(round+1);
   layer.querySelector('.award-skip').onclick=stop;
   let frame=0,timer=0,stopped=false,ready=false,start=0,last=-100,height=0,draw=null;
+  let stopAudio;
   function stop(event){
     if(stopped)return;
     stopped=true;
+    stopAudio?.();
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     removeEventListener('resize',align);
@@ -73,6 +76,7 @@ export function celebrate(ctx,team,name,calm){
     frame=requestAnimationFrame(tick);
   }
   function wake(){
+    if(document.hidden&&layer.isConnected){stopAudio?.();return}
     if(!ready||stopped||layer.isConnected)return;
     if(ctx.closed||!ctx.match.finished||ctx.match.round!==round||ctx.review){stop();return}
     if(document.hidden||modal.open)return;
@@ -85,6 +89,7 @@ export function celebrate(ctx,team,name,calm){
     start=performance.now();
     draw=orbitalScene(canvas,team);
     if(!draw){canvas.hidden=true;calm=true;layer.classList.add('calm')}
+    if(!calm)stopAudio=feedback('orbit');
     timer=setTimeout(stop,Math.max(0,(calm?5400:duration*1000)-(performance.now()-start)));
     if(calm)paint(stillFrame);
     else frame=requestAnimationFrame(tick);

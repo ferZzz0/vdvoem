@@ -116,7 +116,8 @@ export function guestEntry(invite,game,{step,join,track}){
     e.preventDefault();
     const result=readInvitation(input.value);
     if(!result){showError('Нужна полная ссылка или код из 32 символов. Скопируйте приглашение ещё раз.');return}
-    closeCamera();join(result.code);
+    const id=result.id||(result.code===scanned?.code?scanned.id:'')||(result.code===invite?game:'');
+    closeCamera();join(result.code,id);
   };
   update();
 }

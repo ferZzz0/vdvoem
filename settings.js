@@ -42,7 +42,7 @@ function trainingResults(){
 }
 
 export function bindSettings({showDialog,changed,version,resume}){
-  const options=[['sounds','Звуки игры','Ходы, голы и сообщения'],['still','Меньше движения','Отключить декоративные анимации'],['autosave','Сохранять партии','На одном экране, по одной партии для каждой игры']];
+  const options=[['sounds','Звуки игры','Ходы, голы, сообщения и победная сцена'],['still','Меньше движения','Отключить декоративные анимации'],['autosave','Сохранять партии','На одном экране, по одной партии для каждой игры']];
   const themes=[['auto','Система'],['day','Светлая'],['night','Тёмная']];
   const settings=()=>{
     const [total,local,won,drawn,lost]=device.stats();
@@ -78,12 +78,15 @@ export function bindSettings({showDialog,changed,version,resume}){
         const enabled=device.option(pref)!=='yes';
         if(!check(device.setOption(pref,enabled?'yes':'no')))return;
         btn.setAttribute('aria-checked',String(enabled));applyTheme();
-        if(pref==='sounds'&&enabled){device.listen();device.feedback('move')}
+        if(pref==='sounds'){
+          if(enabled){device.listen();device.feedback('move','draughts')}
+          else device.quiet();
+        }
         if(pref==='autosave'){changed();settings()}
       }
       if(load){$('modal').close();resume(load)}
       if(id||btn.id==='reset-history'){
-        const history=training?'С этого устройства удалятся недавние игры, результаты игр с друзьями и тренировок с ботом.':'Недавние игры и результаты будут удалены с этого устройства.';
+        const history='С этого устройства удалятся награды, список недавних игр, результаты партий с друзьями и тренировок с ботом.';
         showDialog(id?'Удалить партию?':'Очистить историю?',`<p>${id?'Удалится сохранение игры «'+games[id][0]+'» на этом устройстве.':history+' Избранное и сохранённые партии останутся.'}</p>
           <button class="btn primary" id="keep-data">Отмена</button><button id="confirm-delete" class="btn">Удалить</button>`);
         $('keep-data').onclick=settings;
