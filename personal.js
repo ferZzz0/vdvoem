@@ -25,23 +25,33 @@ export function toggleFavorite(id){
 export function visit(id){write('recent',[id,...recent().filter(i=>i!==id)].join(','))}
 export function option(key){return read(key,key==='theme'?'auto':key==='autosave'?'yes':'no')}
 export function setOption(key,value){return write(key,value)}
-export function stats(){
-  const numbers=read('scores','').split(',').map(Number);
-  return Array.from({length:5},(_,i)=>Number.isSafeInteger(numbers[i])&&numbers[i]>=0?numbers[i]:0);
+function counters(key,length){
+  const numbers=read(key,'').split(',').map(Number);
+  return Array.from({length},(_,i)=>Number.isSafeInteger(numbers[i])&&numbers[i]>=0?numbers[i]:0);
 }
+export const stats=()=>counters('scores',5);
+const trainingKey=hard=>hard?'training.hard':'training.easy';
+// Уровни хранятся отдельно. Порядок счётчиков — победы, ничьи, поражения.
+export const trainingStats=hard=>counters(trainingKey(hard),3);
 export function complete(ctx){
   const m=ctx.match;
   if(!m.finished||ctx.counted===m.round)return;
   ctx.counted=m.round;
+  const outcome=m.winner===null?1:m.winner===ctx.side?0:2;
+  if(ctx.training===true){
+    const counts=trainingStats(ctx.hard);
+    counts[outcome]++;
+    write(trainingKey(ctx.hard),counts.join(','));
+    return;
+  }
   const counts=stats();
   counts[0]++;
   if(ctx.local)counts[1]++;
-  else if(m.winner===null)counts[3]++;
-  else counts[m.winner===ctx.side?2:4]++;
+  else counts[2+outcome]++;
   write('scores',counts.join(','));
 }
 export function clearHistory(){
-  return write('scores',null)&&write('recent',null);
+  return ['scores','recent',trainingKey(false),trainingKey(true)].map(key=>write(key,null)).every(Boolean);
 }
 
 const saveKey=id=>'save1.'+id;

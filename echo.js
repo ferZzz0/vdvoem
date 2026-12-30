@@ -103,7 +103,7 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
  const buttons=table.querySelectorAll('.echo-gem'),start=table.querySelector('.echo-start');
  const legend=table.querySelector('.echo-legend b'),progress=table.querySelector('.echo-legend span');
  const active=()=>!ctx.closed&&state===ctx.echo&&key===keyOf(m)&&!ctx.stale;
- const owner=p=>ctx.local?(p?'Мята':'Коралл'):(p^m.x)===ctx.side?'Вы':'Друг';
+ const owner=p=>ctx.local?(p?'Мята':'Коралл'):(p^m.x)===ctx.side?'Вы':ctx.training?'Бот':'Друг';
  function update(){
   const ready=state.phase==='ready',show=state.phase==='show',add=state.phase==='add';
   const canType=!lock&&(state.phase==='type'||add);
@@ -118,8 +118,8 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
    button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':''));
   }
   const point=report?owner(report.point)+' +1':'';
-  const status=!report?(wait?'Сейчас ход соперника':'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
-  const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?'Ход друга':plural(n);
+  const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
+  const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?(ctx.training?'Ход бота':'Ход друга'):plural(n);
   legend.textContent=ready?idle:show?'Запомните':add?'Добавьте кристалл':'Повторите · '+(state.at+1)+' из '+n;
   progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>'<i class="'+(i<state.at?'echo-filled':i===state.at&&state.light>=0?'echo-now':'')+'"></i>').join('')+(add?'<strong>+</strong>':'');
   // В паузе между вспышками сохраняем подпись до следующего кристалла.

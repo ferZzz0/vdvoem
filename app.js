@@ -8,6 +8,7 @@ import {cover,colors} from './art.js';
 import {badge,paintTable} from './table.js';
 import {initPaper} from './paper.js';
 import {statNames} from './library.js';
+import {observe,decide,rewindable,rewind} from './trainer.js';
 
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -17,7 +18,7 @@ let mode='near', current=null, stopCamera=null, noteTimer, unread=0;
 let chosen='run',catalogScroll=0;
 function selectTitle(id){
   chosen=id;
-  $('single').hidden=$('paper').hidden=id==='hockey';
+  $('offline-options').hidden=$('train').hidden=$('single').hidden=$('paper').hidden=id==='hockey';
   $('poster').innerHTML=cover(id);
   $('poster').style.setProperty('--tile',colors[id]);
   $('game-title').textContent=games[id][0];
@@ -69,6 +70,38 @@ function choose(value) {
 $('near').onclick=()=>choose('near');
 $('paper').onclick=()=>choose('paper');
 $('net').onclick=()=>choose('net');
+function robot(pro){
+  return `<svg aria-hidden="true" viewBox="0 0 72 66" class="robot">
+   <g stroke="#142451" stroke-width="3">
+     <path d="M36 19V9"/><circle cx="36" cy="7" r="4.3" fill="#ffda5b"/>
+     <rect x="2" y="28" width="68" height="17" rx="6" fill="${pro?'#ff785f':'#42dabc'}"/>
+     <rect x="9" y="15" width="54" height="42" rx="16" fill="${pro?'#ff967c':'#80efda'}"/>
+     <path d="M17 25q3-5 10-5h6" stroke="white" opacity=".8"/>
+     <rect x="16" y="28" width="40" height="20" rx="10" fill="#182853"/>
+     ${pro?'<path stroke="#ffda5b" d="m22 34 9 4-6 3m25-7-9 4 6 3"/>':'<path stroke="#87ffe4" d="M24 39q3-7 6 0m12 0q3-7 6 0"/>'}
+   </g></svg>`;
+}
+$('train').onclick=()=>{
+  if(chosen==='hockey')return;
+  showDialog('Тренировка',`<div class="training">
+    <p>Партия с ботом без интернета. Статистика тренировок ведётся отдельно.</p>
+    <div class="train-starter" role="group" aria-label="Кто начинает">
+      <b>Первый ход</b>
+      <button id="human-first" aria-pressed="true">Вы</button>
+      <button id="bot-first" aria-pressed="false">Бот</button>
+    </div>
+    <button class="level" id="easy">${robot(false)}<span><b>Лёгкий</b><small>Разобраться в правилах</small></span><i>›</i></button>
+    <button class="level" id="hard">${robot(true)}<span><b>Сильный</b><small>Проверить свою тактику</small></span><i>›</i></button>
+    ${rewindable.has(chosen)?'<p class="undo-tip">Стрелка рядом с правилами вернёт позицию до вашего последнего хода.</p>':''}
+  </div>`);
+  let first=true;
+  for(const name of ['human-first','bot-first'])$(name).onclick=()=>{
+    first=name==='human-first';
+    $('human-first').setAttribute('aria-pressed',first);
+    $('bot-first').setAttribute('aria-pressed',!first);
+  };
+  for(const level of ['easy','hard'])$(level).onclick=()=>begin(level,first);
+};
 $('single').onclick=()=>{
   if(!device.saved(chosen)){begin('single',true);return}
   showDialog('Начать заново?',`
@@ -107,7 +140,8 @@ function help() {
     <p>Если один из iPhone раздаёт Wi-Fi, Safari может не установить прямую связь. В таком случае попробуйте режим «По QR».</p>
     <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» в той же игре и сканирует код хода или вводит цифры. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
     <p><b>Онлайн.</b> Первый игрок отправляет другу ссылку или код комнаты. Второй открывает ссылку или вводит код. Связь идёт через публичный тестовый сервер ConnectMQ. Мы шифруем ходы и сообщения на устройстве. В приглашении есть ключ, передавайте его только другу. Держите игру открытой.</p>
-    <p><b>На одном экране.</b> Ходите по очереди на одном телефоне. Сеть не нужна.</p>
+    <p><b>На одном экране.</b> Ходите по очереди на одном телефоне. Сеть не нужна. Если рядом с правилами есть стрелка, ей можно отменить последний ход до завершения партии.</p>
+    <p><b>Тренировка.</b> Выберите, кто ходит первым, и уровень бота. Бот работает без сети. Стрелка отменяет и ваш ход, и ответ бота. Тренировка не заменяет сохранённую игру с другом.</p>
     <button class="btn" id="howinstall">Установка на iPhone</button>`);
   $('howinstall').onclick=installation;
 }
@@ -115,13 +149,13 @@ function installation() {
   showDialog('Игра без интернета',`
     <p>Откройте сайт в Safari. В меню «Поделиться» выберите «На экран „Домой“» и, если появится переключатель, включите «Открыть как веб-приложение».</p>
     <p>Запустите игру с иконки при доступном интернете. Дождитесь отметки «Готово к игре офлайн» внизу меню. Повторите на втором телефоне.</p>
-    <p>Без интернета доступны игра на одном экране, обмен ходами по QR и подключение по локальной сети. Если устройство очистит данные сайта, снова откройте игру с интернетом.</p>
+    <p>Без интернета доступны тренировки с ботом, игра на одном экране, обмен ходами по QR и подключение по локальной сети. Если устройство очистит данные сайта, снова откройте игру с интернетом.</p>
     <button class="btn primary" id="done">Понятно</button>`);
   $('done').onclick=()=>modal.close();
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.3.0';
+const RELEASE='2.4.0';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
@@ -269,6 +303,7 @@ function clear() {
     ctx.closed=true;
     ctx.hockeyStop?.();
     clearTimeout(ctx.flipTimer);
+    clearTimeout(ctx.botTimer);
     clearInterval(ctx.tick);
     clearTimeout(ctx.deadline);
     clearTimeout(ctx.deliveryTimer);
@@ -308,11 +343,12 @@ function deadline(ctx,ms,message) {
   clearTimeout(ctx.deadline);
   ctx.deadline=setTimeout(()=>fail(ctx,message),ms);
 }
-function begin(kind,host,invite='',restored=null) {
+function begin(kind,host,invite='',restored=null,checkpoints=[]) {
   clear();
   const ctx=current={kind,host,invite,side:host?0:1,local:kind==='single',match:restored||new Match(chosen,10+crypto.getRandomValues(new Uint8Array(1))[0]%90),
+    training:kind==='easy'||kind==='hard',hard:kind==='hard',checkpoints,brain:{},
     messages:[],playing:false,queue:[],outOrder:0,inOrder:0};
-  if (ctx.local) { play(ctx); return; }
+  if (ctx.local||ctx.training) { play(ctx); return; }
   if (kind==='paper') {
     ctx.paper=initPaper(ctx,showDialog,paint);
     play(ctx);
@@ -654,9 +690,9 @@ function play(ctx) {
   device.visit(ctx.match.id);
   stopScan();
   $('step').replaceChildren();
-  $('meter').hidden=$('talk').hidden=ctx.local || !!ctx.paper;
+  $('meter').hidden=$('talk').hidden=ctx.local || ctx.training || !!ctx.paper;
   $('single-label').hidden=!!ctx.link;
-  $('single-label').textContent=ctx.paper?'По QR':'Один экран';
+  $('single-label').textContent=ctx.training?'Тренировка · '+(ctx.hard?'Сильный':'Лёгкий'):ctx.paper?'По QR':'Один экран';
   $('exchange').hidden=!ctx.paper;
   const id=ctx.match.id;
   ctx.sendLive=payload=>{if(ctx===current&&id==='hockey'&&!ctx.stale)transmit(ctx,{type:'live',payload})};
@@ -676,12 +712,41 @@ function move(ctx,i) {
   const m=ctx.match;
   const msg={type:'move',cell:i,round:m.round,seq:m.seq};
   if(ctx.paper) {ctx.paper.move(msg);return;}
-  if(m.apply(msg,ctx.local?m.next:ctx.side) && (ctx.local||send(ctx,msg))) paint(ctx);
+  if(!m.apply(msg,ctx.local?m.next:ctx.side))return;
+  if(ctx.training&&rewindable.has(m.id))ctx.checkpoints.push(msg.seq);
+  if(ctx.local||ctx.training||send(ctx,msg))paint(ctx);
+}
+$('undo').onclick=()=>{
+  const ctx=current;
+  if(!ctx||(!ctx.local&&!ctx.training))return;
+  const m=ctx.match;
+  const target=ctx.local?m.seq-1:ctx.checkpoints[ctx.checkpoints.length-1];
+  const restored=rewind(m,target);
+  if(!restored)return;
+  if(ctx.local&&!target&&ctx.saved)device.discard(m.id);
+  begin(ctx.kind,ctx.host,'',restored,ctx.checkpoints.slice(0,-1));
+  device.feedback('move');
+};
+function scheduleBot(ctx){
+  const m=ctx.match;
+  if(ctx.botTimer||ctx.peek||m.finished||m.next===ctx.side)return;
+  const key=ctx.key;
+  const think=()=>{
+    if(ctx!==current||ctx.closed||ctx.key!==key||m.finished||m.next===ctx.side)return;
+    if(modal.open||document.hidden){ctx.botTimer=setTimeout(think,300);return}
+    ctx.botTimer=null;
+    const cell=decide(m,ctx.hard,ctx.brain);
+    if(m.apply({type:'move',cell,round:m.round,seq:m.seq},1-ctx.side))paint(ctx);
+  };
+  const wait={pairs:700,echo:1300,vaults:1800,golf:1200,curling:1350,hoops:1100,bowling:1100,darts:1000};
+  ctx.botTimer=setTimeout(think,wait[m.id]||640);
 }
 function paint(ctx) {
+  if(ctx!==current||ctx.closed)return;
   const m=ctx.match,id=m.id;
   const changed=ctx.key!==m.round+'/'+m.seq;
   if(changed){
+    if(ctx.training)observe(m,ctx.brain,(1-ctx.side)^m.x);
     if(ctx.local)ctx.saved=m.seq>0&&device.saveLocal(m);
     if(ctx.key!==undefined&&m.seq)device.feedback(m.finished?'result':id==='hockey'?'goal':'move');
     if(m.finished)device.complete(ctx);
@@ -695,7 +760,7 @@ function paint(ctx) {
     const me=ctx.side===(side^m.x);
     const el=$(side?'mint':'red');
     el.classList.toggle('on',side===active);
-    $(side?'mintname':'redname').textContent=ctx.local?labels[side]:me?'Вы':'Друг';
+    $(side?'mintname':'redname').textContent=ctx.local?labels[side]:me?'Вы':ctx.training?'Бот':'Друг';
     const extra=$('stat'+side);
     extra.textContent=statNames[id]?statNames[id]+' '+m.score[side]:id==='run'?'Стен '+m.stock[side]:
       ['boxes','pairs','kalah','draughts','flip'].includes(id)?({boxes:'Квадраты',pairs:'Пары',draughts:'Шашки',kalah:'Камни',flip:'Фишки'})[id]+' '+m.score[side]:'';
@@ -709,11 +774,14 @@ function paint(ctx) {
   if(m.finished) {
     if(m.winner===null)title='Ничья!';
     else if(ctx.local) title=id==='xo'?labels[m.winner^m.x]+' победили!':'Победа · '+labels[m.winner^m.x];
-    else title=m.winner===ctx.side?'Вы выиграли!':'Друг выиграл!';
+    else title=m.winner===ctx.side?'Вы выиграли!':ctx.training?'Бот выиграл!':'Друг выиграл!';
   } else if (ctx.stale) title='Ждём связи…';
   else if(id==='hockey')title=m.round?'До 5 голов · Серия '+m.wins[m.x]+' : '+m.wins[1-m.x]:'До 5 голов';
   else if(ctx.local)title=id==='xo'?(m.turn?'Ход ноликов':'Ход крестиков'):'Ход · '+labels[m.turn];
-  else title=m.next===ctx.side?'Ваш ход':'Ход друга';
+  else title=m.next===ctx.side?'Ваш ход':ctx.training?'Бот думает…':'Ход друга';
+  $('turn').classList.toggle('thinking',ctx.training&&!m.finished&&m.next!==ctx.side);
+  $('undo').hidden=!(ctx.local||ctx.training)||!rewindable.has(id)||m.finished;
+  $('undo').disabled=ctx.training?!ctx.checkpoints.length:!m.seq;
   $('turn').textContent=title;
   $('turn').classList.toggle('done',m.finished);
   if(!m.seq)$('arena').querySelectorAll('.prize').forEach(el=>el.remove());
@@ -746,19 +814,23 @@ function paint(ctx) {
   $('rematch-text').hidden= !m.finished || !m.votes[1-ctx.side];
   $('rematch-text').textContent='Друг предлагает реванш';
   ctx.paper?.paint();
+  if(ctx.training)scheduleBot(ctx);
 }
 $('again').onclick=()=>{
   const ctx=current, m=ctx.match;
   if(ctx.paper&&!ctx.paper.readyForRematch())return;
   const msg={type:'again',round:m.round};
   if(!m.apply(msg,ctx.side)) return;
-  if(ctx.local || ctx.paper) {m.apply(msg,1-ctx.side);ctx.paper?.reset();}
+  if(ctx.local || ctx.paper || ctx.training) {
+    m.apply(msg,1-ctx.side);ctx.paper?.reset();ctx.brain={};ctx.checkpoints=[];
+  }
   else if(!send(ctx,msg)) return;
   paint(ctx);
 };
 $('leave').onclick=()=>{
   const ctx=current;
-  const note=ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
+  const note=ctx.training?'Тренировка завершится. Сохранённая игра на двоих останется на месте.':
+    ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
     ctx.match.finished?'Результат записан. Вы можете остаться и сыграть ещё раз.':
     ctx.local?'Незавершённая партия не сохранится.':'Соединение с другом закроется. Продолжить эту партию не получится.';
   showDialog('Выйти из игры?',`

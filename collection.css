@@ -328,3 +328,80 @@ html.still #board.chess .target:after{animation:none!important}
 @keyframes pair-back-turn{from{transform:perspective(360px) rotateY(0)}to{transform:perspective(360px) rotateY(180deg)}}
 @keyframes pair-countdown{88%,100%{transform:scaleX(0)}}
 @keyframes pair-point{45%{transform:translateY(-3%) scale(1.035)}}
+
+/* Локальные режимы */
+#offline-options{display:grid;grid-template-columns:1.13fr 1fr;gap:7px;margin:17px 0 0}
+#offline-options button{display:flex;width:100%;margin:0;gap:6px;min-height:48px;padding:4px 5px;color:var(--link);font-size:clamp(12px,3.55vw,14px);border-radius:16px;background:var(--panel)}
+#offline-options #train{background:#c9f5e9;color:#13504e}
+[data-theme=night] #offline-options #train{background:#18494e;color:#a6f9e3}
+#offline-options button:active,.training .level:active{transform:translateY(2px)}
+#offline-options button svg{width:19px;height:19px}
+.training{color:var(--muted)}
+.train-starter{display:flex;align-items:center;background:var(--panel);border-radius:16px;margin:15px 0;padding:4px;gap:4px}
+.train-starter b{margin:0 auto 0 10px;font-size:14px}
+.train-starter button{padding:10px 0;flex:0 0 24%;border-radius:13px;font-size:14px;min-height:40px}
+.train-starter button[aria-pressed=true]{background:var(--surface);color:var(--link);box-shadow:0 2px 6px #050f3822}
+.training .level{width:100%;display:flex;gap:12px;padding:12px 14px 12px 10px;text-align:left;border:2px solid var(--line);border-radius:20px;box-shadow:0 3px var(--line);margin:0 0 12px;transition:transform .15s,background .15s}
+.training .level span{flex:1}
+.training .level b{display:block;font:800 17px/1.3 var(--display);letter-spacing:-.04em}
+.training .level small{display:block;margin-top:3px;font-size:13px;line-height:1.4;font-weight:600}
+.training .level i{font:800 26px/1 Manrope;color:var(--link)}
+.training .robot{width:clamp(48px,15vw,62px);height:auto;transform:rotate(-7deg);filter:drop-shadow(0 3px #15245123)}
+#hard .robot{transform:rotate(7deg)}
+#dialogbody .training .undo-tip{font-size:13px;margin:17px 4px 0}
+.game-tools{display:flex;justify-content:flex-end;align-items:center;gap:2px}
+#game #undo{color:var(--link);width:32px;height:36px;border-radius:16px;flex-shrink:0}
+#undo svg{width:21px;height:21px}
+#undo:disabled{opacity:.33}
+#undo:not(:disabled):active{background:var(--panel)}
+@media(max-height:590px) and (min-aspect-ratio:6/5){
+ #game #undo{width:25px;height:28px}
+ #undo svg{width:18px;height:18px}
+}
+@media(hover:hover){
+ .training .level:hover,#game #undo:not(:disabled):hover{background:var(--panel)}
+ #offline-options button:hover{filter:brightness(.96)}
+}
+@media (prefers-reduced-motion:no-preference){
+ #turn.thinking:before{animation:bot-pulse .7s ease-in-out infinite alternate}
+ .level .robot{animation:bot-arrive .32s ease-out}
+}
+@keyframes bot-pulse{to{transform:scale(.72);opacity:.55}}
+@keyframes bot-arrive{from{transform:translateY(6px) scale(.8) rotate(0)}}
+@media(max-width:350px){
+ #offline-options button{gap:4px;padding-inline:1px}
+ .training .level{gap:8px;padding:10px}
+ .training .level small{font-size:12px}
+}
+
+/* Длины трёх отрезков показывают долю побед, ничьих и поражений. */
+.settings #training-title{border-top:1px solid var(--line);padding-top:17px;margin-bottom:10px}
+.settings #training-title svg{flex:none;width:24px;height:24px;stroke-width:1.75}
+.settings .training-results{
+  --won:#087457;--drawn:#865900;--lost:#b13636;
+  width:100%;border-spacing:0;table-layout:fixed;text-align:center;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.training-results :is(th,td){padding:0}
+.training-results th:first-child{text-align:left}
+.training-results thead th{font-size:clamp(11px,3.55vw,13px);font-weight:600;color:var(--muted)}
+.training-results thead th:first-child{width:31%}
+.training-results thead th:nth-child(2){width:22%}
+.training-results thead th:nth-child(3){width:18%}
+.training-level th{font-size:14px;line-height:1.22}
+.training-level :is(th,td){padding:11px 0 7px}
+.training-level td{font:800 clamp(16px,5vw,19px)/1.1 var(--display)}
+.training-level td:nth-child(2){color:var(--won)}
+.training-level td:nth-child(3){color:var(--drawn)}
+.training-level td:nth-child(4){color:var(--lost)}
+.settings .training-level small{font-size:12px;margin-top:2px}
+.training-track{display:flex;height:7px;overflow:hidden;border-radius:6px;margin-bottom:4px}
+.training-track i{flex-basis:0;background:#28c599}
+.training-track i:nth-child(2){background:#ffc344}
+.training-track i:last-child{background:#ff795f}
+:root[data-theme=night] .training-results{--won:#68ebcb;--drawn:#ffda72;--lost:#ff9f91}
+@media(max-width:325px){
+  .settings #training-title{font-size:14px}
+  .training-level th{font-size:13px}
+  .training-level td{font-size:15px}
+}

@@ -219,7 +219,7 @@ function drawMines({m,btn,play}){
   return {html,tip,pick:play};
 }
 
-function drawCode({m,ui,btn,redraw,play,wait}){
+function drawCode({ctx,m,ui,btn,redraw,play,wait}){
   const draft=m.finished?m.secret:ui.draft;
   const full=draft.length===3;
   const used=full&&m.log.some(x=>x.id===encode(draft));
@@ -235,7 +235,7 @@ function drawCode({m,ui,btn,redraw,play,wait}){
     return btn('r'+k,v===undefined?'·':svg(signs[v]),'pz-slot'+(k===draft.length-1?' pz-added':''),v===undefined?'Свободное место':(m.finished?'':'Убрать ')+signNames[v],v!==undefined);
   }).join('')+btn('check',m.finished?'Ответ':'Проверить','pz-confirm',m.finished?'Ответ':'Проверить',full&&!used)+'</div>';
   html+='<div class="pz-signs">'+signs.map((s,i)=>btn(i,svg(s),'pz-sign'+(draft.includes(i)?' pz-spent':''),signNames[i],!full&&!draft.includes(i))).join('')+'</div>';
-  const tip=m.finished?(m.winner===null?'Код остался нераскрытым':'Код разгадан!'):wait?'Соперник подбирает код':used?'Уже проверяли · Уберите знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
+  const tip=m.finished?(m.winner===null?'Код остался нераскрытым':'Код разгадан!'):wait?(ctx.training?'Бот':'Соперник')+' подбирает код':used?'Уже проверяли · Уберите знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
   function pick(v){
     if(v==='check')return play(encode(draft));
     if(typeof v==='number')draft.push(v);
@@ -245,7 +245,7 @@ function drawCode({m,ui,btn,redraw,play,wait}){
   return {html,tip,pick};
 }
 
-function drawGarden({m,ui,btn,play,redraw,wait}){
+function drawGarden({ctx,m,ui,btn,play,redraw,wait}){
   const chosen=m.groups[ui.fruit];
   const html=m.board.map((t,i)=>{
     const g=m.groups[i],active=g?.length>1,marked=active&&g===chosen;
@@ -257,7 +257,7 @@ function drawGarden({m,ui,btn,play,redraw,wait}){
     return btn(i,body,'pz-crop'+(t<0?' pz-gone':marked?' pz-picked'+links:!active?' pz-lone':''),spot(i,6)+', '+label,active);
   }).join('');
   const tip=m.finished?'Итог · '+score(m):chosen?'Собрать +'+chosen.length**2+' · Нажмите ещё раз':
-    (m.gain?team(1-m.turn)+' +'+m.gain+' · ':'')+(wait?'Ход друга':'Выберите группу фруктов');
+    (m.gain?team(1-m.turn)+' +'+m.gain+' · ':'')+(wait?(ctx.training?'Ход бота':'Ход друга'):'Выберите группу фруктов');
   function pick(v){
     const i=Number(v);
     if(chosen===m.groups[i])return play(i);
@@ -305,8 +305,8 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     html+=btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
     tip=complete?'Можно изменить выбор':'Выберите по сейфу в каждом ряду';
   }else{
-    html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',wait?'Ход друга':'Запомнить · '+attempt+'/3','pz-confirm','Запомнить расположение монет');
-    tip=wait?'Ожидаем ход соперника':ctx.local&&old?'Передайте телефон · '+team(m.turn):'На запоминание 3 секунды';
+    html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',wait?(ctx.training?'Ход бота':'Ход друга'):'Запомнить · '+attempt+'/3','pz-confirm','Запомнить расположение монет');
+    tip=wait?(ctx.training?'Ожидаем ход бота':'Ожидаем ход соперника'):ctx.local&&old?'Передайте телефон · '+team(m.turn):'На запоминание 3 секунды';
   }
   html+='</div>';
   function pick(v){
@@ -333,7 +333,7 @@ export function render(env){
   table.className='table pz pz-'+m.id+(fresh?' pz-fresh':'');
   table.innerHTML=html;
   aid.innerHTML='';
-  hint.textContent=ctx.stale?'Восстанавливаем связь…':wait&&!m.finished&&m.id==='mines'?'Ход друга · Цель 6 мин':tip;
+  hint.textContent=ctx.stale?'Восстанавливаем связь…':wait&&!m.finished&&m.id==='mines'?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':tip;
   table.onclick=e=>{
     const node=e.target.closest('button[data-play]');
     if(!node||node.disabled||lock||ctx.closed||key!==m.round+'/'+m.seq)return;

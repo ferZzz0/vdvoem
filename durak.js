@@ -108,6 +108,7 @@ const btn=(action,text)=>`<button type="button" class="btn primary" data-play="$
 const opening=`<div class="dk-empty"><span aria-hidden="true"><i>♣︎</i><i>♥︎</i><i>♠︎</i><i>♦︎</i></span>Начало атаки</div>`;
 export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
+  const rival=ctx.training?'Бот':'Друг';
   lock=lock||ctx.stale||wait||viewer!==m.turn;
   const key=m.round+'/'+m.seq;
   let ui=ctx.durak;
@@ -131,7 +132,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   let caption='';
   if(previous){
     const n=countCards(m.previous),p=m.previousTaker;
-    const who=ctx.local?seat(p)+' берёт':p===viewer?'Вы взяли':'Друг взял';
+    const who=ctx.local?seat(p)+' берёт':p===viewer?'Вы взяли':rival+' взял';
     caption=p===-1?'Бито · '+howMany(n):who+' '+howMany(n);
   }
   const tableCards=(previous?m.previous:m.board).map(([a,d],i)=>{
@@ -154,7 +155,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const back=`<div class="dk-handoff"><span class="dk-back" aria-hidden="true"></span>${seat(viewer)}, ваш ход</div>`;
   const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака'):'Защита';
   const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
-  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?'Ход друга':role}</span></div><div class="dk-hand">${face}</div>`;
+  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand">${face}</div>`;
   table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff">${m.winner===null?'Ничья':'Без карт · '+seat(m.winner^m.x)}</div>`:hidden?back:hand);
   if(fresh)table.classList.add('dk-deal');
   aid.innerHTML='';
@@ -162,12 +163,12 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   else if(hidden){
     aid.innerHTML='<button data-show type="button" class="btn primary">Показать карты</button>';
     hint.textContent=m.seq?'Передайте телефон следующему игроку':'Покажите карты только себе';
-  }else if(lock)hint.textContent=ctx.stale?'Восстанавливаем соединение':m.taking?'Друг может подкинуть карты':!attacking?'Друг отбивается':m.board.length?'Друг решает, подкинуть ли ещё':'Друг начинает атаку';
+  }else if(lock)hint.textContent=ctx.stale?'Восстанавливаем соединение':rival+(m.taking?' может подкинуть карты':!attacking?' отбивается':m.board.length?' решает, подкинуть ли ещё':' начинает атаку');
   else if(attacking){
     if(m.board.length){
       aid.innerHTML=legal.includes(PASS)?btn(PASS,'Передать ход'):btn(DONE,m.taking?'Завершить подкидку':'Бито');
       const options=[...new Set(legal.filter(c=>c<36).map(rank))].sort((a,b)=>a-b).map(i=>ranks[i]);
-      hint.textContent=(m.taking?'Друг берёт. ':'')+'Можно подкинуть '+options.join(', ');
+      hint.textContent=(m.taking?rival+' берёт. ':'')+'Можно подкинуть '+options.join(', ');
     }else hint.textContent='Начните атаку любой картой';
   }else{
     aid.innerHTML=btn(TAKE,'Взять '+howMany(countCards(m.board)));

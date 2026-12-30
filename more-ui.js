@@ -42,6 +42,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
  const {id,turn:p,board:b}=m,legal=m.legal(),key=m.round+'/'+m.seq;
  table.classList.add('more');
  const viewer=ctx.local?p:ctx.side^m.x;
+ const rival=ctx.training?'Бот':'Друг',whose=ctx.training?'бота':'друга';
+ const waitingTurn=ctx.training?'Ход бота':'Ход соперника';
  if(ctx.uxKey!==key){
    // Добор оставляет открытую руку у того же игрока. При загрузке сохранения она закрыта.
    ctx.handOpen=id==='domino'&&m.last===56&&m.repeat&&ctx.handOpen&&ctx.uxKey===m.round+'/'+(m.seq-1);
@@ -54,7 +56,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
  const marked=i=>m.line?.includes(i)?' golden':'';
  const grid=(n,fn)=>{table.style.setProperty('--count',n);table.classList.add('squares');return range(n*n).map(fn).join('')};
  const choose=i=>{ctx.sel=selected===i?null:i;ctx.choice=null;redraw()};
- let content='',menu='',tip='',waiting='Ход соперника',pick=play;
+ let content='',menu='',tip='',waiting=waitingTurn,pick=play;
  if(id==='chess'){
    const sources=new Set(),targets=new Map();
    for(const k of legal){
@@ -91,7 +93,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    }
    const v=m.chessLast;
    const last=!v?'':(v.castle?'Рокировка '+castleName(v):v.from+(v.captured?'×':'–')+v.to+(v.promotion?' = '+piece(v.promotion):''))+' · ';
-   waiting=last+(m.check?'Шах сопернику':'Ход соперника');
+   waiting=last+(m.check?(ctx.training?'Шах боту':'Шах сопернику'):waitingTurn);
    if(ctx.choice!==null)tip=chessSquare(ctx.choice)+' · Кем станет пешка?';
    else if(selected===null)tip=last+(m.check?'Шах! Защитите короля':v?'Выберите фигуру':'Нажмите или перетащите фигуру');
    else if(ep)tip='Взятие на проходе · '+ep.to;
@@ -175,15 +177,15 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    }).join('');
    const state=!m.seq?'':!m.repeat?' miss':m.sunk[fired].includes(m.last)?' sunk':' hit';
    menu='<div class="fleet-rack'+state+(fresh?' signal':'')+'"><b>На плаву '+(log.length-wrecks.length)+' из '+log.length+'</b>'+
-     '<div role="group" aria-label="Корабли соперника">'+ships+'</div></div>';
+     '<div role="group" aria-label="Корабли '+(ctx.training?'бота':'соперника')+'">'+ships+'</div></div>';
    tip=!m.seq?'Нажмите на волну, чтобы выстрелить':m.repeat?m.report+' Ещё выстрел!':
-     ctx.local?m.report+' · Передайте телефон':'Друг · '+m.report+' · Ваш ход';
-   if(m.seq)waiting=(own?'Вы':'Друг')+' · '+m.report;
+     ctx.local?m.report+' · Передайте телефон':rival+' · '+m.report+' · Ваш ход';
+   if(m.seq)waiting=(own?'Вы':rival)+' · '+m.report;
  }else if(id==='domino'){
    const h=m.hands[viewer],l=m.chain[0]?.[0],r=m.chain.at(-1)?.[1];
    const n=m.chain.length,draw=m.last===56,pass=m.last===57;
    const joined=!(ctx.paper&&!ctx.host&&!m.seq&&!m.round);
-   const name=i=>ctx.local?team(i):i===viewer?'Вы':'Друг';
+   const name=i=>ctx.local?team(i):i===viewer?'Вы':rival;
    table.classList.add('panel');
    content='<div class="dm-stock"><span>Запас <b>'+m.deck.length+'</b></span><span>На столе <b>'+n+'</b></span></div>';
    if(n){
@@ -192,7 +194,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const chain=n<=4?range(n).map(placed).join(''):placed(0)+placed(1)+'<span class="dm-gap">+'+(n-4)+'</span>'+placed(n-2)+placed(n-1);
      content+='<div class="dm-track"><div class="dm-ends"><span>← Слева <b>'+l+'</b></span><span><b>'+r+'</b> Справа →</span></div>'+
        '<div class="chain" role="img" aria-label="Цепочка слева направо, '+m.chain.map(v=>v.join(' и ')).join(', ')+'">'+chain+'</div></div>';
-   }else content+='<div class="dm-start"><span aria-hidden="true"></span>'+(wait?'Первый ход друга':'Начните с любой костяшки')+'</div>';
+   }else content+='<div class="dm-start"><span aria-hidden="true"></span>'+(wait?'Первый ход '+whose:'Начните с любой костяшки')+'</div>';
    if(m.finished){
      const points=m.hands.map(hand=>hand.reduce((sum,i)=>sum+bones[i][0]+bones[i][1],0));
      content+='<div class="dm-result">Осталось точек<div>'+points.map((total,i)=>'<span class="t'+i+'">'+name(i)+' <b>'+total+'</b></span>').join('')+'</div></div>';
@@ -205,7 +207,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const playable=v=>!wait&&(can(v)||can(v+28)),drawn=draw&&!wait?h.at(-1):null;
      const count=h.filter(playable).length,rows=Math.ceil(h.length/8),cols=Math.max(5,Math.ceil(h.length/rows));
      if(rows>1)table.classList.add(rows===2?'dm-two':'dm-three');
-     const caption=wait?'Ход друга':selected!==null?'Выбрано · '+bones[selected].join('–'):draw?'Из запаса · '+bones[drawn].join('–'):count?'Подходят · '+count:'Ходов нет';
+     const caption=wait?'Ход '+whose:selected!==null?'Выбрано · '+bones[selected].join('–'):draw?'Из запаса · '+bones[drawn].join('–'):count?'Подходят · '+count:'Ходов нет';
      const hand=h.map(v=>{
        const side=!playable(v)?'':!n?', начать цепочку':can(v)&&can(v+28)?', любой конец':can(v)?', влево':', вправо';
        return btn('b'+v,bone(bones[v]),playable(v),'bone-pick'+(selected===v?' picked':'')+(v===drawn?' drawn':''),
@@ -214,7 +216,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      content+='<div class="dm-hand"><div class="dm-caption"><span>На руке · '+h.length+'</span><span>'+caption+'</span></div>'+
        '<div class="rack-bones'+(rows===3?' crowded':'')+'" style="--rows:'+rows+';--cols:'+cols+'">'+
        range(rows).map(i=>'<div class="b-row" style="gap:inherit">'+hand.slice(i*cols,(i+1)*cols).join('')+'</div>').join('')+'</div></div>';
-     waiting=draw?'Друг берёт из запаса':pass?'Вы пропустили ход':'Дождитесь хода друга';
+     waiting=draw?rival+' берёт из запаса':pass?'Вы пропустили ход':'Дождитесь хода '+whose;
      if(!wait){
        if(can(56)||can(57)){
          tip=can(57)?'Запас пуст, подходящих костяшек нет':draw?'Не подошла · возьмите ещё одну':'Нет подходящих костяшек';
@@ -222,7 +224,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        }else if(selected!==null){
          tip=l===r?'Концы одинаковы · выберите любой':'Выберите конец для '+bones[selected].join('–');
          menu=tags([btn(selected,'← Влево · '+l,can(selected),'action dm-side'),btn(selected+28,'Вправо · '+r+' →',can(selected+28),'action dm-side')]);
-       }else tip=!n?'Нажмите на костяшку, чтобы начать':draw?'Новая костяшка подходит · сыграйте её':(pass?'Соперник пропустил · ':'')+'Выберите костяшку с '+l+(r!==l?' или '+r:'');
+       }else tip=!n?'Нажмите на костяшку, чтобы начать':draw?'Новая костяшка подходит · сыграйте её':(pass?(ctx.training?'Бот':'Соперник')+' пропустил · ':'')+'Выберите костяшку с '+l+(r!==l?' или '+r:'');
      }
    }
    pick=v=>{if(v==='show'){ctx.handOpen=true;redraw();return}

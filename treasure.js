@@ -135,11 +135,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
  }).join('');
  aid.innerHTML='';
  const previous=m.repeat?m.turn:1-m.turn;
- const who=ctx.local?names[previous]:(ctx.side^m.x)===previous?'Вы':'Друг';
+ const rival=ctx.training?'Бот':'Друг';
+ const who=ctx.local?names[previous]:(ctx.side^m.x)===previous?'Вы':rival;
  const report=who+' · '+(m.gain?labels[m.loot]+' '+signed(m.gain):'Ловушка без потерь');
  hint.textContent=m.finished?'Монеты · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
-  !m.seq?(wait?'Друг выбирает островок':'Выберите островок в белой рамке'):
-  m.repeat?(wait?'У вас нет хода · Ход друга':'Соперник застрял · Ходите ещё'):report;
+  !m.seq?(wait?rival+' выбирает островок':'Выберите островок в белой рамке'):
+  m.repeat?(wait?'У вас нет хода · Ход '+(ctx.training?'бота':'друга'):(ctx.training?'Бот':'Соперник')+' застрял · Ходите ещё'):report;
  table.onclick=e=>{
   const button=e.target.closest('button[data-play]');
   if(!button||button.disabled||lock||ctx.closed||key!==m.round+'/'+m.seq)return;

@@ -82,7 +82,8 @@ const reroll='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 
 
 export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
   const key=m.round+'/'+m.seq,p=m.turn,viewer=ctx.local?p:ctx.side^m.x;
-  const seat=i=>ctx.local?(i?'Мята':'Коралл'):viewer===i?'Вы':'Друг';
+  const rival=ctx.training?'Бот':'Друг';
+  const seat=i=>ctx.local?(i?'Мята':'Коралл'):viewer===i?'Вы':rival;
   const last=m.scored,done=m.finished;
   const rolling=m.rolls>0,again=rolling&&m.rolls<3;
   const preview=rolling?points(m.dice):[];
@@ -117,7 +118,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
   aid.innerHTML='';
   if(done)hint.textContent='Итог · '+m.score.join(' : ');
   else if(ctx.stale)hint.textContent='Восстанавливаем связь…';
-  else if(wait)hint.textContent=rolling?'Друг выбирает комбинацию':'Друг готовится к броску';
+  else if(wait)hint.textContent=rival+(rolling?' выбирает комбинацию':' готовится к броску');
   else if(ui.confirm>=0){
     aid.innerHTML='<div class="fd-confirm">'+button('cancel','Отмена','btn',true)+button('zero','Записать 0','btn primary',true)+'</div>';
     hint.textContent='«'+targets[ui.confirm][0]+'» закроется без очков';

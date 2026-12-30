@@ -345,7 +345,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  if(manual&&active)menu=`<input type="range" min="0" max="63" value="${aim.v}" aria-label="Прицел" class="arc-range">`+menu;
  if(steer)menu=button('left',arrow(false),'Сдвинуть влево')+menu+button('right',arrow(true),'Сдвинуть вправо');
  aid.innerHTML=m.finished?'':'<div class="arc-keys">'+menu+'</div>';
- hint.textContent=m.finished?'Итог · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':wait?'Ход соперника':manual?'Настройте прицел ползунком':second?'Поймайте горизонтальную линию':m.second?'Сбейте оставшиеся кегли':hints[id];
+ hint.textContent=m.finished?'Итог · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':wait?(ctx.training?'Ход бота':'Ход соперника'):manual?'Настройте прицел ползунком':second?'Поймайте горизонтальную линию':m.second?'Сбейте оставшиеся кегли':hints[id];
  const inTurn=()=>active&&!ctx.closed&&!ctx.stale&&key===id+'/'+m.round+'/'+m.seq;
  if(active&&meter){
   if(manual){

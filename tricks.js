@@ -91,10 +91,10 @@ const color=s=>s%2?' tr-red':'';
 function face(c,trump){
   return `<span class="tr-card${color(suit(c))}" aria-hidden="true"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
-function cardsOnTable(m,viewer,local){
+function cardsOnTable(m,viewer,{local,training}){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
   const leader=previous?previous.leader:m.board.length?1-m.turn:m.turn;
-  const label=p=>local?seat(p):p===viewer?'Вы':'Друг';
+  const label=p=>local?seat(p):p===viewer?'Вы':training?'Бот':'Друг';
   const slot=(p,c)=>{
     const won=previous?.winner===p;
     const figure=c===undefined?'<span class="tr-slot" aria-hidden="true"></span>':face(c,m.trump);
@@ -104,7 +104,7 @@ function cardsOnTable(m,viewer,local){
   let caption=m.board.length?'Ответ':'Первый ход';
   if(previous){
     if(local)caption=previous.winner?'Мята взяла':'Коралл взял';
-    else caption=previous.winner===viewer?'Ваша взятка':'Взятка друга';
+    else caption=previous.winner===viewer?'Ваша взятка':training?'Взятка бота':'Взятка друга';
   }
   const badge=previous?crownIcon:'<svg class="tr-arrow" viewBox="0 0 46 22" aria-hidden="true"><path d="M2 11H42M32 2L42 11L32 20"/></svg>';
   return `<div class="tr-duel">${slot(leader,previous?previous.first:m.board[0])}<div class="tr-result">${badge}${caption}</div>${slot(1-leader,previous?.second)}</div>`;
@@ -147,10 +147,10 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     const cards=[...m.hands[viewer]].sort((a,b)=>weight(a)-weight(b));
     const buttons=cards.map(c=>`<button type="button" class="tr-play" data-play="${c}" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" ${legal.includes(c)?'':'disabled'}>${face(c,m.trump)}</button>`).join('');
     lower=`<div class="tr-bar"><span>${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m)}</div><div class="tr-hand${cards.length>5?' tr-two':''}">${buttons}</div>`;
-    hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(m.board.length?'Друг выбирает ответ':'Друг начинает взятку'):hintFor(m,legal);
+    hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(ctx.training?'Бот':'Друг')+(m.board.length?' выбирает ответ':' начинает взятку'):hintFor(m,legal);
   }
   table.className='table tricks'+(fresh?' tr-new':'');
-  table.innerHTML=head+cardsOnTable(m,viewer,ctx.local)+lower;
+  table.innerHTML=head+cardsOnTable(m,viewer,ctx)+lower;
   table.onclick=aid.onclick=e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled||ctx.closed||ctx.stale||lock||wait||m.finished||key!==m.round+'/'+m.seq)return;
