@@ -7,6 +7,9 @@ export function initPaper(ctx,dialog,draw) {
   const sent=[];
   const m=ctx.match;
   const modal=$('modal');
+  // В дуэлях не показываем номер выбранного жеста в коде передачи.
+  const hiddenPick=['penalty','rps'].includes(m.id);
+  const pickCode=(id,cell)=>100+((Number(id)*53+cell*211+m.seq*47+m.round*71)%900);
   let stop=null,showAfterPeek=false;
   function cancel(){
     stop?.();
@@ -14,11 +17,12 @@ export function initPaper(ctx,dialog,draw) {
   }
   modal.addEventListener('close',cancel);
   function ticket(id,cell) {
-    const header=`VDM2.${m.id==='run'?'runclassic':m.id}.${id}.${m.round}.${m.seq}.${cell+1}.`;
+    const move=hiddenPick?pickCode(id,cell):cell+1;
+    const header=`VDM2.${m.id==='run'?'runclassic':m.id}.${id}.${m.round}.${m.seq}.${move}.`;
     let check=0;
     for(const c of header+m.history) check=(check*31+c.charCodeAt(0))%97;
     const tail=String(check).padStart(2,'0');
-    return {payload:header+tail,short:id+String(cell+1)+tail};
+    return {payload:header+tail,short:id+String(move)+tail};
   }
   function show(index=sent.length-1) {
     const last=sent[index];
@@ -30,14 +34,14 @@ export function initPaper(ctx,dialog,draw) {
       <output id="digits">${last.short}</output>
       ${sent.length>1?`<div class="history"><button class="link" id="older" ${index?'':'disabled'}>Назад</button><b>Ход ${last.num}</b><button class="link" id="newer" ${index<sent.length-1?'':'disabled'}>Далее</button></div>`:''}
       <p>Отсканируйте QR-код или введите цифры на втором телефоне.${m.repeat&&!m.finished?' Передайте этот ход перед следующим.':''}</p>
-      <button id="shared" class="btn primary">${m.finished?'К результату':'К полю'}</button>
+      <button id="shared" class="btn primary">${m.finished?'Код передан · К результату':'К полю'}</button>
     </div>`);
     renderCode($('code'),last.payload);
     if(sent.length>1){
       $('older').onclick=()=>show(index-1);
       $('newer').onclick=()=>show(index+1);
     }
-    $('shared').onclick=()=>modal.close();
+    $('shared').onclick=()=>{last.confirmed=true;modal.close()};
   }
   function read() {
     if (m.finished || m.next===ctx.side) return;
@@ -56,7 +60,7 @@ export function initPaper(ctx,dialog,draw) {
       const parsed=manual ? /^([1-9]\d)([1-9]\d{0,3})\d{2}$/.exec(value) :
         /^VDM2\.[a-z]+\.([1-9]\d)\.\d+\.\d+\.([1-9]\d{0,3})\.\d{2}$/.exec(value);
       if(parsed && (!game || parsed[1]===game)) {
-        const cell=+parsed[2]-1;
+        const cell=hiddenPick?[0,1,2].find(i=>pickCode(parsed[1],i)===+parsed[2]):+parsed[2]-1;
         const expected=ticket(parsed[1],cell);
         const valid=value===(manual?expected.short:expected.payload);
         if(valid&&!game){m.seed=+parsed[1];m.reset()}
@@ -83,6 +87,11 @@ export function initPaper(ctx,dialog,draw) {
   $('show-move').onclick=()=>show();
   return {
     read,
+    readyForRematch(){
+      if(!sent.length||sent.at(-1).confirmed)return true;
+      show();
+      return false;
+    },
     move(msg) {
       const offer=ticket(game,msg.cell);
       if(!m.apply(msg,ctx.side)) return;

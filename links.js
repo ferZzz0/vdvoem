@@ -224,7 +224,7 @@ export class Online {
     this.timer=setTimeout(()=>this.fail(lostOnline),13000);
     this.restart=setTimeout(()=>this.connect(),750);
   }
-  packet(kind,body='',to=this.other) {
+  packet(kind,body='',to=this.other,live=false) {
     const seq=++this.tx;
     const data=utf8.encode(JSON.stringify({kind,from:this.me,to,seq,body}));
     this.outbox=this.outbox.then(async()=>{
@@ -233,7 +233,7 @@ export class Online {
       if(this.restoring) return;
       const active=this.client;
       if(!active?.connected) {this.recover();return;}
-      active.publish(this.outgoing,encode(iv)+encode(new Uint8Array(cipher)),{qos:1,retain:false},err=>{
+      active.publish(this.outgoing,encode(iv)+encode(new Uint8Array(cipher)),{qos:live?0:1,retain:false},err=>{
         if(err && this.client===active) this.recover();
       });
     }).catch(()=>this.fail(lostOnline));
@@ -268,10 +268,10 @@ export class Online {
       this.events.data(body);
     }
   }
-  send(data) {
+  send(data,live=false) {
     if(!this.opened || this.stopped) throw Error(lostOnline);
     if(this.restoring) return;
-    this.packet('data',data);
+    this.packet('data',data,this.other,live);
   }
   fail(reason){ if(!this.stopped) this.events.fail(reason); }
   close(){

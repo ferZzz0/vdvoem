@@ -1,5 +1,7 @@
 import {range,steps,canWall,course} from './board.js';
 import {pawn,tones,artSvg,motif} from './art.js';
+import {renderers} from './library.js';
+import {chessPiece} from './chess-art.js';
 const $=id=>document.getElementById(id);
 const token=(p,king=false)=>`<span class="stone c${p}">${king?artSvg('<path d="M3 6l5 4 4-6 4 6 5-4-3 13H6Z" fill="#ffda5b" stroke="#142451" stroke-width="2"/>','0 0 24 24','crown'):''}</span>`;
 const figure=p=>artSvg(pawn(tones[p]),'-22 -27 44 55','figure');
@@ -11,6 +13,7 @@ const point=(x,y)=>`left:${x}%;top:${y}%`;
 const tag=(i,n)=>`Ряд ${Math.floor(i/n)+1}, клетка ${i%n+1}`;
 const color=p=>p?'Мята':'Коралл';
 export function badge(id,p){
+  if(id==='chess')return chessPiece(p?'k':'K');
   if(id==='run')return figure(p);
   if(id==='xo')return xo(p);
   return token(p,id==='draughts');
@@ -26,10 +29,18 @@ export function paintTable(ctx,move,paint) {
  }
  const wait=!ctx.local&&ctx.side!==m.next,lock=m.finished||ctx.stale||wait||ctx.peek;
  const b=m.board;
- const legal=m.id==='run'?steps(m):m.legal();
  let html='',menu='',tip='',onPick=a=>move(ctx,a);
  table.className='table '+m.id;
  table.removeAttribute('style');
+ table.onclick=aid.onclick=null;
+ if(renderers[m.id]){
+   aid.replaceChildren();hint.textContent='';
+   const play=i=>{if(!ctx.closed&&key===m.round+'/'+m.seq&&!lock)move(ctx,i)};
+   const goal=i=>{if(ctx.host&&!ctx.closed&&key===m.round+'/'+m.seq&&!m.finished&&!ctx.stale)move(ctx,i)};
+   renderers[m.id]({ctx,m,table,aid,hint,wait,lock,play,goal,send:ctx.sendLive,redraw:()=>{if(!ctx.closed)paint(ctx)},fresh});
+   return;
+ }
+ const legal=m.id==='run'?steps(m):m.legal();
  const item=(t,a,body,c='',pos='',off=false)=>btn(t,a,body,c,pos,lock||off);
  const recent=i=>i===m.last?' recent':'';
  function re(){paint(ctx)}

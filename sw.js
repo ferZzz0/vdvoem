@@ -1,9 +1,10 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const RELEASE = '2.1.0';
+const RELEASE = '2.2.0';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
+  'extra.js','library.js','more-ui.js','extra.css','assets/chess.js','chess-art.js','durak.js','durak.css','hockey.js','hockey.css',
   'index.html','app.js','style.css','links.js','board.js','art.js','table.js','club.css','scan.js','paper.js','manifest.webmanifest',
   'assets/app-180.png','assets/app-192.png','assets/app-512.png','assets/app-maskable.png',
   'assets/duel.svg','assets/qr.js','assets/readqr.js','assets/mqtt.js',
@@ -54,14 +55,14 @@ self.addEventListener('fetch',event=>{
   if (req.method!=='GET') return;
   const url=new URL(req.url);
   url.hash=''; url.search='';
-  const key=url.href===BASE.href ? ASSETS[0] : url.href;
+  const key=url.href===BASE.href ? new URL('index.html',BASE).href : url.href;
   if (!ASSETS.includes(key)) return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
     const cached=await cache.match(key);
     if(cached) return cached;
     const response=await fetch(key);
-    if (response.ok) await cache.put(key,response.clone());
+    if (response.ok) await cache.put(key,response.clone()).catch(()=>{});
     return response;
   })());
 });

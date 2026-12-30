@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node tests/rules.cjs && node tests/extra.mjs && node tests/durak.cjs && node tests/hockey.cjs"}}

@@ -8,13 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Вдвоём">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Десять игр для двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
+  <meta name="description" content="30 игр для двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
   <title>Вдвоём · Игры для двоих</title>
   <link rel="icon" href="./assets/app-192.png">
   <link rel="apple-touch-icon" href="./assets/app-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./club.css">
+  <link rel="stylesheet" href="./extra.css">
+  <link rel="stylesheet" href="./durak.css">
+  <link rel="stylesheet" href="./hockey.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -47,8 +50,12 @@
       <section id="library" class="view">
         <h1 class="visually-hidden">Игры для двоих</h1>
         <div id="feature"></div>
-        <div class="catalog-head"><h2>Все игры</h2><button class="link" id="random"><svg viewBox="0 0 24 24"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 4-4h3m-3-3 3 3-3 3"/></svg>Случайная</button></div>
+        <div class="catalog-head"><h2>Все игры <span id="amount">30</span></h2>
+        <button id="search-toggle" class="link" aria-label="Найти игру" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
+        <button class="link" id="random"><svg viewBox="0 0 24 24"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 4-4h3m-3-3 3 3-3 3"/></svg>Случайная</button></div>
         <nav id="filters" aria-label="Подборки"></nav>
+        <input type="search" id="search-games" placeholder="Найти игру" aria-label="Поиск игр" autocomplete="off" hidden>
+        <p id="no-results" hidden>Ничего не нашли. Попробуйте другое название.</p>
         <div id="shelf"></div>
       </section>
       <section id="home" class="view" hidden>
