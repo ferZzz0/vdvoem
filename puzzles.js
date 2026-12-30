@@ -2,9 +2,9 @@
 export const info={
   mines:['Сапёр-дуэль','Тактика','3–6 мин','Найдите 6 из 11 мин раньше соперника.',
     'По очереди открывайте по одной клетке. Мина приносит очко. Её цвет показывает, кто её нашёл. После каждого открытия ход переходит к сопернику.',
-    'Число показывает все мины в соседних клетках, включая диагональные и уже найденные. Четыре числа видны со старта. Пустая клетка автоматически открывает безопасных соседей.'],
+    'Число учитывает все мины рядом, включая диагональные и уже найденные. Коснитесь числа, чтобы подсветить закрытых соседей и узнать, сколько мин ещё нужно найти вокруг него. Это не тратит ход. Пустая клетка автоматически открывает безопасных соседей.'],
   code:['Звёздный код','Тактика','2–4 мин','Первым отгадайте три небесных знака в нужном порядке.',
-    'У вас один секретный код на двоих и шесть попыток по очереди. Наберите три разных знака. Коснитесь выбранного знака, чтобы убрать его. Нажмите «Проверить», чтобы передать ход.',
+    'У вас один секретный код на двоих и шесть попыток по очереди. Наберите три разных знака. Коснитесь выбранного знака, чтобы освободить его место. Следующий знак займёт первое свободное место слева. Нажмите «Проверить», чтобы передать ход.',
     'Столбец «На месте» показывает число точных совпадений. В столбце «Не там» указано, сколько знаков есть в коде, но стоят в другой позиции. Повторять проверенные комбинации нельзя. Если за шесть попыток никто не угадал код, объявляется ничья.'],
   garden:['Фруктовый сад','Быстрые','1–3 мин','Собирайте большие группы фруктов и наберите больше очков.',
     'Группа состоит хотя бы из двух одинаковых фруктов, соседних по горизонтали или вертикали. Коснитесь одного из них, чтобы выделить группу и узнать, сколько очков она принесёт. Коснитесь ещё раз для сбора или выберите другую группу.',
@@ -199,12 +199,16 @@ export const covers={
 
 
 const team=p=>p?'Мята':'Коралл';
+const player=(ctx,m,p)=>ctx.local?team(p):(p^m.x)===ctx.side?'Вы':ctx.training?'Бот':'Друг';
+const minesLeft=n=>n+(n===1?' мина':n>=2&&n<=4?' мины':' мин');
 const spot=(i,n)=>'Ряд '+(1+Math.floor(i/n))+', клетка '+(1+i%n);
 const score=m=>m.score.join(' : ');
 const badge=p=>'<i class="pz-dot pz-side'+p+'" aria-label="'+team(p)+'"></i>';
-function drawMines({m,btn,play}){
+function drawMines({m,btn,play,ui,redraw,wait,ctx}){
   let html='';
-  const hit=m.last>=0&&m.field[m.last]===-1;
+  const hit=m.last>=0&&m.board[m.last]>=9;
+  const nearby=near[ui.clue]||[],targets=nearby.filter(i=>m.board[i]<0);
+  const remaining=m.board[ui.clue]-nearby.filter(i=>m.board[i]>=9).length;
   for(const [i,t] of m.board.entries()){
     const show=m.finished&&t<0;
     const value=show?m.field[i]:t;
@@ -213,53 +217,82 @@ function drawMines({m,btn,play}){
     const name=bomb?(show?'Мина':team(t-9)+', мина'):value<0?'Закрыто':'Мин рядом '+value;
     const body=bomb?svg(mine(color)):value>0?String(value):'';
     const state=bomb?' pz-bomb pz-side'+(t-9):value<0?' pz-lid':' pz-number pz-n'+value;
-    html+=btn(i,body,'pz-square'+state+(m.last===i?' pz-last':'')+(m.changed.includes(i)?' pz-bounce':''),spot(i,7)+', '+name,t<0&&!show);
+    const scan=i===ui.clue?' pz-source':targets.includes(i)?' pz-target':nearby.includes(i)&&bomb?' pz-counted':'';
+    const d=Math.max(Math.abs(m.last%7-i%7),Math.abs(Math.floor(m.last/7)-Math.floor(i/7)));
+    const moved=m.changed.includes(i);
+    const cl='pz-square'+state+scan+(m.last===i?' pz-last':'')+(moved?' pz-bounce':'');
+    const readable=t>0&&t<9&&!show;
+    const label=spot(i,7)+', '+name+(readable?', подсветить соседей':'');
+    html+=btn(readable?'clue'+i:i,body,cl,label,readable||t<0&&!show,
+      (readable?' aria-pressed="'+(i===ui.clue)+'"':'')+(moved?' style="--pz-lag:'+d*42+'ms"':''));
   }
-  const tip=m.finished?'Найдено мин · '+score(m):hit?team(1-m.turn)+' +1 · Найдите 6 мин':'Число — сколько мин рядом · Цель 6';
-  return {html,tip,pick:play};
-}
-
-function drawCode({ctx,m,ui,btn,redraw,play,wait}){
-  const draft=m.finished?m.secret:ui.draft;
-  const full=draft.length===3;
-  const used=full&&m.log.some(x=>x.id===encode(draft));
-  let html='<div class="pz-log"><div class="pz-head"><span>Попытка</span><span>На месте</span><span>Не там</span></div>';
-  for(const i of list(6)){
-    const row=m.log[i];
-    html+='<div class="pz-entry'+(row&&i===m.seq-1?' pz-new':'')+'">'+
-      '<div>'+badge(row?.side??i%2)+list(3).map(k=>row?'<span role="img" aria-label="'+signNames[row.signs[k]]+'">'+svg(signs[row.signs[k]])+'</span>':'<i></i>').join('')+'</div>'+
-      (row?'<b>'+row.right+'</b><b>'+row.off+'</b>':'<span>·</span><span>·</span>')+'</div>';
-  }
-  html+='</div><div class="pz-answer">'+list(3).map(k=>{
-    const v=draft[k];
-    return btn('r'+k,v===undefined?'·':svg(signs[v]),'pz-slot'+(k===draft.length-1?' pz-added':''),v===undefined?'Свободное место':(m.finished?'':'Убрать ')+signNames[v],v!==undefined);
-  }).join('')+btn('check',m.finished?'Ответ':'Проверить','pz-confirm',m.finished?'Ответ':'Проверить',full&&!used)+'</div>';
-  html+='<div class="pz-signs">'+signs.map((s,i)=>btn(i,svg(s),'pz-sign'+(draft.includes(i)?' pz-spent':''),signNames[i],!full&&!draft.includes(i))).join('')+'</div>';
-  const tip=m.finished?(m.winner===null?'Код остался нераскрытым':'Код разгадан!'):wait?(ctx.training?'Бот':'Соперник')+' подбирает код':used?'Уже проверяли · Уберите знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
+  const left=11-m.score[0]-m.score[1];
+  const clue=remaining?minesLeft(remaining)+' в '+targets.length+(targets.length===1?' клетке':' клетках'):'Все мины рядом найдены';
+  const tip=m.finished?'Найдено мин · '+score(m):wait?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':
+    nearby.length?clue:hit?player(ctx,m,1-m.turn)+' +1 · Цель 6 мин':
+    m.seq?'На поле ещё '+minesLeft(left):'Найдите 6 мин · Коснитесь числа';
   function pick(v){
-    if(v==='check')return play(encode(draft));
-    if(typeof v==='number')draft.push(v);
-    else draft.splice(Number(v[1]),1);
+    if(typeof v==='number')return play(v);
+    const index=Number(v.slice(4));
+    ui.clue=ui.clue===index?-1:index;
     redraw();
   }
   return {html,tip,pick};
 }
 
-function drawGarden({ctx,m,ui,btn,play,redraw,wait}){
-  const chosen=m.groups[ui.fruit];
+function drawCode({ctx,m,ui,btn,redraw,play,wait}){
+  const draft=m.finished?m.secret:ui.draft;
+  const empty=draft.indexOf(null),full=empty<0;
+  const used=full?m.log.findIndex(x=>x.id===encode(draft)):-1;
+  let html='<div class="pz-log"><div class="pz-head"><span>Попытка</span><span>На месте</span><span>Не там</span></div>';
+  for(const i of list(6)){
+    const row=m.log[i];
+    const state=!m.finished&&i===used?' pz-used':row&&i===m.seq-1?' pz-new':!m.finished&&i===m.seq?' pz-active':'';
+    html+='<div class="pz-entry'+state+'">'+
+      '<div><strong class="pz-index pz-side'+(row?.side??i%2)+'">'+(i+1)+'</strong>'+
+      list(3).map(k=>row?'<span role="img" aria-label="'+signNames[row.signs[k]]+'">'+svg(signs[row.signs[k]])+'</span>':'<i></i>').join('')+'</div>'+
+      (row?'<b>'+row.right+'</b><b>'+row.off+'</b>':'<span>·</span><span>·</span>')+'</div>';
+  }
+  html+='</div><div class="pz-answer">'+draft.map((v,k)=>{
+    const state=v===null?(k===empty&&!wait?' pz-next':''):m.finished?' pz-solved':' pz-loaded'+(k===ui.added?' pz-added':'');
+    return btn('r'+k,v===null?String(k+1):svg(signs[v]),'pz-slot'+state,
+      'Позиция '+(k+1)+(v===null?', свободно':(m.finished?', ':', убрать ')+signNames[v]),v!==null);
+  }).join('')+btn('check',m.finished?'Ответ':used>=0?'Уже было':'Проверить','pz-confirm',m.finished?'Ответ':'Проверить',full&&used<0)+'</div>';
+  html+='<div class="pz-signs">'+signs.map((s,i)=>{
+    const at=draft.indexOf(i);
+    return btn(i,svg(s)+(at>=0?'<b>'+(at+1)+'</b>':''),'pz-sign'+(at>=0?' pz-spent':''),
+      (at>=0?'Убрать ':'')+signNames[i],!full||at>=0,' aria-pressed="'+(at>=0)+'"');
+  }).join('')+'</div>';
+  const tip=m.finished?(m.winner===null?'Никто не угадал · Ответ внизу':'Код разгадан!'):wait?(ctx.training?'Бот':'Соперник')+' подбирает код':
+    used>=0?'Было в попытке '+(used+1)+' · Замените знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
+  function pick(v){
+    if(v==='check')return play(encode(draft));
+    const at=typeof v==='number'?draft.indexOf(v):Number(v[1]);
+    if(at>=0){draft[at]=null;ui.added=-1}
+    else if(empty>=0){draft[empty]=v;ui.added=empty}
+    redraw();
+  }
+  return {html,tip,pick};
+}
+
+function drawGarden({ctx,m,ui,btn,play,redraw,wait,fresh}){
+  const chosen=m.groups[ui.fruit],before=ui.before;
   const html=m.board.map((t,i)=>{
     const g=m.groups[i],active=g?.length>1,marked=active&&g===chosen;
     const origin=m.origin[i],sx=(origin%6-i%6)*100,sy=(Math.floor(origin/6)-Math.floor(i/6))*100;
     const motion=origin!==i&&t>=0?' pz-falling':'';
-    const body=t<0?'':'<span class="pz-fruit'+motion+'" style="--pz-x:'+sx+'%;--pz-y:'+sy+'%">'+svg(fruits[t])+'</span>';
-    const links=marked?(i%6<5&&g.includes(i+1)?' pz-right':'')+(g.includes(i+6)?' pz-down':''):'';
+    let body=t<0?'':'<span class="pz-fruit'+motion+'" style="--pz-x:'+sx+'%;--pz-y:'+sy+'%">'+svg(fruits[t])+'</span>';
+    if(fresh&&before?.[i]>=0&&!m.origin.includes(i))body+='<span class="pz-picked-up">'+svg(fruits[before[i]])+'</span>';
+    if(fresh&&m.last===i)body+='<span class="pz-gain" aria-hidden="true">+'+m.gain+'</span>';
+    if(marked&&i===ui.fruit)body+='<span class="pz-price" aria-hidden="true">+'+g.length**2+'</span>';
+    const links=active?(i%6<5&&g.includes(i+1)?' pz-right':'')+(g.includes(i+6)?' pz-down':''):'';
     const label=t<0?'Пусто':fruitNames[t]+(active?', группа из '+g.length+', очки '+g.length**2:', одиночный');
-    return btn(i,body,'pz-crop'+(t<0?' pz-gone':marked?' pz-picked'+links:!active?' pz-lone':''),spot(i,6)+', '+label,active);
+    const state=t<0?' pz-gone':marked?' pz-picked':!active?' pz-lone':' pz-ripe'+t;
+    return btn(i,body,'pz-crop'+state+links,spot(i,6)+', '+label,active,active?' aria-pressed="'+marked+'"':'');
   }).join('');
-  const tip=m.finished?'Итог · '+score(m):chosen?'Собрать +'+chosen.length**2+' · Нажмите ещё раз':
-    (m.gain?team(1-m.turn)+' +'+m.gain+' · ':'')+(wait?(ctx.training?'Ход бота':'Ход друга'):'Выберите группу фруктов');
-  function pick(v){
-    const i=Number(v);
+  const tip=m.finished?'Итог · '+score(m):chosen?chosen.length+' × '+chosen.length+' = '+chosen.length**2+' · Нажмите ещё раз':
+    (m.gain?player(ctx,m,1-m.turn)+' +'+m.gain+' · ':'')+(wait?(ctx.training?'Ход бота':'Ход друга'):'Выберите группу фруктов');
+  function pick(i){
     if(chosen===m.groups[i])return play(i);
     ui.fruit=i;redraw();
   }
@@ -267,24 +300,27 @@ function drawGarden({ctx,m,ui,btn,play,redraw,wait}){
 }
 
 function prize(n){
-  return svg(coin,'-17 -17 34 34')+'<b>'+n+'</b>';
+  const pile=list(n).map(i=>at((i-(n-1)/2)*10,i%2===0?2:-4,coin,.88)).join('');
+  return svg(pile,'-25 -18 50 36')+'<b>'+n+'</b>';
 }
 function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
   const old=ui.phase==='ready'&&m.opened;
   const rows=old?old.rows:m.rows,cols=old?old.cols:ui.cols;
   const memorizing=ui.phase==='show',choosing=ui.phase==='choose';
-  const elapsed=Date.now()-ui.begin;
+  const elapsed=Math.max(0,Date.now()-ui.begin);
+  const picked=cols.filter(v=>v>=0).length;
   let html='<div class="pz-bank" style="--pz-rows:'+rows.length+'">';
   for(const [y,row] of rows.entries()){
     for(const [x,n] of row.entries()){
       const open=memorizing||!!old,selected=cols[y]===x;
       const body=open?prize(n):svg(locker,'-36 -27 72 54');
-      const style='pz-safe'+(open?' pz-open':'')+(selected?' pz-chosen':'')+(old&&selected?' pz-side'+old.side:'');
+      const style='pz-safe'+(open?' pz-open pz-value'+n:'')+(selected?' pz-chosen':'')+(old&&selected?' pz-side'+old.side:'')+
+        (choosing&&cols[y]>=0&&!selected?' pz-muted':'')+(choosing&&ui.cell===y*3+x?' pz-clicked':'')+(choosing&&ui.cell===undefined?' pz-closing':'');
       const label=spot(y*3+x,3)+(open?', монет '+n:', сейф')+(selected?', отмечен':'');
-      html+=btn(y*3+x,body,style,label,choosing);
+      html+=btn(y*3+x,body,style,label,choosing,choosing?' aria-pressed="'+selected+'"':'');
     }
   }
-  const complete=cols.every(v=>v>=0),attempt=1+Math.floor(m.seq/2);
+  const complete=picked===rows.length,attempt=1+Math.floor(m.seq/2);
   html+='</div><div class="pz-foot">';
   let tip='';
   if(m.finished){
@@ -294,15 +330,16 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     const left=Math.max(0,3000-elapsed);
     html+='<span class="pz-progress"><i style="animation-delay:-'+Math.min(elapsed,3000)+'ms"></i><b>Запомните · '+Math.ceil(left/1000)+' с</b></span>';
     tip='Ищите сейфы с тремя монетами';
-    // Перерисовка не продлевает показ. Таймер одноразовый и живёт только в контексте экрана.
+    // Перерисовка не продлевает показ и не заводит второй таймер.
     ui.timer=setTimeout(()=>{
       ui.timer=null;
       if(ctx.closed||ctx.puzzle!==ui||ui.key!==m.round+'/'+m.seq)return;
-      if(Date.now()>=ui.begin+3000)ui.phase='choose';
+      if(ctx.stale||globalThis.document?.hidden||globalThis.document?.querySelector('dialog[open]'))ui.phase='ready';
+      else if(Date.now()>=ui.begin+3000)ui.phase='choose';
       redraw();
     },Math.min(1000,left));
   }else if(choosing){
-    html+=btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
+    html+='<span class="pz-counter">'+picked+' из '+rows.length+'</span>'+btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
     tip=complete?'Можно изменить выбор':'Выберите по сейфу в каждом ряду';
   }else{
     html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',wait?(ctx.training?'Ход бота':'Ход друга'):'Запомнить · '+attempt+'/3','pz-confirm','Запомнить расположение монет');
@@ -314,7 +351,7 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
       ui.begin=Date.now();ui.phase='show';
     }else if(v==='open'){
       return play(cols.reduce((sum,x,y)=>sum+x*3**y,0));
-    }else cols[Math.floor(v/3)]=v%3;
+    }else {cols[Math.floor(v/3)]=v%3;ui.cell=v}
     redraw();
   }
   return {html,tip,pick};
@@ -326,19 +363,28 @@ export function render(env){
   const key=m.round+'/'+m.seq;
   if(ctx.puzzle?.timer)clearTimeout(ctx.puzzle.timer);
   if(ctx.puzzle?.key!==key)ctx.puzzle={
-    key,draft:[],fruit:-1,phase:'ready',begin:0,cols:Array(m.rows?.length||0).fill(-1)
+    key,draft:[null,null,null],fruit:-1,clue:-1,phase:'ready',begin:0,cols:Array(m.rows?.length||0).fill(-1),
+    before:ctx.puzzle?.garden, garden:m.id==='garden'?m.board.slice():null
   };
-  const btn=(v,body,cl,label,ok=true)=>`<button type="button" class="${cl}" data-play="${v}" aria-label="${label}" ${lock||!ok?'disabled':''}>${body}</button>`;
+  if(ctx.stale&&ctx.puzzle.phase==='show')ctx.puzzle.phase='ready';
+  const btn=(v,body,cl,label,ok=true,attrs='')=>{
+    const data=String(v).startsWith('clue')?'data-clue':'data-play';
+    return `<button type="button" class="${cl}" ${data}="${v}" aria-label="${label}"${attrs} ${lock||!ok?'disabled':''}>${body}</button>`;
+  };
   const {html,tip,pick}=screens[m.id]({...env,btn,ui:ctx.puzzle});
   table.className='table pz pz-'+m.id+(fresh?' pz-fresh':'');
   table.innerHTML=html;
   aid.innerHTML='';
-  hint.textContent=ctx.stale?'Восстанавливаем связь…':wait&&!m.finished&&m.id==='mines'?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':tip;
+  hint.textContent=ctx.stale?'Восстанавливаем связь…':tip;
   table.onclick=e=>{
-    const node=e.target.closest('button[data-play]');
+    const node=e.target.closest('button[data-play],button[data-clue]');
     if(!node||node.disabled||lock||ctx.closed||key!==m.round+'/'+m.seq)return;
-    const v=node.dataset.play;
+    const v=node.dataset.play??node.dataset.clue;
     pick(/^\d+$/.test(v)?Number(v):v);
+    if(e.detail===0&&key===m.round+'/'+m.seq){
+      const current=table.querySelector('[data-play="'+v+'"],[data-clue="'+v+'"]');
+      (current&&!current.disabled?current:table.querySelector('button:enabled'))?.focus({preventScroll:true});
+    }
   };
 }
 

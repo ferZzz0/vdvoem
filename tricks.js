@@ -3,7 +3,7 @@ export const info={tricks:[
   'Взятки','Карты','3–5 мин','Заберите больше взяток из девяти. В каждой взятке по две карты.',
   'Из колоды в 36 карт каждому раздают по девять. Следующая карта определяет козырную масть. Остальные карты откладывают до конца раунда. Сила карт растёт от шестёрки до туза.',
   'Начните с любой карты. В ответ обязательно сыграйте карту той же масти. Если её нет, положите козырь. Если нет и козыря, сбросьте любую карту. Доступные карты выделены золотым краем.',
-  'Старший козырь забирает взятку. Если козырей нет, выигрывает старшая карта той масти, с которой начали взятку. Победитель ходит первым в следующей взятке. Цветные точки отмечают победителей по порядку.'
+  'Старший козырь забирает взятку. Если козырей нет, выигрывает старшая карта той масти, с которой начали взятку. Победитель ходит первым в следующей взятке. Цветные точки отмечают победителей по порядку. Нажмите на счётчик сыгранных взяток, чтобы посмотреть карты каждой пары.'
 ]};
 export const statNames={tricks:'Взяток'};
 export const colors={tricks:'#d6c5ff'};
@@ -89,7 +89,7 @@ export const covers={tricks:illustration()};
 const seat=p=>p?'Мята':'Коралл';
 const color=s=>s%2?' tr-red':'';
 function face(c,trump){
-  return `<span class="tr-card${color(suit(c))}" aria-hidden="true"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
+  return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
 function cardsOnTable(m,viewer,{local,training}){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
@@ -97,7 +97,7 @@ function cardsOnTable(m,viewer,{local,training}){
   const label=p=>local?seat(p):p===viewer?'Вы':training?'Бот':'Друг';
   const slot=(p,c)=>{
     const won=previous?.winner===p;
-    const figure=c===undefined?'<span class="tr-slot" aria-hidden="true"></span>':face(c,m.trump);
+    const figure=c===undefined?`<span class="tr-slot" aria-hidden="true">${symbol(p?1:0)}</span>`:face(c,m.trump);
     const title=label(p)+(c===undefined?'':', '+name(c))+(won?', взятка':'');
     return `<div class="tr-place tr-seat${p}${won?' tr-won':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
   };
@@ -113,6 +113,19 @@ function progress(m){
   const points=Array.from({length:9},(_,i)=>`<i class="${m.tricks[i]?'tr-seat'+m.tricks[i].winner:i===m.tricks.length?'tr-now':''}"></i>`).join('');
   const labels=m.tricks.map(t=>seat(t.winner)).join(', ');
   return `<div class="tr-points" role="img" aria-label="${labels?'Взятки по порядку. '+labels:'Взяток пока нет'}">${points}</div>`;
+}
+function history(m,viewer,ctx){
+  const label=p=>ctx.local?seat(p):p===viewer?'Вы':ctx.training?'Бот':'Друг';
+  const rows=m.tricks.map(({leader,first,second,winner},index)=>{
+    const side=p=>{
+      const c=p===leader?first:second;
+      const win=p===winner;
+      return `<span class="tr-hist-seat tr-seat${p}${win?' tr-hist-win':''}" aria-label="${label(p)}, ${name(c)}${win?', взятка':''}">
+        <b class="${color(suit(c))}">${ranks[rank(c)]}${symbol(suit(c))}</b>${win?crownIcon:''}</span>`;
+    };
+    return `<div class="tr-line"><span>${index+1}</span>${side(0)}<span aria-label="Начал игрок ${label(leader)}">${leader?'←':'→'}</span>${side(1)}</div>`;
+  }).join('');
+  return `<div class="tr-history"><div class="tr-line tr-key"><span>№</span><span>${label(0)}</span><span></span><span>${label(1)}</span></div>${rows}</div>`;
 }
 function hintFor(m,legal){
   if(!m.board.length)return 'Начните взятку любой картой';
@@ -132,30 +145,43 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const ui=ctx.tricks;
   const hidden=ui.hidden&&!m.finished;
   const legal=hidden||lock||ctx.stale||wait||viewer!==m.turn?[]:options(m);
-  const head=`<div class="tr-head"><span>Сыграно ${m.tricks.length} из 9</span><span class="tr-trump">Козырь <b class="${color(m.trump)}">${symbol(m.trump)}${suits[m.trump]}</b></span></div>`;
+  const review=!!ui.review;
+  const counter='Сыграно '+m.tricks.length+' из 9';
+  const toggle=m.tricks.length&&!hidden?
+    `<button type="button" class="tr-toggle" data-history aria-expanded="${review}" aria-label="${review?'Закрыть историю взяток':counter+'. Показать историю взяток'}">${review?'‹ К игре':counter+' ›'}</button>`:
+    `<span>${counter}</span>`;
+  const head=`<div class="tr-head">${toggle}<span class="tr-trump">Козырь <b class="${color(m.trump)}">${symbol(m.trump)}${suits[m.trump]}</b></span></div>`;
   let lower;
   aid.innerHTML='';
-  if(m.finished){
+  if(review){
+    lower=history(m,viewer,ctx);
+    hint.textContent='Стрелка показывает ход, корона — победу';
+  }else if(m.finished){
     lower=`<div class="tr-final">${progress(m)}<strong>${m.score[0]} ∶ ${m.score[1]}</strong>Все взятки разыграны</div>`;
     hint.textContent='';
   }else if(hidden){
-    lower=`<div class="tr-show"><span class="tr-back" aria-hidden="true">${symbol(3)}</span>${seat(viewer)}, ваш ход</div>`;
+    lower=`<div class="tr-show"><span class="tr-back" aria-hidden="true">${crownIcon}</span>${seat(viewer)}, ваш ход</div>`;
     aid.innerHTML='<button data-show type="button" class="btn primary">Показать карты</button>';
     hint.textContent=m.seq?'Передайте телефон следующему игроку':'Покажите карты только себе';
   }else{
     const weight=c=>c+(trumped(c,m.trump)?36:0);
     const cards=[...m.hands[viewer]].sort((a,b)=>weight(a)-weight(b));
     const buttons=cards.map(c=>`<button type="button" class="tr-play" data-play="${c}" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" ${legal.includes(c)?'':'disabled'}>${face(c,m.trump)}</button>`).join('');
-    lower=`<div class="tr-bar"><span>${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m)}</div><div class="tr-hand${cards.length>5?' tr-two':''}">${buttons}</div>`;
+    lower=`<div class="tr-bar"><span>${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m)}</div><div class="tr-hand${cards.length>5?' tr-two':''}${ui.reveal||!old?' tr-deal':''}">${buttons}</div>`;
+    ui.reveal=false;
     hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(ctx.training?'Бот':'Друг')+(m.board.length?' выбирает ответ':' начинает взятку'):hintFor(m,legal);
   }
-  table.className='table tricks'+(fresh?' tr-new':'');
-  table.innerHTML=head+cardsOnTable(m,viewer,ctx)+lower;
+  table.className='table tricks'+(fresh?' tr-new':'')+(review?' tr-review':'');
+  table.innerHTML=head+(review?'':cardsOnTable(m,viewer,ctx))+lower;
   table.onclick=aid.onclick=e=>{
     const button=e.target.closest('button');
-    if(!button||button.disabled||ctx.closed||ctx.stale||lock||wait||m.finished||key!==m.round+'/'+m.seq)return;
+    if(!button||button.disabled||ctx.closed||key!==m.round+'/'+m.seq)return;
+    if(button.dataset.history!==undefined&&!hidden&&m.tricks.length){
+      ui.review=!review;redraw();return;
+    }
+    if(review||ctx.stale||lock||wait||m.finished)return;
     if(hidden){
-      if(button.dataset.show!==undefined&&!(e.detail>1)){ui.hidden=false;redraw()}
+      if(button.dataset.show!==undefined&&!(e.detail>1)){ui.hidden=false;ui.reveal=true;redraw()}
       return;
     }
     const c=Number(button.dataset.play);

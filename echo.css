@@ -5,52 +5,70 @@
  padding:var(--echo-space);gap:var(--echo-space);border:3px solid var(--ink);
  border-radius:9%;color:white;font:800 clamp(12px,4.7cqmin,19px)/1.15 Manrope,Arial,sans-serif;
  background:radial-gradient(circle,#fff2 1px,transparent 1.4px) center/14px 14px,
- linear-gradient(135deg,#4559ad,#1b265b 72%);
+ linear-gradient(135deg,#6676df,#313f94 44%,#151f52);
  box-shadow:inset 0 3px #ffffff38,inset 0 -3px #0f1b4888,0 4px var(--ink);
 }
 :root[data-theme=night] #arena #board.table.echo{
  border-color:#758add;box-shadow:inset 0 3px #ffffff24,0 4px #0a112e
 }
 #board.echo .echo-gem{
- display:grid;place-items:center;grid-template:100% / 100%;min-height:0;opacity:1;
+ display:grid;place-items:center;grid-template:minmax(0,1fr) max(16px,21%) / 100%;gap:0;min-height:0;opacity:1;
  border:2px solid #111f49;border-radius:20% / 25%;background:#17254e;
- background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--echo-color) 42%,#162653),#162653 80%);
- box-shadow:0 3px #10193a,inset 0 2px #ffffff2e;
+ background:radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--echo-color) 55%,#162653),#162653 75%);
+ box-shadow:0 3px #10193a,inset 0 2px #ffffff4d,inset 0 -3px #05133766;
+}
+#board.echo .echo-gem:before{
+ content:"";position:absolute;inset:10% 12% 27%;border:1.5px solid #fff3;border-radius:50%;
+ transform:rotate(-18deg);box-shadow:0 0 0 4px #ffffff07
+}
+#board.echo .echo-gem span {
+ color:#f8faff;font:800 clamp(10px,3.8cqmin,16px)/1 Manrope,Arial,sans-serif;
+ text-shadow:0 1px 2px #13214a;align-self:start;pointer-events:none
 }
 #board.echo .echo-gem svg{
- display:block;position:relative;width:90%;height:90%;stroke:none;pointer-events:none;
+ display:block;position:relative;width:97%;height:94%;stroke:none;pointer-events:none;
  filter:drop-shadow(0 2px 2px #0d123866)
 }
-#board.echo .echo-gem:enabled{border-color:var(--echo-color)}
+#board.echo .echo-rays{display:none}
+#board.echo .echo-gem:enabled{border-color:var(--echo-color);box-shadow:inset 0 -3px #fff2,0 3px #10193a}
 #board.echo .echo-gem:focus-visible,#board.echo .echo-start:focus-visible{outline:2px solid white;outline-offset:2px}
+#board.echo.echo-on .echo-gem:not(.echo-lit) svg{opacity:.42}
+#board.echo .echo-gem.echo-lit .echo-rays{display:inline}
 #board.echo .echo-gem.echo-lit,#board.echo .echo-gem:active:enabled{
  background:var(--echo-color);border-color:white;
  box-shadow:0 0 0 2px white,0 0 16px var(--echo-color),inset 0 0 24px #fff9
 }
+#board.echo .echo-lit span,#board.echo .echo-gem:active:enabled span{color:#10214a;text-shadow:none}
 #board.echo .echo-gem.echo-lit svg{filter:drop-shadow(0 0 5px white)}
 #board.echo .echo-good{border-color:#6bfada}
 #board.echo .echo-bad{border-color:#ff8f9b}
-#board.echo .echo-good:after,#board.echo .echo-bad:after{
- position:absolute;display:grid;place-items:center;right:4%;bottom:5%;
- width:24%;aspect-ratio:1;border:2px solid var(--ink);border-radius:50%;
+#board.echo .echo-gem:is(.echo-good,.echo-bad,.echo-lit,.echo-added):after{
+ position:absolute;display:grid;place-items:center;right:3%;top:3%;
+ width:21%;aspect-ratio:1;border:2px solid var(--ink);border-radius:50%;
  content:"✓";background:#73ffe2;color:var(--ink);font:800 1.2em/1 Arial,sans-serif
 }
-#board.echo .echo-bad:after{content:"×";background:#ff9eab}
+#board.echo .echo-gem.echo-bad:after{content:"×";background:#ff9eab}
+#board.echo .echo-gem.echo-lit:after{content:attr(data-step);background:white;font-size:1em}
+#board.echo .echo-gem.echo-added:after{content:"+";background:#ffdf60}
+#board.echo .echo-gem.echo-added{border-color:#ffdf60}
 #board.echo .echo-strip{
  grid-column:1/-1;display:flex;align-items:center;justify-content:space-evenly;gap:4px;
- min-width:0;background:#101b46ad;border-radius:12px;padding:3px;
+ min-width:0;background:#0f1948de;border-radius:13px;padding:4px;box-shadow:inset 0 2px #06133780,0 1px #fff3
 }
-#board.echo .echo-legend{display:grid;justify-items:center;align-content:center;flex:1;gap:4px;line-height:1.15}
+#board.echo .echo-legend{display:grid;justify-items:center;align-content:center;flex:1;gap:4px;line-height:1.15;color:white}
 #board.echo .echo-legend b{font-weight:800}
-#board.echo .echo-legend span{display:flex;align-items:center;gap:5px;height:.6em}
+#board.echo .echo-legend span{display:flex;align-items:center;gap:1.5cqmin;height:1.12em}
 #board.echo .echo-legend span:empty{display:none}
-#board.echo .echo-legend i{width:.56em;height:.56em;background:#6573b0;border-radius:50%}
+#board.echo .echo-legend i{width:.64em;height:.64em;background:#6374aa;border-radius:50%}
 #board.echo .echo-legend .echo-now{background:#ffdd65;box-shadow:0 0 0 2px #fff7}
 #board.echo .echo-legend .echo-filled{background:white}
+#board.echo .echo-legend .echo-note{width:1.24em;height:1.24em;display:grid;grid-template:100% / 100%;background:#e2ebff}
+#board.echo .echo-note svg{width:100%;height:100%}
 #board.echo .echo-legend strong{color:#ffdd65;font-size:1.1em}
+#board.echo.echo-extend .echo-legend b{color:#ffe27a}
 #board.echo .echo-start{
- min-width:49%;height:100%;margin-bottom:2px;border-radius:10px;background:#ffdd65;color:var(--ink);
- box-shadow:inset 0 2px #fff6,0 2px #b96c16;gap:4px;padding-inline:5px;
+ min-width:49%;height:100%;margin-bottom:2px;border-radius:10px;background:linear-gradient(#ffeb8c,#ffd345);color:var(--ink);
+ box-shadow:inset 0 2px #fff6,0 2px #b96c16,inset 0 -3px #ee9e3347;gap:4px;padding-inline:5px;
 }
 #board.echo .echo-start svg{fill:currentColor;stroke:currentColor;width:.94em;height:.94em;pointer-events:none}
 #board.echo .echo-start:active{transform:translateY(2px);box-shadow:none}
@@ -60,7 +78,10 @@
 }
 @media(prefers-reduced-motion:no-preference){
  html:not(.still) #board.echo .echo-lit svg{animation:echo-spark .4s ease-out}
+ html:not(.still) #board.echo .echo-lit:before{animation:echo-wave .52s ease-out both}
+ html:not(.still) #board.echo .echo-legend .echo-note:last-of-type{animation:echo-spark .23s ease-out}
  html:not(.still) #board.echo .echo-tap,html:not(.still) #board.echo .echo-added{animation:echo-tap .32s ease-out}
 }
-@keyframes echo-spark{from{transform:scale(.94)}45%{transform:scale(1.09)}}
+@keyframes echo-wave{from{transform:rotate(-18deg) scale(.5);border:3px solid white}to{transform:rotate(-18deg) scale(1.25);opacity:0}}
+@keyframes echo-spark{from{transform:scale(.92)}45%{transform:scale(1.045)}}
 @keyframes echo-tap{0%{background:var(--echo-color);transform:translateY(2px);box-shadow:inset 0 0 0 2px white}}

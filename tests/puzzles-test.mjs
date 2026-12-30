@@ -113,9 +113,10 @@ function surface(id,wait=false){
   const table={},hint={},ctx={local:!wait},m=new Match(id,38);
   const redraw=()=>render({ctx,m,table,hint,aid:{},wait,lock:wait||m.finished,play(v){step(m,v);redraw()},redraw});
   const click=v=>{
-    const node=table.innerHTML.split('<button').find(part=>part.includes('data-play="'+v+'"'));
+    const data=String(v).startsWith('clue')?'clue':'play';
+    const node=table.innerHTML.split('<button').find(part=>part.includes('data-'+data+'="'+v+'"'));
     assert(node,'Отсутствует кнопка '+v);
-    table.onclick({target:{closest:()=>({dataset:{play:String(v)},disabled:node.split('>')[0].includes('disabled')})}});
+    table.onclick({target:{closest:()=>({dataset:{[data]:String(v)},disabled:node.split('>')[0].includes('disabled')})}});
   };
   redraw();
   return {table,hint,m,ctx,click,redraw};
@@ -132,13 +133,27 @@ for(const id of games){
   assert.equal(m.winner,0);
 }
 {
+  const {m,ctx,table,click}=surface('code');
+  click(0);click(1);click(2);click(1);click(3);
+  assert.deepEqual(ctx.puzzle.draft,[0,3,2]);
+  if(m.secret.join('')==='032'){click('r0');click(4)}
+  const guess=ctx.puzzle.draft.slice();
+  click('check');guess.forEach(click);
+  assert.match(table.innerHTML,/pz-used/);
+  click('check');assert.equal(m.seq,1);
+}
+{
   const {m,click}=surface('garden');
   const g=m.groups[m.legal()[0]];
   click(g[0]);assert.equal(m.seq,0);
   click(g[1]);assert.equal(m.score[0],g.length**2);
 }
 {
-  const {m,click}=surface('mines');
+  const {m,click,table}=surface('mines');
+  const i=m.board.findIndex(n=>n>0);
+  click('clue'+i);assert.match(table.innerHTML,/pz-target/);
+  click('clue'+i);assert.doesNotMatch(table.innerHTML,/pz-target/);
+  assert.equal(m.seq,0);
   click(m.field.indexOf(-1));assert.deepEqual(m.score,[1,0]);
 }
 {
@@ -148,14 +163,18 @@ for(const id of games){
   globalThis.setTimeout=fn=>{timer=fn;return 1};
   globalThis.clearTimeout=()=>{timer=null};
   try{
-    const {m,ctx,click,table}=surface('vaults');
+    const {m,ctx,click,table,redraw}=surface('vaults');
     assert(!table.innerHTML.includes('монет '));
+    click('show');ctx.stale=true;redraw();assert.equal(ctx.puzzle.phase,'ready');
+    assert(!table.innerHTML.includes('монет '));assert.equal(timer,null);
+    ctx.stale=false;redraw();
     click('show');
     assert(table.innerHTML.includes('монет '));
     for(let i=0;i<3;i++){now+=1000;timer()}
     assert.equal(ctx.puzzle.phase,'choose');
     assert(!table.innerHTML.includes('монет '));
     click('open');assert.equal(m.seq,0);
+    click(0);click(1);assert.match(table.innerHTML,/1 из 4/);
     m.rows.forEach((r,y)=>click(y*3+r.indexOf(3)));
     click('open');assert.equal(m.score[0],12);
     assert.equal(ctx.puzzle.phase,'ready');

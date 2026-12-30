@@ -1,9 +1,10 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const RELEASE = '2.4.0';
+const RELEASE = '2.5.0';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
+  'recap.js','finish.css',
   'trainer.js','bot-paths.js','bot-chess.js','bot-cards.js','bot-lines.js','bot-sport.js','bot-motion.js',
   'bot-tactics.js','bot-puzzles.js','bot-water.js','bot-table.js','bot-stones.js',
   'arcades.js','arcades.css','tactics.js','tactics.css','puzzles.js','puzzles.css','tricks.js','tricks.css','golf.js','golf.css','pipes.js','pipes.css','treasure.js','treasure.css','corners.js','corners.css','dice.js','dice.css','minigo.js','minigo.css','echo.js','echo.css',

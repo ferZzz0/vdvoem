@@ -9,6 +9,7 @@ import {badge,paintTable} from './table.js';
 import {initPaper} from './paper.js';
 import {statNames} from './library.js';
 import {observe,decide,rewindable,rewind} from './trainer.js';
+import {timeline,reportCard} from './recap.js';
 
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -155,7 +156,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.4.0';
+const RELEASE='2.5.0';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
@@ -256,11 +257,11 @@ function lockField(playing) {
   const inside=e=>modal.open&&modal.contains(e.target);
   for(const name of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(name,stop,options);
   document.addEventListener('touchstart',e=>{if(e.touches.length>1)stop(e)},options);
-  document.addEventListener('touchmove',e=>{if(e.touches.length>1||!inside(e))stop(e)},options);
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(!inside(e)&&e.target!==$('seek')))stop(e)},options);
   document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey||!inside(e))stop(e)},options);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))stop(e);
-    if(!modal.open&&['Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stop(e);
+    if(!modal.open&&e.target!==$('seek')&&['Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stop(e);
   },options);
 }
 function screen(view) {
@@ -300,6 +301,7 @@ function clear() {
   retryInvite='';
   stopScan();
   if(ctx) {
+    stopReplay(ctx);
     ctx.closed=true;
     ctx.hockeyStop?.();
     clearTimeout(ctx.flipTimer);
@@ -708,7 +710,7 @@ function play(ctx) {
   paint(ctx);
 }
 function move(ctx,i) {
-  if(ctx!==current || ctx.stale) return;
+  if(ctx!==current || ctx.stale || ctx.review) return;
   const m=ctx.match;
   const msg={type:'move',cell:i,round:m.round,seq:m.seq};
   if(ctx.paper) {ctx.paper.move(msg);return;}
@@ -744,8 +746,14 @@ function scheduleBot(ctx){
 function paint(ctx) {
   if(ctx!==current||ctx.closed)return;
   const m=ctx.match,id=m.id;
+  if(ctx.review){
+    if(m.finished&&ctx.review.round===m.round)return;
+    stopReplay(ctx);
+  }
   const changed=ctx.key!==m.round+'/'+m.seq;
   if(changed){
+    if(ctx.tape&&modal.open&&$('dialogbody').querySelector('.round-report'))modal.close();
+    ctx.tape=null;
     if(ctx.training)observe(m,ctx.brain,(1-ctx.side)^m.x);
     if(ctx.local)ctx.saved=m.seq>0&&device.saveLocal(m);
     if(ctx.key!==undefined&&m.seq)device.feedback(m.finished?'result':id==='hockey'?'goal':'move');
@@ -808,6 +816,7 @@ function paint(ctx) {
     }
   }
   paintTable(ctx,move,paint);
+  $('ending').hidden=!m.finished;
   $('again').hidden=!m.finished;
   $('again').disabled=!!ctx.stale || m.votes[ctx.side];
   $('again').innerHTML=icon('again')+(m.votes[ctx.side]?'Ждём друга…':'Сыграть ещё');
@@ -816,8 +825,100 @@ function paint(ctx) {
   ctx.paper?.paint();
   if(ctx.training)scheduleBot(ctx);
 }
+function showTotals(ctx){
+  const m=ctx.match;
+  if(!m.finished||ctx!==current)return;
+  const tape=ctx.tape??=timeline(m);
+  const names=[$('redname').textContent,$('mintname').textContent];
+  showDialog('Итоги партии',reportCard(m,tape,names,$('turn').textContent));
+  if(tape.playable)$('review').onclick=()=>{
+    if(ctx!==current||ctx.tape!==tape)return;
+    modal.close();
+    ctx.review={round:m.round,tape,names,index:0,running:false};
+    $('arena').querySelectorAll('.prize').forEach(el=>el.remove());
+    $('game').classList.add('reviewing');
+    $('playback').hidden=false;
+    $('board').setAttribute('inert','');
+    $('seek').max=String(tape.size);
+    $('leave').innerHTML=icon('back')+'Назад';
+    seek(ctx,0);
+    playback(ctx,device.option('still')!=='yes'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  };
+}
+$('totals').onclick=()=>showTotals(current);
+function stopReplay(ctx){
+  if(!ctx.review)return;
+  clearTimeout(ctx.review.timer);
+  ctx.review.shadow.closed=true;
+  ctx.review=null;
+  $('game').classList.remove('reviewing');
+  $('playback').hidden=true;
+  $('board').removeAttribute('inert');
+  $('leave').innerHTML=icon('back')+'Выйти';
+}
+function finishReplay(ctx){
+  stopReplay(ctx);
+  paint(ctx);
+  showTotals(ctx);
+}
+// У повтора отдельный Match и контекст доски. Действия, чат и счёт партии не меняются.
+function seek(ctx,index){
+  const r=ctx.review;
+  if(!r)return;
+  r.index=Math.min(r.tape.size,Math.max(0,index));
+  const m=r.tape.seek(r.index),p=r.tape.actors[r.index-1];
+  if(r.shadow)r.shadow.closed=true;
+  r.shadow={match:m,side:ctx.side,host:ctx.host,local:ctx.local,training:ctx.training,stale:true};
+  $('game').dataset.active=String(p??-1);
+  $('game').classList.toggle('finished',m.finished);
+  $('turn').textContent=r.index?'Ход '+r.index+' · '+r.names[p]:'Начало партии';
+  $('turn').classList.toggle('done',m.finished);
+  $('round').textContent='Повтор';
+  for(const i of [0,1]){
+    $(i?'mint':'red').classList.toggle('on',i===p);
+    const stat=$('stat'+i);
+    if(!stat.hidden)stat.textContent=stat.textContent.replace(/[0-9]+$/,m.id==='run'?m.stock[i]:m.score[i]);
+  }
+  $('prev-step').disabled=!r.index;
+  $('next-step').disabled=m.finished;
+  $('seek').value=String(r.index);
+  $('frame').textContent=r.index+' / '+r.tape.size;
+  $('seek').style.setProperty('--pos',100*r.index/r.tape.size+'%');
+  paintTable(r.shadow,()=>{},()=>{});
+  $('move-info').textContent='';
+  if(m.finished)playback(ctx,false);
+}
+function playback(ctx,running){
+  const r=ctx.review;
+  if(!r)return;
+  clearTimeout(r.timer);r.running=running;
+  $('autoplay').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(running?
+    '<path d="M8 5v14m8-14v14" stroke-width="4"/>':'<path d="M6 4v16l13-8Z" fill="currentColor"/>')+'</svg>';
+  $('autoplay').setAttribute('aria-label',running?'Приостановить':'Воспроизвести');
+  if(!running)return;
+  if(r.index===r.tape.size)seek(ctx,0);
+  const tick=()=>{
+    if(ctx!==current||ctx.review!==r||!r.running)return;
+    if(modal.open||document.hidden){playback(ctx,false);return}
+    seek(ctx,r.index+1);
+    if(r.running)r.timer=setTimeout(tick,920);
+  };
+  r.timer=setTimeout(tick,800);
+}
+function stepTape(next){
+  if(!current?.review)return;
+  playback(current,false);
+  seek(current,next);
+}
+$('autoplay').onclick=()=>{if(current?.review)playback(current,!current.review.running)};
+$('prev-step').onclick=()=>{if(current?.review)stepTape(current.review.index-1)};
+$('next-step').onclick=()=>{if(current?.review)stepTape(current.review.index+1)};
+$('seek').onpointerdown=()=>{if(current?.review)playback(current,false)};
+$('seek').oninput=e=>stepTape(Number(e.target.value));
+$('end-tape').onclick=()=>{if(current?.review)finishReplay(current)};
 $('again').onclick=()=>{
   const ctx=current, m=ctx.match;
+  if(ctx.review||!m.finished)return;
   if(ctx.paper&&!ctx.paper.readyForRematch())return;
   const msg={type:'again',round:m.round};
   if(!m.apply(msg,ctx.side)) return;
@@ -829,6 +930,7 @@ $('again').onclick=()=>{
 };
 $('leave').onclick=()=>{
   const ctx=current;
+  if(ctx.review){finishReplay(ctx);return}
   const note=ctx.training?'Тренировка завершится. Сохранённая игра на двоих останется на месте.':
     ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
     ctx.match.finished?'Результат записан. Вы можете остаться и сыграть ещё раз.':

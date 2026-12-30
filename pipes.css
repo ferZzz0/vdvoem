@@ -2,28 +2,37 @@
   --ink:#162653;--n:6;--valve:#ffdd72;
   --limit:calc(100cqh - 8px);
   gap:0;padding:0;overflow:hidden;border:3px solid var(--ink);border-radius:18px;
-  background:#dbeefd;color:var(--ink);box-shadow:0 5px var(--ink),inset 0 2px #fff9
+  background:linear-gradient(145deg,#eafaff,#bfdaf4);color:var(--ink);box-shadow:0 5px var(--ink),inset 0 2px #fff9
 }
-:root[data-theme=night] #arena #board.table.pipes{background:#bfd3ec;border-color:#263966;box-shadow:0 5px #090f29}
+:root[data-theme=night] #arena #board.table.pipes{background:linear-gradient(140deg,#385982,#273857);border-color:#6a8bb2;box-shadow:0 5px #090f29}
+:root[data-theme=night] #board.pipes .pipes-tile{background-image:linear-gradient(140deg,#ffffff12,transparent);box-shadow:inset 0 0 0 1px #bfdfff20}
+:root[data-theme=night] #board.pipes .pipes-tile.pipes-last{background-color:#887933}
+:root[data-theme=night] #board.pipes .pipes-drop svg{filter:drop-shadow(0 1.5px #081936)}
 #board.pipes .pipes-tile{
   width:100%;height:100%;padding:0;overflow:hidden;isolation:isolate;
-  background:linear-gradient(135deg,#fff9,#fff1);
+  background:linear-gradient(135deg,#fff7,transparent);
   box-shadow:inset 0 0 0 1px #16265329;opacity:1
 }
 #board.pipes .pipes-tile:focus-visible{outline:3px solid #495adb;outline-offset:-4px}
 #board.pipes .pipes-tile.pipes-last{--valve:#fff8cc;background-color:#ffdf72}
+#board.pipes .pipes-tile.pipes-preview{--valve:#ffdb45;outline:3px solid #444ecd;outline-offset:-3px;background-color:#fff9cb}
 #board.pipes .pipes-tile:enabled:active{--valve:#fff;background-color:#f9dd79}
-#board.pipes svg{pointer-events:none;display:block;width:100%;height:100%;fill:none;stroke:none}
+#board.pipes svg{pointer-events:none;display:block;width:100%;height:100%;fill:none;stroke:none;stroke-linecap:butt}
 #board.pipes .pipes-drop{
   position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:2;
   width:calc(50% / var(--n));aspect-ratio:1;display:grid;place-items:center
 }
-#board.pipes .pipes-drop svg{width:85%;height:85%;filter:drop-shadow(0 1px #fff)}
-#board.pipes .pipes-taken svg{width:120%;height:120%;filter:drop-shadow(0 1px #16265344)}
-#board.pipes .pipes-new:before{
+#board.pipes .pipes-drop svg{position:absolute;width:82%;height:82%;filter:drop-shadow(0 1px #fff)}
+#board.pipes .pipes-taken svg{width:124%;height:124%;filter:drop-shadow(0 1px #16265344)}
+#board.pipes .pipes-drop:is(.pipes-new,.pipes-ready):before{
   content:"";position:absolute;width:200%;height:200%;box-sizing:border-box;
-  border:3px solid #ffdc52;border-radius:20%;box-shadow:0 0 0 1px #16265399,inset 0 0 0 1px #16265399
+  border:clamp(3px,1.3cqw,6px) solid var(--liquid);border-radius:20%;
+  box-shadow:0 0 0 1.5px #162653,inset 0 0 0 1px #162653;
+  background:#fff6
 }
+#board.pipes .pipes-drop.pipes-ready:before{border-style:dashed;border-color:#ffdc52}
+#board.pipes .pipes-taken{z-index:3}
+#board.pipes .pipes-pop{z-index:4}
 @media(hover:hover) and (pointer:fine){
   #board.pipes .pipes-tile:enabled:hover{--valve:white;background-color:#ffeaa4}
 }

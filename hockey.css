@@ -44,6 +44,10 @@
   transform-origin:50% 50%;
 }
 #board.hockey .ah-own{stroke:var(--ah-color)}
+#board.hockey .ah-field:disabled .ah-own{display:none}
+#board.hockey .ah-field:focus-visible{outline:3px solid #ffc335;outline-offset:3px}
+:root[data-theme=night] #board.hockey .ah-floor{fill:#101938}
+#board.hockey .ah-aim{pointer-events:none}
 #game[data-title=hockey] .points{font-variant-numeric:tabular-nums}
 #game[data-title=hockey] #px{color:#bd392c}
 #game[data-title=hockey] #po{color:#007968}
@@ -60,7 +64,7 @@
 }
 #board.hockey .ah-status{
   position:absolute;
-  top:32%;
+  top:31%;
   left:50%;
   display:flex;
   align-items:center;
@@ -83,7 +87,8 @@
   #board.hockey .ah-status{font-size:11px;padding:.4em .8em}
 }
 @media (prefers-reduced-motion:no-preference){
-  html:not(.still) #board.hockey .ah-own{animation:ah-orbit 2s linear infinite}
+  html:not(.still) #board.hockey .ah-field:not(:active) .ah-own{animation:ah-orbit 2s linear infinite}
+  html:not(.still) #board.hockey .ah-launch[visibility=visible] path{animation:ah-ready .68s ease-in-out infinite alternate}
   html:not(.still) #board.hockey .ah-goal[visibility=visible] path{
     animation:ah-score .78s ease-out both;transform-origin:180px 12px
   }
@@ -99,5 +104,6 @@
     65%{transform:translate(-50%,-50%) scale(1.05)}
   }
   @keyframes ah-orbit{to{stroke-dashoffset:-24}}
+  @keyframes ah-ready{from{opacity:.52}to{transform:translateY(-3px)}}
 }
 html.still #board.hockey :is(.ah-trail,.ah-core,.ah-hit,.ah-goal,.ah-timer){display:none}

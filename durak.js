@@ -100,12 +100,19 @@ const red=c=>suit(c)%2===1;
 const name=c=>ranks[rank(c)]+' '+suitName[suit(c)];
 const short=c=>ranks[rank(c)]+suits[suit(c)];
 const crown='<svg class="dk-crown" aria-hidden="true" viewBox="0 0 24 20"><path d="M2 4l5 4 5-6 5 6 5-4-3 13H5Z"/></svg>';
-const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${suits[suit(c)]}&#xfe0e;</i>${suit(c)===trump?crown:''}</span>`;
+const marks=[
+ 'M16 1C13 6 1 11 1 19C1 26 10 29 14 23L10 31H22L18 23C22 29 31 26 31 19C31 11 19 6 16 1Z',
+ 'M16 30C13 25 1 18 1 11A8 8 0 0 1 16 7A8 8 0 0 1 31 11C31 18 19 25 16 30Z',
+ 'M12 14A7.5 7.5 0 1 1 20 14A7 7 0 1 1 18 23L22 31H10L14 23A7 7 0 1 1 12 14Z',
+ 'M16 0L29 16L16 32L3 16Z'
+].map(d=>`<svg viewBox="0 0 32 32" class="dk-mark" aria-hidden="true"><path d="${d}"/></svg>`);
+const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${marks[suit(c)]}</i>${suit(c)===trump?crown:''}</span>`;
 const seat=p=>p?'Мята':'Коралл';
 const countCards=board=>board.reduce((sum,[,d])=>sum+(d<0?1:2),0);
 const howMany=n=>n+' '+(n===1?'карту':n>=2&&n<=4?'карты':'карт');
 const btn=(action,text)=>`<button type="button" class="btn primary" data-play="${action}">${text}</button>`;
-const opening=`<div class="dk-empty"><span aria-hidden="true"><i>♣︎</i><i>♥︎</i><i>♠︎</i><i>♦︎</i></span>Начало атаки</div>`;
+const opening=`<div class="dk-empty"><span aria-hidden="true">${marks.map(s=>'<i>'+s+'</i>').join('')}</span>Начало атаки</div>`;
+const backs=`<div class="dk-pack" aria-hidden="true"><span class="dk-back"></span><span class="dk-back"></span><span class="dk-back">${marks[0]}</span></div>`;
 export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
   const rival=ctx.training?'Бот':'Друг';
@@ -127,7 +134,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const targets=isDefence?open.filter(validTarget):[];
   if(isDefence&&!targets.includes(ui.target))ui.target=targets[0]??-1;
   const suitMark=m.deck.length?short(m.deck[0]):suits[m.trump];
-  const status=`<div class="dk-status"><span>Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span>Бито <b>${m.discard.length}</b></span></div>`;
+  const status=`<div class="dk-status"><span class="dk-meter" style="--pct:${m.deck.length/24*100}%">Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span class="dk-meter" style="--pct:${m.discard.length/36*100}%">Бито <b>${m.discard.length}</b></span></div>`;
   const previous=!m.board.length&&m.previous.length>0;
   let caption='';
   if(previous){
@@ -140,7 +147,8 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const selected=defending&&i===ui.target;
     const choose=defending&&targets.length>1&&targets.includes(i);
     const label=name(a)+(d>=0?', бита '+name(d):previous?', взята':', для защиты');
-    return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${selected?' dk-focus':''}" data-target="${i}" aria-label="${label}" ${choose?'aria-pressed="'+selected+'"':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
+    const placed=m.last===(d>=0?cover(i,d):a);
+    return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${selected?' dk-focus':''}${placed?' dk-placed':''}" data-target="${i}" aria-label="${label}" ${choose?'aria-pressed="'+selected+'"':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
   }).join('');
   const desk=`<div class="dk-desk${previous?' dk-previous':''}">${previous?`<span class="dk-caption" role="status">${caption}</span>`:''}${tableCards||opening}</div>`;
   const codeFor=c=>attacking?c:cover(Math.max(0,ui.target),c);
@@ -152,11 +160,13 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const pages=Math.ceil(cards.length/6);
   const pager=pages>1?`<div class="dk-pages"><button type="button" data-page="-1" aria-label="Предыдущие карты">‹</button><span aria-live="polite">${ui.page+1} / ${pages}</span><button type="button" data-page="1" aria-label="Следующие карты">›</button></div>`:'';
   const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
-  const back=`<div class="dk-handoff"><span class="dk-back" aria-hidden="true"></span>${seat(viewer)}, ваш ход</div>`;
-  const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака'):'Защита';
+  const back=`<div class="dk-handoff">${backs}${seat(viewer)}, ваш ход</div>`;
+  const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака'):open.length>1?'Защита · '+open.length:'Защита';
   const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
-  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand">${face}</div>`;
-  table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff">${m.winner===null?'Ничья':'Без карт · '+seat(m.winner^m.x)}</div>`:hidden?back:hand);
+  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand${ui.reveal||fresh&&!m.seq?' dk-reveal':''}">${face}</div>`;
+  const end=m.winner===null?'У обоих закончились карты':ctx.local?'Без карт · '+seat(m.winner^m.x):m.winner===ctx.side?'Вы вышли без карт':rival+' вышел без карт';
+  table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff dk-end">${crown}${end}</div>`:hidden?back:hand);
+  ui.reveal=false;
   if(fresh)table.classList.add('dk-deal');
   aid.innerHTML='';
   if(m.finished)hint.textContent='';
@@ -175,14 +185,35 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const chosen=ui.target<0?'':short(m.board[ui.target][0]);
     hint.textContent=!targets.length?'Нечем отбиться. Заберите карты':targets.length>1?'Побейте '+chosen+' или смените цель':'Побейте '+chosen+' или возьмите карты';
   }
+  function pageBy(delta){
+    ui.page=(ui.page+delta+pages)%pages;
+    redraw();
+  }
+  // Листание длинной руки жестом дублирует стрелки. После смахивания
+  // браузер иногда отправляет ещё и click в ту же точку.
+  if(pages>1){
+    let start;
+    table.onpointerdown=e=>{
+      start=e.isPrimary&&e.target.closest('.dk-hand')?e:null;
+    };
+    table.onpointerup=e=>{
+      if(!start||start.pointerId!==e.pointerId||ctx.closed||ctx.durak!==ui)return;
+      const dx=e.clientX-start.clientX,dy=e.clientY-start.clientY;
+      start=null;
+      if(Math.abs(dx)<38||Math.abs(dx)<Math.abs(dy)*1.6)return;
+      e.preventDefault();ui.swiped=Date.now();pageBy(dx<0?1:-1);
+    };
+    table.onpointercancel=()=>{start=null};
+  }
   function click(e){
     const el=e.target.closest('button');
     if(!el||el.disabled||ctx.closed||key!==m.round+'/'+m.seq||m.finished)return;
     const data=el.dataset;
-    if(data.page&&pages>1){ui.page=(ui.page+Number(data.page)+pages)%pages;redraw();return}
+    if(data.page&&pages>1){pageBy(Number(data.page));return}
     if(lock||ctx.stale)return;
-    if(data.show!==undefined&&hidden&&!(e.detail>1)){ui.handoff=false;redraw();return}
+    if(data.show!==undefined&&hidden&&!(e.detail>1)){ui.handoff=false;ui.reveal=true;redraw();return}
     if(hidden)return;
+    if(e.detail&&Date.now()-ui.swiped<250)return;
     if(data.target!==undefined&&targets.includes(Number(data.target))){ui.target=Number(data.target);ui.page=0;redraw();return}
     if(data.play!==undefined&&legal.includes(Number(data.play)))play(Number(data.play));
   }

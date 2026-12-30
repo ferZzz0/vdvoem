@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="./dice.css">
   <link rel="stylesheet" href="./minigo.css">
   <link rel="stylesheet" href="./echo.css">
+  <link rel="stylesheet" href="./finish.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -147,7 +148,22 @@
           <button class="link" id="show-move">Показать мой код</button>
           <p class="hint" id="exchange-tip"></p>
         </div>
-        <button class="btn primary" id="again" hidden></button>
+        <div id="ending" hidden>
+          <button class="btn" id="totals"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20h18M6 15V9m6 6V4m6 11v-3" stroke-width="3"/></svg>Итоги</button>
+          <button class="btn primary" id="again" hidden></button>
+        </div>
+        <div id="playback" hidden>
+          <div class="tape-track">
+            <span id="frame" aria-live="polite"></span>
+            <input id="seek" type="range" min="0" step="1" value="0" aria-label="Перейти к ходу">
+          </div>
+          <div class="tape-controls">
+            <button id="prev-step" aria-label="На ход назад"><svg viewBox="0 0 24 24"><path d="M6 5v14m12-13-8 6 8 6z"/></svg></button>
+            <button id="autoplay" aria-label="Воспроизвести"></button>
+            <button id="next-step" aria-label="На ход вперёд"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
+            <button id="end-tape">К итогам</button>
+          </div>
+        </div>
         <p id="rematch-text" hidden></p>
         <div class="game-status">
           <button class="link signal" id="meter"><svg><use href="#i-sig"/></svg><span id="delay">Проверка…</span></button>

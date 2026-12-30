@@ -8,7 +8,8 @@
  background:
   radial-gradient(ellipse at 98% 20%,#2c76be88,transparent 58%),
   radial-gradient(ellipse at 3% 92%,#1955a899,transparent 54%),
-  linear-gradient(155deg,#43cdd0,#117ab2);
+  repeating-linear-gradient(165deg,transparent 0 16px,#c3eeff12 17px 19px,transparent 20px 27px),
+  linear-gradient(155deg,#2cbbca,#117ab2);
  color:var(--ink);
 }
 @supports(width:1cqh){
@@ -26,27 +27,34 @@
 #board.treasure .tr-tile>*{pointer-events:none}
 #board.treasure .tr-tile:before{
  content:'';position:absolute;inset:7% 7% 10%;border-radius:31% 25% 28% 22%;
- box-shadow:0 2px #aa814f,0 4px #103d636b,inset 0 1.5px #fffa;
- background:linear-gradient(145deg,#ffe6ab,#eab977);
+ box-shadow:0 2px #aa814f,0 4px #103d636b,inset 0 1.5px #fffa,inset 0 -3px #c389457a;
+ background:
+  radial-gradient(circle at 15% 73%,#b071347a 2%,transparent 3%),
+  radial-gradient(circle at 25% 80%,#b071347a 2%,transparent 3%),
+  radial-gradient(circle at 86% 22%,#b071347a 1.5%,transparent 2.5%),
+  linear-gradient(145deg,#ffe6ab,#eab977);
 }
 #board.treasure .tr-tile:nth-child(3n):before{border-radius:24% 31% 22% 30%}
-#board.treasure .tr-water:before{
- inset:25% 40% auto 20%;height:6%;border-radius:50%;background:#c9ffff87;
- box-shadow:.8em .4em #c9ffff55,1.3em 1.6em #c9ffff38;
-}
-#board.treasure .tr-water:nth-child(2n):before{transform:rotate(180deg);top:73%;left:46%}
+#board.treasure .tr-tile.tr-water:before{display:none}
 #board.treasure .tr-tile svg{position:relative;width:65%;height:65%}
-#board.treasure .tr-prize svg{top:-8%}
-#board.treasure .tr-prize:disabled svg{opacity:.79}
+#board.treasure .tr-water svg{width:93%;height:93%;color:#c1fcff73}
+#board.treasure .tr-water:nth-child(2n) svg{transform:scaleX(-1)}
+#board.treasure .tr-prize svg{top:-8%;filter:drop-shadow(0 1.8px 0 #763d1933)}
+#board.treasure .tr-prize:disabled svg{opacity:.83}
+#board.treasure .tr-open svg{width:70%;height:70%}
+#board.treasure .tr-chest:after{
+ content:'';position:absolute;top:8%;right:9%;width:21%;height:24%;
+ clip-path:polygon(50% 0,64% 38%,100% 50%,64% 62%,50% 100%,36% 62%,0 50%,36% 38%);background:#fff;
+}
 #board.treasure .tr-tile b{
  position:absolute;bottom:7%;right:5%;padding:.08em .27em .14em;
  color:#fff9ce;background:#6c4524;border-radius:.48em;font-variant-numeric:tabular-nums;
 }
 #board.treasure .tr-risk:before{background:linear-gradient(135deg,#dc8a92,#bb536b);box-shadow:0 2px #8c3d53,0 4px #163c686b,inset 0 1.5px #ffbfbf}
 #board.treasure .tr-open:before{
- inset:4% 4% 7%;background:linear-gradient(155deg,#fffadd,#ffdf6e);
+ inset:4% 4% 7%;background:radial-gradient(ellipse at 42% 33%,#fffef3 6%,#ffed93 65%,#ffd760);
  border:var(--tr-edge) solid white;
- box-shadow:0 0 0 1.5px var(--ink),0 3px var(--ink),inset 0 0 0 1px #b66b26;
+ box-shadow:0 0 0 1.5px var(--ink),0 3px var(--ink),inset 0 0 0 1px #b66b26,inset 0 -4px #ffbd51;
 }
 #board.treasure .tr-open.tr-risk:before{background:#ff7790;box-shadow:0 0 0 1.5px var(--ink),0 3px var(--ink),inset 0 0 0 1px #aa314e}
 #board.treasure .tr-open b{background:#142451;color:white;box-shadow:0 0 0 1px white}
@@ -54,21 +62,44 @@
 #board.treasure .tr-open:focus-visible{outline-offset:-1px;outline:3px dashed #142451;z-index:3}
 #board.treasure .tr-open:active{transform:translateY(2px)}
 #board.treasure .tr-open:active:before{background:#fff}
+#board.treasure .tr-stop{
+ position:absolute;display:grid;place-items:center;top:0;left:1%;width:1.28em;height:1.28em;
+ border-radius:50%;line-height:1;background:#832043;color:#fff;box-shadow:0 0 0 1.5px white;
+}
 #board.treasure .tr-p0{--tr-team:#ff725a;--tr-shadow:#af382e}
 #board.treasure .tr-p1{--tr-team:#48dfb9;--tr-shadow:#057859}
-#board.treasure .tr-pirate:before{
+#board.treasure .tr-tile.tr-pirate:before{
  border-radius:50%;background:var(--tr-team);border:var(--tr-edge) solid var(--ink);
  box-shadow:0 2px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8;
 }
-#board.treasure .tr-pirate.tr-active:before{box-shadow:0 0 0 2px #fff,0 3px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8}
+#board.treasure .tr-pirate.tr-active:before,#board.treasure .tr-pirate.tr-won:before{
+ box-shadow:0 0 0 var(--tr-edge) #fff,0 3px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8;
+}
+#board.treasure .tr-active:after,#board.treasure .tr-won:after{
+ content:'';position:absolute;top:-3%;width:29%;height:20%;background:#fff;
+ clip-path:polygon(0 0,100% 0,100% 30%,50% 100%,0 30%);
+}
+#board.treasure .tr-won:after{width:40%;height:26%;background:#ffde4f;clip-path:polygon(0 0,25% 44%,50% 0,75% 44%,100% 0,88% 100%,12% 100%)}
 #board.treasure .tr-pirate svg{width:77%;height:77%;top:-5%}
 #board.treasure .tr-land{z-index:2}
 #board.treasure .tr-jump{display:grid;place-items:center;position:absolute;inset:0}
+#board.treasure .tr-float{display:none}
 #board.treasure .tr-pirate .tr-gain{background:#165831;color:#fff4ab;box-shadow:0 0 0 1px white}
 @media(hover:hover){
  #board.treasure .tr-open:hover svg{transform:scale(1.12)}
 }
 @media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.treasure.tr-played .tr-wake:after{
+  content:'';position:absolute;inset:10%;border-radius:50%;border:2px solid #fff;opacity:0;
+  animation:tr-ripple .52s ease-out;
+ }
+ html:not(.still) #board.treasure.tr-played .tr-float{
+  display:grid;place-items:center;position:absolute;inset:0;
+  opacity:0;animation:tr-loot .52s ease-out;
+ }
+ html:not(.still) #board.treasure.tr-played .tr-trap .tr-float{animation-name:tr-snare}
+ html:not(.still) #board.treasure .tr-chest.tr-open:after{animation:tr-shine .68s .12s ease-out}
+ html:not(.still) #board.treasure .tr-active:after{animation:tr-switch .43s ease-out}
  html:not(.still) #board.treasure .tr-open svg{transition:transform .15s ease-out}
  html:not(.still) #board.treasure.tr-played .tr-jump{animation:tr-hop .33s ease-in-out}
  html:not(.still) #board.treasure.tr-played .tr-gain{animation:tr-collect .5s .24s ease-out backwards}
@@ -84,3 +115,8 @@
  45%{transform:translateY(-55%) scale(1.13)}
 }
 @keyframes tr-spray{from{transform:scale(.6);opacity:.2}}
+@keyframes tr-ripple{from{transform:scale(.35);opacity:1}to{transform:scale(1.05);opacity:0}}
+@keyframes tr-shine{0%,100%{transform:scale(1)}50%{transform:scale(1.8) rotate(90deg)}}
+@keyframes tr-switch{from{opacity:0;transform:translateY(-28%)}}
+@keyframes tr-loot{0%,25%{opacity:1;transform:translateY(-8%)}65%{opacity:1;transform:translateY(-36%) scale(.78)}to{opacity:0;transform:translateY(-65%) scale(.45)}}
+@keyframes tr-snare{from{opacity:1}30%{opacity:1;transform:rotate(-12deg)}60%{opacity:.85;transform:rotate(10deg) scale(1.17)}to{opacity:0;transform:scale(.85)}}

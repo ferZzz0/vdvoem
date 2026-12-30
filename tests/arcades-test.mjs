@@ -126,7 +126,18 @@ for(const id of games)for(const still of [true,false]){
  draw(true);click('throw');assert.equal(m.seq,0);
  while(!m.finished){
   draw();assert.match(aid.innerHTML,/data-play="throw"/);
-  if(id==='bowling'||id==='curling'){click('left');click('right');table.onclick({clientX:150,clientY:120})}
+  if(id==='bowling'||id==='curling'){
+   const initial=ctx.arcAim.pos;
+   click('left');assert.equal(ctx.arcAim.pos,initial-4);
+   click('right');assert.equal(ctx.arcAim.pos,initial);
+   table.hasPointerCapture=id=>id===3;
+   table.onpointerdown({isPrimary:true,pointerId:3,clientX:60,clientY:115});
+   const left=ctx.arcAim.pos;
+   table.onpointermove({pointerId:3,clientX:230,clientY:115});
+   assert(ctx.arcAim.pos>left);
+   table.onclick({clientX:150,clientY:120});
+   assert.equal(ctx.arcAim.pos,32);
+  }
   if(still)input.oninput({target:{value:'32'}});
   const seq=m.seq;
   if(id==='darts'){
@@ -138,6 +149,26 @@ for(const id of games)for(const still of [true,false]){
  }
  assert.equal(aid.innerHTML,'');
  if(id==='darts')assert.deepEqual(m.score,[300,300]);
+}
+// Касание фиксирует значение шкалы до отпускания. Следующий бросок нельзя
+// сделать вслепую, пока мяч ещё в полёте. Таймеры для этого не нужны.
+{
+ const m=new Match('hoops'),ctx={local:true},btn={dataset:{play:'throw'}};
+ let progress=.25,land;
+ const motion={finished:new Promise(resolve=>{land=resolve})};
+ const meter={style:{setProperty(){}},classList:{add(){}},getAnimations:()=>[{effect:{getComputedTiming:()=>({progress})}}]};
+ const aid={querySelector:()=>btn,querySelectorAll:()=>[btn]};
+ const table={animate(){},querySelectorAll:()=>[],querySelector:s=>s==='.arc-guide'?{getAnimations:()=>[motion]}:meter};
+ const draw=fresh=>render({ctx,m,table,aid,hint:{},fresh,play:v=>play(m,v)});
+ const click=()=>aid.onclick({detail:1,target:{closest:()=>btn}});
+ draw(false);
+ btn.onpointerdown({isPrimary:true});progress=.8;click();assert.equal(m.last,16);
+ draw(true);
+ assert.equal(btn.disabled,true);click();assert.equal(m.seq,1);
+ land();await motion.finished;
+ assert.equal(btn.disabled,false);
+ btn.onpointerdown({isPrimary:true});btn.onpointercancel();progress=.5;click();
+ assert.equal(m.seq,2);assert.equal(m.last,32);
 }
 console.log('Аркады — '+rounds+' партий, '+moves+' ходов, история и реванши совпадают. Проверены очки, столкновения, управление и блокировка.');
 

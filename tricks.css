@@ -90,18 +90,49 @@
 .tricks .tr-slot{
   border:2px dashed #d7cdff73;background:#22143426;box-shadow:none;
 }
-.tricks .tr-slot:before{content:"";width:.9em;aspect-ratio:1;border:2px solid #d7cdff54;transform:rotate(45deg);border-radius:3px}
+.tricks .tr-slot .tr-suit{width:53%;height:43%;color:#e6dcff3b}
+.tricks .tr-slot{box-shadow:inset 0 0 0 4px #d7cdff0e}
+.tricks .tr-place.tr-won .tr-card{outline:2px solid var(--tr-gold);outline-offset:2px}
+.tricks .tr-back .tr-crown{width:70%;height:60%;transform:rotate(8deg);filter:drop-shadow(0 2px var(--ink))}
+.tricks .tr-head .tr-toggle{
+  min-height:clamp(29px,8cqh,38px);padding:3px 8px;border-radius:10px;
+  background:#25195689;color:#fff4bb;border:1px solid #ffefbaab;box-shadow:0 2px #1a144a;
+}
+.tricks .tr-toggle:focus-visible{outline:2px solid white;outline-offset:2px}
+.tricks .tr-toggle:active{transform:translateY(2px);box-shadow:none}
+#arena #board.table.tricks.tr-review{grid-template-rows:auto minmax(0,1fr)}
+.tricks .tr-history{
+  display:flex;flex-direction:column;justify-content:flex-start;gap:clamp(2px,.85cqh,5px);min-height:0;
+  background:#170d383b;border-radius:13px;padding:clamp(4px,1.3cqh,7px);
+}
+.tricks .tr-line{
+  flex:1 1 0;max-height:42px;min-height:0;
+  display:grid;grid-template-columns:9% 1fr 12% 1fr;gap:2%;align-items:center;text-align:center;
+  font-size:clamp(10px,min(3.9cqw,4.2cqh),17px);line-height:1;
+}
+.tricks .tr-key{max-height:25px;color:#edddff}
+.tricks .tr-hist-seat{display:flex;align-items:center;justify-content:center;position:relative;
+  height:100%;min-height:0;border-radius:6px;background:#fff2}
+.tricks .tr-hist-seat b{display:inline-flex;align-items:center;gap:2px;font-size:1.05em}
+.tricks .tr-hist-seat b.tr-red{color:#ffb6b7}
+.tricks .tr-hist-win{background:var(--tr-face);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--tr-gold)}
+.tricks .tr-hist-win b.tr-red{color:#bb273e}
+.tricks .tr-hist-win .tr-crown{position:absolute;right:5%;width:20%;height:77%}
 .tricks .tr-show,.tricks .tr-final{grid-row:3 / span 2;border-top:1px dashed #dacaec9e;font-size:1.15em}
 .tricks .tr-back{
   width:clamp(36px,14cqh,77px);height:clamp(45px,20cqh,108px);transform:rotate(-8deg);
   border:3px solid white;color:white;margin-bottom:.3em;
-  background:repeating-linear-gradient(45deg,#4756c5 0 3px,#687af6 3px 6px);
+  background:repeating-linear-gradient(45deg,#4756c544 0 4px,#c3b9ff33 4px 6px),linear-gradient(140deg,#8154d2,#3a3093);
   box-shadow:inset 0 0 0 3px #4756c5,0 2px var(--ink),5px 4px #fff,6px 6px var(--ink);
 }
 .tricks .tr-final strong{font:800 clamp(22px,8cqh,46px)/1.2 var(--display);color:white}
 @container (height >= 350px){
   .tricks .tr-card b{position:absolute;left:8%;top:6%}
   .tricks .tr-card .tr-suit{margin-top:24%;height:44%}
+  .tricks .tr-place .tr-card .tr-suit,.tricks .tr-hand:not(.tr-two) .tr-card .tr-suit{margin:0;height:39%}
+  .tricks .tr-place .tr-card:after,.tricks .tr-hand:not(.tr-two) .tr-card:after{
+    content:attr(data-rank);position:absolute;bottom:6%;right:8%;font-size:.85em;transform:rotate(180deg);
+  }
 }
 @container (height < 270px){
   #arena #board.table.tricks{font-size:11px;padding:5px;gap:4px}
@@ -116,10 +147,15 @@
   .tricks .tr-play:enabled:hover{transform:translateY(-4px)}
 }
 @media(prefers-reduced-motion:no-preference){
+  html:not(.still) .tricks .tr-deal .tr-card{animation:tr-deal .25s ease-out backwards}
+  html:not(.still) .tricks .tr-deal .tr-play:nth-child(n+6) .tr-card{animation-delay:.06s}
+  html:not(.still) .tricks .tr-history{animation:tr-deal .15s ease-out}
+  html:not(.still) .tricks.tr-new .tr-back{animation:tr-deal .2s ease-out}
   html:not(.still) .tricks.tr-new .tr-place:first-child:has(+.tr-result .tr-arrow) .tr-card,
   html:not(.still) .tricks.tr-new .tr-place:last-child .tr-card{animation:tr-place .2s ease-out}
   html:not(.still) .tricks.tr-new .tr-result .tr-crown{animation:tr-prize .32s ease-out}
 }
+@keyframes tr-deal{from{transform:translateY(8px) rotateY(34deg);opacity:.25}}
 @keyframes tr-place{from{opacity:.5;transform:translateY(-13px) rotate(9deg) scale(.93)}}
 @keyframes tr-prize{from{transform:translateY(-9px) scale(.7)}65%{transform:scale(1.15)}}
 html.still #board.tricks *{animation:none;transition:none}

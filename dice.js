@@ -79,6 +79,14 @@ const dieSvg=(n,held)=>`<svg viewBox="-28 -29 56 60" aria-hidden="true">${n?
   '<rect x="-24" y="-24" width="48" height="48" rx="10" fill="#ffffff0d" stroke="#c6d3ff" stroke-width="2" stroke-dasharray="5 5"/><path d="M-6-5a6 6 0 1 1 9 5Q0 2 0 5M0 11v.1" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>'}</svg>`;
 const pin='<svg class="fd-pin" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="7" fill="#162653" stroke="#ffdf78" stroke-width="1.5"/><path d="m5 9 3 3 5-6" fill="none" stroke="#ffdf78" stroke-width="2"/></svg>';
 const reroll='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg>';
+const badges=[
+  '<path d="M18 7V5H6l6 7-6 7h12v-2"/>',
+  '<rect x="3" y="5" width="7" height="14" rx="3"/><rect x="14" y="5" width="7" height="14" rx="3"/><path d="M6.5 9v.1m0 5.9v.1m11-6.1v.1m0 5.9v.1"/>',
+  '<g fill="currentColor" stroke="none"><circle cx="12" cy="6.8" r="3.3"/><circle cx="6.5" cy="16.5" r="3.3"/><circle cx="17.5" cy="16.5" r="3.3"/></g>',
+  '<path d="M4 18h5v-6h6V6h5"/>',
+  '<g fill="currentColor" stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></g>'
+].map((s,i)=>'<svg aria-hidden="true" class="fd-symbol fd-symbol-'+i+'" viewBox="0 0 24 24">'+s+'</svg>');
+const reward=['Все точки','15','20','25','30/40'];
 
 export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
   const key=m.round+'/'+m.seq,p=m.turn,viewer=ctx.local?p:ctx.side^m.x;
@@ -95,24 +103,29 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     `<button type="button" class="${cl}" data-play="${act}"${active&&!lock?'':' disabled'}${label?' aria-label="'+label+'"':''}${extra}>${html}</button>`;
   const progress=done?5:6-m.sheet[p].filter(v=>v===null).length;
   const report=last?targets[last.row][0]+' +'+last.value:'';
-  table.className='table fd-board';
-  const header=`<div class="fd-head"><span>Ход ${progress} / 5</span><strong>${done?'Итог':rolling?'Бросок '+m.rolls+' / 3':report||'До трёх бросков'}</strong></div>`;
+  table.className='table fd-board'+(fresh?' fd-changed':'');
+  const steps=indices.map(i=>'<i class="'+(i<progress-1||done?'fd-done':i===progress-1?'fd-now':'')+'"></i>').join('');
+  const header=`<div class="fd-head"><span>Ход ${progress} / 5</span><span class="fd-steps" aria-hidden="true">${steps}</span><strong>${done?'Итог':rolling?'Бросок '+m.rolls+' / 3':report||'До трёх бросков'}</strong></div>`;
   const row=m.dice.map((n,i)=>{
     const keep=held(i),moving=fresh&&rolling&&!(m.last&(1<<i));
-    const label='Кубик '+(i+1)+(n?', '+n:'')+(again?(keep?', отпустить':', оставить'):'');
-    return button('keep'+i,dieSvg(n,keep)+(keep?pin:''),'fd-die'+(moving?' fd-roll':''),again,label,' aria-pressed="'+keep+'"');
+    const label='Кубик '+(i+1)+(n?', '+n:'')+(again&&!wait?(keep?', отпустить':', оставить'):'');
+    const state=moving?' fd-roll':ui.flip===i?(keep?' fd-locked':' fd-unlocked'):'';
+    return button('keep'+i,dieSvg(n,keep)+(keep?pin:''),'fd-die'+state,again,label,' aria-pressed="'+keep+'"');
   }).join('');
-  const heading=`<div class="fd-line fd-names"><span>Комбинация</span><b>${seat(0)}</b><b>${seat(1)}</b></div>`;
+  ui.flip=-1;
+  const heading='<div class="fd-line fd-names"><span>Комбинация</span>'+[0,1].map(i=>
+    '<b class="'+(!done&&i===p?'fd-turn':'')+'">'+seat(i)+'</b>').join('')+'</div>';
   const sheet=targets.map(([title,desc],i)=>{
     const open=rolling&&m.sheet[p][i]===null;
     const score=m.sheet.map((col,t)=>{
       const offered=open&&p===t,recent=!rolling&&last?.p===t&&last.row===i;
-      const tone=offered?(preview[i]?' fd-plus':' fd-zero'):recent?' fd-recent':'';
-      return `<b class="fd-val${tone}">${offered?'+'+preview[i]:col[i]??'·'}</b>`;
+      const tone=offered?(preview[i]?' fd-plus':' fd-zero'):recent?' fd-recent':col[i]===null?' fd-empty':' fd-saved';
+      return `<b class="fd-val${tone}">${offered?'+'+preview[i]:col[i]??'–'}</b>`;
     }).join('');
     const cl='fd-line fd-entry'+(open&&preview[i]?' fd-pay':'')+(ui.confirm===i?' fd-pending':'');
-    const label=title+', '+desc+', '+m.sheet.map((c,t)=>seat(t)+' '+(c[i]??'пусто')).join(', ')+(open?', записать '+preview[i]:'');
-    return button(32+i,`<span>${title}<small>${desc}</small></span>${score}`,cl,open,label);
+    const label=title+', '+desc+', '+m.sheet.map((c,t)=>seat(t)+' '+(c[i]??'пусто')).join(', ')+(open&&!wait?', записать '+preview[i]:'');
+    const detail=i===0?'':`<em>${desc}</em>`;
+    return button(32+i,`<span>${badges[i]}<span class="fd-title">${title}${detail}</span><small>${reward[i]}</small></span>${score}`,cl,open,label);
   }).join('');
   table.innerHTML=header+'<div class="fd-tray">'+row+'</div>'+heading+sheet;
   aid.innerHTML='';
@@ -121,20 +134,20 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
   else if(wait)hint.textContent=rival+(rolling?' выбирает комбинацию':' готовится к броску');
   else if(ui.confirm>=0){
     aid.innerHTML='<div class="fd-confirm">'+button('cancel','Отмена','btn',true)+button('zero','Записать 0','btn primary',true)+'</div>';
-    hint.textContent='«'+targets[ui.confirm][0]+'» закроется без очков';
+    hint.textContent='Закрыть строку «'+targets[ui.confirm][0]+'» без очков?';
   }else{
     if(!rolling||again&&loose)aid.innerHTML=button(ui.mask,reroll+(rolling?'Перебросить · '+loose:'Бросить кубики'),'btn primary fd-throw',true);
     if(again&&!loose)aid.innerHTML=button('free','Отпустить все кубики','btn fd-throw',true);
     hint.textContent=!rolling?(last&&ctx.local?'Передайте ход игроку «'+seat(p)+'»':'Заполните все пять строк'):
       !again?'Выберите строку для записи очков':!loose?'Выберите строку или отпустите кубик':
-      loose===5?'Кубик — оставить, строка — записать':'Перебросьте остальные или выберите строку';
+      loose===5?'Кубик — оставить, строка — записать':'Оставили '+(5-loose)+' из 5 · можно записать очки';
   }
   table.onclick=aid.onclick=e=>{
     const b=e.target.closest('button[data-play]');
     if(!b||b.disabled||ctx.closed||lock||done||ctx.fiveDice!==ui||key!==m.round+'/'+m.seq)return;
     const a=b.dataset.play;
     if(again&&/^keep[0-4]$/.test(a)){
-      ui.mask^=1<<Number(a[4]);ui.confirm=-1;redraw();return;
+      ui.flip=Number(a[4]);ui.mask^=1<<ui.flip;ui.confirm=-1;redraw();return;
     }
     if(a==='free'&&again&&!loose){ui.mask=0;redraw();return}
     if(a==='cancel'){ui.confirm=-1;redraw();return}

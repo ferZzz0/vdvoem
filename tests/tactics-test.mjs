@@ -52,6 +52,8 @@ for(const id of ids){
   assert.equal(m.history,'');
   assert.deepEqual(u.enabled(),[31,34]);
   u.click(31);u.click(13);u.click(31);
+  assert.match(u.table.innerHTML,/tk-route/);
+  assert.match(u.table.innerHTML,/tk-shot/);
   assert.equal(m.board[31],2);assert.equal(m.board[13],0);
   assert.equal(m.seq,1);assert.equal(m.turn,1);
   assert.equal(m.legal().includes(25*36+31),false);
@@ -69,6 +71,7 @@ for(const id of ids){
   const u=ui(m);u.click(16);
   assert.ok(!u.enabled().includes(12)&&!u.enabled().includes(17));
   u.click(11);
+  assert.match(u.table.innerHTML,/tk-cap/);
   assert.ok(u.enabled().includes(16));assert.ok(!u.enabled().includes(6));
   u.click(10);
   assert.equal(m.heights[10],4);
@@ -78,7 +81,9 @@ for(const id of ids){
 {
   const m=new Match('stairs');
   m.heights[16]=2;m.heights[11]=3;
-  const u=ui(m);u.click(16);u.click(11);
+  const u=ui(m);u.click(16);
+  assert.match(u.table.innerHTML,/tk-win/);
+  u.click(11);
   assert.equal(m.winner,0);assert.equal(m.score[0],3);
   assert.deepEqual(m.changed,[]);
 }
@@ -98,7 +103,10 @@ const pos=(m,fox,geese)=>{
   const m=new Match('fox');
   pos(m,28,[29,31,2,3,4,9]);
   const u=ui(m);assert.deepEqual(u.enabled(),[30]);
+  assert.match(u.table.innerHTML,/tk-prey/);
+  assert.match(u.table.innerHTML,/tk-jump/);
   u.click(30);assert.equal(m.turn,0);assert.equal(m.geese,5);
+  assert.match(u.table.innerHTML,/8 \/ 9/);
   assert.deepEqual(u.enabled(),[32]);
   u.click(32);assert.equal(m.geese,4);assert.equal(m.winner,0);
 }
@@ -121,6 +129,7 @@ for(const [moves,loser,n] of [
   const m=new Match('misere');
   for(const i of moves)step(m,i);
   assert.ok(m.finished);assert.equal(m.winner,loser===null?null:1-loser);assert.equal(m.line?.length||0,n);
+  assert.equal((ui(m).table.innerHTML.match(/class="tk-line"/g)||[]).length,n===0?0:n===5?2:1);
 }
 let state=31;
 function random(a){

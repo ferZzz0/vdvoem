@@ -11,8 +11,12 @@
   font:800 clamp(12px,min(4.5cqw,4.7cqh),19px)/1.12 Manrope,sans-serif;
   font-variant-numeric:tabular-nums;color:#fff;
 }
-.fd-board .fd-head{display:flex;align-items:center;justify-content:space-between;padding-inline:4px}
+.fd-board .fd-head{display:flex;align-items:center;justify-content:space-between;padding-inline:4px;gap:4px}
 .fd-board .fd-head strong{font-weight:800;color:#ffe68d}
+.fd-board .fd-steps{display:flex;gap:.22em;align-items:center}
+.fd-board .fd-steps i{width:.56em;height:.56em;background:#1a245775;border-radius:50%;box-shadow:inset 0 1px #11194880}
+.fd-board .fd-steps .fd-done{background:#83f5d6}
+.fd-board .fd-steps .fd-now{background:#ffe485;width:1em;border-radius:1em}
 .fd-board .fd-tray{
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
   gap:clamp(3px,1.4cqw,9px);background:#10174372;border-radius:14px;
@@ -28,28 +32,42 @@
   align-items:center;justify-content:stretch;min-height:0;font:inherit;
   padding:2px 3px 2px clamp(6px,2.6cqw,12px);border-radius:10px;
 }
-.fd-board .fd-line>span{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:3px}
+.fd-board .fd-line>span{display:flex;align-items:center;text-align:left;gap:clamp(3px,1.3cqw,7px)}
+.fd-board .fd-line .fd-symbol{
+  width:1.55em;height:1.55em;flex:none;color:#3749b0;background:#dce1ff;
+  border-radius:30%;stroke-width:2.4;box-shadow:inset 0 -2px #11245317;
+}
+.fd-board .fd-line .fd-symbol-1{color:#943b31;background:#ffe0cc;stroke-width:1.8}
+.fd-board .fd-line .fd-symbol-2{color:#046954;background:#a5edd8}
+.fd-board .fd-line .fd-symbol-3{color:#86236c;background:#ffd6f1;stroke-width:3}
+.fd-board .fd-line .fd-symbol-4{color:#6b4009;background:#ffdd85}
+.fd-board .fd-title{white-space:nowrap;display:flex;flex-direction:column;justify-content:center;line-height:1.08;gap:2px}
+.fd-board .fd-title em{font-size:.77em;font-style:normal;color:#4e5e86;font-weight:600}
 .fd-board .fd-line small{
-  font:800 clamp(10px,min(3.55cqw,3.8cqh),15px)/1.06 Manrope,sans-serif;
-  background:#dfe3f6;color:#414f82;padding:2px 4px;border-radius:5px;margin-right:3px;
+  font:800 clamp(10px,min(3.35cqw,3.7cqh),15px)/1.06 Manrope,sans-serif;
+  background:#dfe3f6;color:#414f82;padding:2px 4px;border-radius:5px;margin:0 2px 0 auto;white-space:nowrap;
 }
 #board.fd-board .fd-line.fd-names{font-size:.96em;padding-block:0;color:#e5e4ff}
 .fd-board .fd-names b,.fd-board .fd-val{display:grid;place-items:center;line-height:1;font-weight:800}
 .fd-board .fd-names b:nth-child(2){color:#ffb6a3}
 .fd-board .fd-names b:nth-child(3){color:#8bffdf}
+.fd-board .fd-names .fd-turn{display:flex;align-items:center;justify-content:center;gap:.24em}
+.fd-board .fd-names .fd-turn:before{content:"";width:.43em;height:.43em;background:currentColor;border-radius:50%}
 .fd-board .fd-entry{
   color:var(--ink);background:#f8f9ff;box-shadow:0 2px #1d285d;
   -webkit-text-fill-color:currentColor;opacity:1;
 }
-.fd-board .fd-entry:disabled{background:#e4e6f4}
-.fd-board .fd-pay{background:#fffae5}
+.fd-board .fd-entry:disabled{background:linear-gradient(120deg,#f9faff,#dadff3)}
+.fd-board .fd-pay{background:linear-gradient(110deg,#fff3bd,#fffdf0)}
 .fd-board .fd-val{height:100%;font-size:1.04em;border-radius:7px;min-height:0}
 .fd-board .fd-val:nth-child(2){background:#ffc9bb}
 .fd-board .fd-val:nth-child(3){background:#aaecde}
 #board.fd-board .fd-plus{background:#ffda5b;box-shadow:inset 0 -2px #e9af2b}
 #board.fd-board .fd-zero{color:#626c8f;background:#eef0fc;box-shadow:inset 0 0 0 1px #b1b8cf}
+#board.fd-board .fd-empty{color:#46577f82;font-size:.88em}
 #board.fd-board .fd-recent{box-shadow:inset 0 0 0 2px var(--ink)}
-#board.fd-board .fd-pending{outline:2px solid #ffdc72}
+#board.fd-board .fd-pending{outline:2px solid #ffdc72;background:#fff2ba}
+#board.fd-board .fd-pending .fd-zero{color:#8f2d25;background:#ffd7c9;box-shadow:inset 0 0 0 1px #ed7b64}
 #board.fd-board button:focus-visible{outline:2px dashed #ffe683;outline-offset:1px}
 #board.fd-board button:enabled:active{transform:translateY(1.5px)}
 #actions .fd-confirm{display:flex;gap:8px}
@@ -64,16 +82,25 @@
   #arena #board.table.fd-board{--fd-gap:3px;padding:6px;grid-template-rows:auto minmax(0,1.48fr) auto repeat(5,minmax(0,1fr))}
   #board.fd-board .fd-line{padding-block:1px;border-radius:7px}
   .fd-board .fd-tray{padding-block:1px}
+  .fd-board .fd-title em{display:none}
 }
 @container (width < 255px) or (height < 215px){
   .fd-board .fd-line small{display:none}
   #arena #board.table.fd-board{font-size:11px;--fd-gap:2px;padding:5px}
+  .fd-board .fd-steps,.fd-board .fd-names .fd-turn:before{display:none}
+}
+@container (height < 220px){
+  .fd-board .fd-line .fd-symbol{width:1.18em;height:1.18em}
 }
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) .fd-board .fd-roll>svg:first-child{animation:fd-tumble .34s cubic-bezier(.27,.75,.3,1.15) both}
   html:not(.still) .fd-board .fd-roll:nth-child(2n)>svg:first-child{animation-delay:.045s}
   html:not(.still) .fd-board .fd-roll:nth-child(3n)>svg:first-child{animation-delay:.08s}
-  html:not(.still) .fd-board .fd-pin{animation:fd-lock .18s ease-out}
+  html:not(.still) .fd-board .fd-locked .fd-pin{animation:fd-lock .18s ease-out}
+  html:not(.still) .fd-board .fd-locked>svg:first-child{animation:fd-hold .23s ease-out}
+  html:not(.still) .fd-board .fd-unlocked>svg:first-child{animation:fd-release .18s ease-out}
+  html:not(.still) .fd-board.fd-changed .fd-recent{animation:fd-lock .27s ease-out}
+  html:not(.still) .fd-board.fd-changed .fd-plus{animation:fd-reveal .19s .13s ease-out backwards}
   html:not(.still) .fd-board .fd-die>svg{transition:transform .13s}
 }
 @keyframes fd-tumble{
@@ -82,3 +109,6 @@
   to{transform:translateY(0) rotate(0) scale(1);opacity:1}
 }
 @keyframes fd-lock{from{transform:scale(.3)}70%{transform:scale(1.13)}to{transform:scale(1)}}
+@keyframes fd-hold{from{transform:translateY(0)}50%{transform:translateY(-9%) scale(1.05)}}
+@keyframes fd-release{from{transform:translateY(-6%)}65%{transform:translateY(3%) scale(.96)}}
+@keyframes fd-reveal{from{transform:scale(.86);opacity:.7}}

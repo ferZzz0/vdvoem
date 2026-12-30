@@ -46,9 +46,10 @@ for(let seed=10;seed<=99;seed++)for(const round of [0,1,2,7]){
 }
 
 // Проверяем показ и ввод с управляемым временем и четырьмя кнопками.
-const makeButton=play=>({dataset:{play:String(play)},classList:{add(){}},focus(){},setAttribute(){},closest(){return this}});
+const makeButton=play=>({dataset:{play:String(play)},classList:{add(){}},focus(){},setAttribute(k,v){this[k]=v},closest(){return this}});
 const buttons=[0,1,2,3].map(makeButton),start=makeButton('show');
-const table={querySelector:s=>s==='.echo-start'?start:{},querySelectorAll:()=>buttons};
+const progress={};
+const table={querySelector:s=>s==='.echo-start'?start:s==='.echo-legend span'?progress:{},querySelectorAll:()=>buttons};
 const timers=new Map(),realSet=globalThis.setTimeout,realClear=globalThis.clearTimeout;
 globalThis.setTimeout=fn=>{timers.set(fn,fn);return fn};
 globalThis.clearTimeout=id=>timers.delete(id);
@@ -67,8 +68,10 @@ function draw(wait=false){
 const click=el=>table.onclick({target:el});
 function show(){
  assert.equal(start.hidden,false);click(start);assert.ok(buttons.every(b=>b.disabled));
- for(const expected of m.series){
+ for(const [k,expected] of m.series.entries()){
   tick();assert.equal(buttons.findIndex(b=>b.className.includes('echo-lit')),expected);
+  assert.equal(buttons[expected]['data-step'],String(k+1));
+  assert.doesNotMatch(progress.innerHTML,/echo-note/);
   const caption=hint.textContent;
   click(buttons[expected]);assert.ok(buttons.every(b=>b.disabled));tick();
   if(ctx.echo.phase==='show')assert.equal(hint.textContent,caption);
@@ -80,7 +83,10 @@ draw();click(start);tick();document.hidden=true;tick();assert.ok(!start.hidden);
 click(start);tick();ctx.stale=true;draw();assert.equal(timers.size,0);ctx.stale=false;draw();
 for(let n=3;n<=6;n++){
  assert.equal(m.series.length,n);show();
- for(const v of m.series)click(buttons[v]);
+ for(const [k,v] of m.series.entries()){
+  click(buttons[v]);
+  if(k<5)assert.equal(progress.innerHTML.split('echo-note').length-1,k+1);
+ }
  if(n!==6){assert.equal(ctx.echo.phase,'add');click(buttons[3])}
  assert.equal(m.seq,n-2);assert.equal(ctx.echo.phase,'ready');
 }

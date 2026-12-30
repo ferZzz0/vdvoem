@@ -137,14 +137,20 @@ function skater(color) {
     +'<path d="M-7 -6Q-5 -11 1 -11 M-16 -9Q-11 -18 -3 -18" stroke="#fff9" stroke-width="3"/>';
 }
 function endZone(c) {
+  const team=c===mint?1:0;
   return `<rect x="14" y="19" width="332" height="209" fill="url(#ah-${c===mint?'mint':'red'})" clip-path="url(#ah-mask)"/>
+    <path d="M25 51V35Q25 30 31 30H83M277 30H329Q335 30 335 35V51" stroke="${c}" stroke-opacity=".6" stroke-width="2.5"/>
+    <path d="M271 13l5-6m6 6 5-6m6 6 5-6m6 6 5-6m6 6 5-6" stroke="${c}" stroke-width="3.5"/>
+    ${[1,2,3,4,5].map(i=>`<circle class="ah-lamp-${team}-${i}" cx="${106-14*i}" cy="10" r="4.3" stroke="#101c47" stroke-width="1.7" fill="#213369"/>`).join('')}
     <path d="M98 19a82 78 0 0 0 164 0Z" fill="${c}" fill-opacity=".09" stroke="${c}" stroke-opacity=".72" stroke-width="2.5"/>
+    <path d="M90 19a90 86 0 0 0 180 0" fill="none" stroke="${c}" stroke-opacity=".51" stroke-width="1.6" stroke-dasharray="3 7"/>
     <path d="M16 141H344" stroke="${c}" stroke-width="2" opacity=".44"/>
     <rect x="107" y="5" width="146" height="17" rx="8" fill="${ink}"/>
     <rect x="115" y="8" width="130" height="9" rx="4" fill="${c}"/>
     <path d="M123 12H237" stroke="#fff" stroke-width="2" opacity=".66"/>
-    <g opacity=".65" stroke="${c}" stroke-width="3.5"><path d="M169 121l11-7 11 7m-22 8 11-7 11 7"/></g>
-    ${[57,303].map(x=>circle(x,92,18,'none',c+'65',2)+circle(x,92,4,c+'90')).join('')}
+    <path d="M27 187l11-8 11 8m-22 8 11-8 11 8M311 187l11-8 11 8m-22 8 11-8 11 8" stroke="${c}" opacity=".49" stroke-width="3.2"/>
+    ${[57,303].map(x=>circle(x,92,18,'none',c+'65',2)+circle(x,92,4,c+'90')+
+      `<path d="M${x-23} 92h9m28 0h9M${x} 69v9m0 28v9" stroke="${c}" stroke-opacity=".6" stroke-width="2"/>`).join('')}
     ${[110,250].map(x=>circle(x,18,5,'#fff',ink,2)).join('')}`;
 }
 const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -152,29 +158,43 @@ const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/
     <radialGradient id="ah-jade" cx=".28" cy=".2" r=".82"><stop stop-color="#9dffe0"/><stop offset=".58" stop-color="${mint}"/><stop offset="1" stop-color="#21bba5"/></radialGradient>
     <radialGradient id="ah-peach" cx=".28" cy=".2" r=".82"><stop stop-color="#ffc294"/><stop offset=".58" stop-color="${red}"/><stop offset="1" stop-color="#ed4c49"/></radialGradient>
     <radialGradient id="ah-halo"><stop stop-color="#fff68a"/><stop offset="1" stop-color="#ffdc58" stop-opacity="0"/></radialGradient>
-    <linearGradient id="ah-rail" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#6b8bf5"/><stop offset="1" stop-color="#3745aa"/></linearGradient>
-    <linearGradient id="ah-mint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#00b5bb" stop-opacity=".36"/><stop offset="1" stop-color="#00b5bb" stop-opacity="0"/></linearGradient>
-    <linearGradient id="ah-red" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff635c" stop-opacity=".35"/><stop offset="1" stop-color="#ff635c" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ah-rail" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#769aff"/><stop offset=".48" stop-color="#3c55bf"/><stop offset="1" stop-color="#6378dc"/></linearGradient>
+    <linearGradient id="ah-mint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#00b5bb" stop-opacity=".48"/><stop offset="1" stop-color="#00b5bb" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ah-red" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff635c" stop-opacity=".46"/><stop offset="1" stop-color="#ff635c" stop-opacity="0"/></linearGradient>
+    <radialGradient id="ah-disc" cx=".28" cy=".2" r=".82"><stop stop-color="#fffad0"/><stop offset=".55" stop-color="${gold}"/><stop offset="1" stop-color="#ffab31"/></radialGradient>
     <pattern id="ah-air" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".95" fill="#b9ddff" fill-opacity=".28"/></pattern>
     <clipPath id="ah-mask"><rect x="13" y="18" width="334" height="420" rx="13"/></clipPath>
   </defs>
   <rect x="2" y="2" width="356" height="452" rx="25" fill="url(#ah-rail)" stroke="${ink}" stroke-width="4"/>
-  <rect x="13" y="18" width="334" height="420" rx="13" fill="#1c2a61" stroke="${ink}" stroke-width="4"/>
+  <rect x="5.5" y="5.5" width="349" height="445" rx="20" stroke="#fff" opacity=".3" stroke-width="1.4"/>
+  <rect class="ah-floor" x="13" y="18" width="334" height="420" rx="13" fill="#17265a" stroke="${ink}" stroke-width="4"/>
   ${endZone(mint)}<g transform="rotate(180 180 228)">${endZone(red)}</g>
   <rect x="13" y="18" width="334" height="420" rx="13" fill="url(#ah-air)"/>
   <path d="M16 228H344" stroke="#adbafd" stroke-width="2.5" opacity=".7"/>
-  ${circle(180,228,49,'#354583','#9eaff6',2.5)+circle(180,228,40,'none','#8092e1',1.5)}
+  <path d="M67 221h34m-34 14h34m158-14h34m-34 14h34" stroke="#99b5ff" stroke-width="2" opacity=".53"/>
+  ${circle(180,228,49,'#253773','#9eaff6',2.5)+circle(180,228,40,'none','#8092e1',1.5)}
+  <path d="M188 201l-29 32h17l-5 22 30-34h-17Z" fill="#718ceb" opacity=".35"/>
+  <path d="M8 178v100M352 178v100" stroke="#273985" stroke-width="4"/>
+  <path d="M8 188v80M352 188v80" stroke="#bce6ff" stroke-width="2.5" stroke-dasharray="8 5"/>
   <path d="M8 126V62M8 149V138M352 330V394M352 307V318" stroke="#95acff" stroke-width="3.5"/>
   <circle class="ah-timer" cx="180" cy="228" r="44" transform="rotate(-90 180 228)" stroke="#ffdf70" stroke-width="4" stroke-dasharray="276.46" visibility="hidden"/>
+  <g class="ah-launch" visibility="hidden">
+    <path d="M168 199l12-8 12 8m-22 7 10-7 10 7" stroke="#ffe990" stroke-width="3.5"/>
+  </g>
   <circle class="ah-own" r="29" stroke="#fff" stroke-dasharray="6 6" stroke-width="2" opacity=".8"/>
+  <g class="ah-aim" visibility="hidden">
+    <circle r="16" stroke="#fff" stroke-width="1.8" opacity=".82"/>
+    <circle r="8" fill="#fff" opacity=".48"/>
+  </g>
   <g class="ah-top">${skater(mint)}</g><g class="ah-bottom">${skater(red)}</g>
   <polyline class="ah-trail" stroke="#ffe75c" stroke-opacity=".33" stroke-width="11"/>
   <polyline class="ah-core" stroke="#fff9b8" stroke-opacity=".8" stroke-width="4"/>
   <g class="ah-puck">
     ${circle(0,0,24,'url(#ah-halo)')}
     <circle r="14" stroke="#ffe984" stroke-opacity=".6" stroke-width="2"/>
-    ${circle(0,3,R+1,ink)+circle(0,0,R,gold,ink,2.5)+circle(0,0,7,'none','#d89122',1.8)}
+    ${circle(0,3,R+1,ink)+circle(0,0,R,'url(#ah-disc)',ink,2.5)+circle(0,0,7,'none','#d08019',1.8)}
     <path d="M-7 -6Q-4 -9 1 -9" stroke="#fff" stroke-width="2.7"/>
+    <path d="M3-6l-7 7h3l-1 5 6-7H1Z" fill="#a8620d"/>
   </g>
   <g class="ah-hit" opacity="0">${circle(0,0,20,'none','#fff',3)}
     <path d="M-25 0h-9M25 0h9M0 -25v-9M0 25v9M-17 17l-5 5M17 17l5 5M-17 -17l-5 -5M17 -17l5 -5" stroke="#ffe596" stroke-width="3"/>
@@ -236,7 +256,14 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   state.touch=held&&!m.finished&&!ctx.stale?held:null;
   const status=get('status'),svg=get('rink'),top=get('top'),bottom=get('bottom'),own=get('own');
   const puck=get('puck'),trail=get('trail'),core=get('core'),hit=get('hit'),flash=get('goal');
-  const timer=get('timer');
+  const timer=get('timer'),launch=get('launch'),aim=get('aim');
+  for(let side=0;side<2;side++)for(let i=1;i<=5;i++){
+    const lamp=get('lamp-'+side+'-'+i);
+    lamp.setAttribute('fill',i<=m.score[side]?(side?mint:red):'#213369');
+    lamp.setAttribute('stroke',i<=m.score[side]?'#fffeee':'#101c47');
+  }
+  launch.setAttribute('transform',`rotate(${Math.atan2(s.tilt,-s.drop*175)*180/Math.PI} 180 228)`);
+  aim.setAttribute('visibility','hidden');
   field.style.setProperty('--ah-color',color);
   svg.style.transform=me?'rotate(180deg)':'';
   flash.setAttribute('transform',m.last===1?'rotate(180 180 228)':'');
@@ -245,7 +272,16 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   field.disabled=!!m.finished;
   const view={dx:0,dy:0};
   let active=true,frame=0,lastTime=performance.now(),accumulator=0;
-  let blink=0,history=[],lastMessage=null;
+  let blink=0,history=[],lastMessage=null,serving=null,showAim=false;
+  const positions=new Map();
+  function place(el,x,y){
+    const prev=positions.get(el);
+    if(prev&&prev.x===x&&prev.y===y)return;
+    positions.set(el,{x,y});put(el,x,y);
+    if(el===(me?top:bottom)){
+      own.setAttribute('cx',x);own.setAttribute('cy',y);
+    }
+  }
   const valid=()=>active&&!ctx.closed&&key===m.round+'/'+m.seq&&field.isConnected;
   const ready=now=>!document.hidden&&!ctx.stale&&now-state.heard<grace;
   const inPlay=()=>valid()&&!m.finished&&!ctx.stale&&!document.hidden;
@@ -324,30 +360,44 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     let message='';
     if(!m.finished){
       if(scored&&!ctx.stale)message=(m.last===me?'Ваш гол!  ':'Гол друга  ')+tally;
-      else if(!canPlay)message=ctx.stale||state.rx?'Пауза · ждём связь':'Ждём соперника';
+      else if(!canPlay)message=ctx.stale||state.acked?'Пауза · ждём связь':'Ждём соперника';
       else if(s.serve>0)message='Подача · '+Math.ceil(s.serve);
     }else message=(m.winner===ctx.side?'Победа!  ':'Итог  ')+tally;
     if(lastMessage!==message){
       lastMessage=message;
       flash.setAttribute('visibility',scored&&!reduce?'visible':'hidden');
-      timer.setAttribute('visibility',s.serve&&canPlay&&!m.finished&&!reduce?'visible':'hidden');
       status.setAttribute('data-scored',scored||m.finished?'yes':'no');
       status.hidden=!message;
       status.textContent=message;
     }
-    if(s.serve&&canPlay&&!reduce)timer.setAttribute('stroke-dashoffset',q(276.46*(1-s.serve/(m.seq?1.8:2.4))));
+    const countdown=s.serve>0&&canPlay&&!m.finished;
+    if(countdown!==serving){
+      serving=countdown;
+      timer.setAttribute('visibility',serving&&!reduce?'visible':'hidden');
+      launch.setAttribute('visibility',serving?'visible':'hidden');
+    }
+    if(serving&&!reduce)timer.setAttribute('stroke-dashoffset',q(276.46*(1-s.serve/(m.seq?1.8:2.4))));
     const f=Math.exp(-dt*36);
     view.dx*=f;view.dy*=f;
     const x=s.x+view.dx,y=s.y+view.dy;
-    put(top,s.bats[1].x,s.bats[1].y);
-    put(bottom,s.bats[0].x,s.bats[0].y);
-    own.setAttribute('cx',mine.x);own.setAttribute('cy',mine.y);
-    put(puck,x,y);
+    place(top,s.bats[1].x,s.bats[1].y);
+    place(bottom,s.bats[0].x,s.bats[0].y);
+    place(puck,x,y);
+    const aiming=!!state.touch&&canPlay&&Math.hypot(mine.x-mine.tx,mine.y-mine.ty)>32;
+    if(aiming!==showAim){
+      showAim=aiming;
+      aim.setAttribute('visibility',showAim?'visible':'hidden');
+    }
+    if(showAim)place(aim,mine.tx,mine.ty);
     if(!reduce){
       if(s.hit){blink=now;put(hit,...s.hit);s.hit=null}
       const frac=(now-blink)/160;
-      hit.setAttribute('opacity',blink&&frac<1?1-frac:0);
-      if(blink&&frac<1)hit.firstElementChild.setAttribute('r',15+24*frac);
+      if(blink){
+        hit.setAttribute('opacity',frac<1?1-frac:0);
+        if(frac<1)hit.firstElementChild.setAttribute('r',15+24*frac);
+        else blink=0;
+      }
+      if(!history.length&&(s.serve||!canPlay||m.finished))return;
       if(view.cut){history=[];view.cut=false}
       if(!s.serve&&canPlay&&!m.finished)history.push([now,x,y]);
       history=history.filter(p=>now-p[0]<82);
@@ -395,7 +445,7 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     document.removeEventListener?.('visibilitychange',visibility);
     ctx.hockeyReceive=null;
   };
-  hint.textContent=m.finished?'':'Ведите нижнюю биту пальцем';
+  hint.textContent=m.finished?'':'Ваша бита снизу · ведите её пальцем';
   draw(performance.now(),0);
   if(!m.finished){
     document.addEventListener?.('visibilitychange',visibility);

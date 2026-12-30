@@ -74,7 +74,8 @@ const line=(d,s=ink,w=3,c='none')=>`<path d="${d}" fill="${c}" stroke="${s}" str
 const put=(x,y,body,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${body}</g>`;
 const flag=line('M0 0V-45',ink,5)+line('M0 0V-45','#fff',1.8)+
   line('M1-45Q11-51 21-45T41-45L37-34L42-26Q31-20 21-26T1-26Z',ink,2.4,coral)+
-  line('M6-41q6-3 13 0','#ffe5cf',3)+circle(0,-48,3.8,gold,ink,2);
+  line('M6-41q6-3 13 0','#ffe5cf',3)+line('M27-40l6 1-3 6-5-1-3 5-6-2 2-5 6 2Z','none',0,'#fff')+
+  circle(0,-48,3.8,gold,ink,2);
 const star=line('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',ink,2.4,gold);
 const ball=color=>circle(0,3,R,'#18395547','none')+circle(0,0,R,color,ink,2.4)+
   line('M-6-2Q-4-7 1-6','#fff',2.8)+line('M6 2Q5 5 1 6','#17294d38',2.6);
@@ -90,26 +91,47 @@ export const covers={golf:
   line('M62 50l6 10m-21 1 11 5','#fff',4)};
 
 function obstacle([x,y,u,v,r]){
-  if(x===u&&y===v)return put(x,y,circle(0,4,r,ink)+circle(0,0,r,'#9e94ff')+
-    circle(0,-1,r*.64,'#6a61cb',ink,1.8)+circle(0,-1,r*.4,'#c7caff','none')+
+  if(x===u&&y===v)return put(x,y,circle(1,6,r+1,'#104e5a44','none')+circle(0,4,r,ink)+circle(0,0,r,'url(#gf-bumper)')+
+    circle(0,-1,r*.69,'#6553bd',ink,1.8)+put(0,-1,star,r/20)+
     line(`M${-r*.76} ${-r*.3}q${r*.2} ${-r*.42} ${r*.62} ${-r*.5}`,'#fff9',3));
   const width=u-x+2*r,height=v-y+2*r;
   const block=(dy,c)=>`<rect x="${x-r}" y="${y-r+dy}" width="${width}" height="${height}" rx="${r}" fill="${c}" stroke="${ink}" stroke-width="2.7"/>`;
+  const stripe=line('M-16 5l6-10M-5 5l6-10M6 5l6-10','#a85532',4);
   return block(4,'#d67539')+block(0,'#ffbe5e')+
+    `<g transform="translate(${(x+u)/2} ${(y+v)/2}) rotate(${x===u?90:0})">${stripe}</g>`+
     line(`M${x-4} ${y-4}L${u-4} ${v-4}`,'#fff2b0',3.4)+
     [[x,y],[u,v]].map(([a,b])=>circle(a,b,3.3,'#ffedb9',ink,1.8)).join('');
 }
 function grass(){
-  return `<defs><pattern id="gf-grass" patternUnits="userSpaceOnUse" width="56" height="56" patternTransform="rotate(35)">
-    <path d="M0 0H28V56H0Z" fill="#fff" opacity=".11"/></pattern></defs>
-    <rect x="2" y="2" width="356" height="396" rx="24" fill="#389876" stroke="${ink}" stroke-width="4"/>
-    <rect x="4" y="4" width="352" height="391" rx="22" fill="none" stroke="#7ee9ac" stroke-width="3"/>
+  const tuft=line('M-6-3l3 5M1 1l2-8M5 2l3-3','#208c657a',2.2);
+  const daisy=circle(0,0,3.7,'#fff','#35875e',1)+circle(0,0,1.9,gold,'none');
+  return `<defs>
+    <linearGradient id="gf-light" x1="0" x2=".22" y1="0" y2="1">
+      <stop stop-color="#f6ff93" stop-opacity=".42"/><stop offset="1" stop-color="#00865c" stop-opacity=".16"/>
+    </linearGradient>
+    <radialGradient id="gf-bumper" cx=".35" cy=".2" r=".75">
+      <stop stop-color="#e4dcff"/><stop offset="1" stop-color="#9484ff"/>
+    </radialGradient>
+    <pattern id="gf-grass" patternUnits="userSpaceOnUse" width="56" height="56" patternTransform="rotate(35)">
+      <path d="M0 0H28V56H0Z" fill="#fff" opacity=".105"/>
+      ${circle(13,13,1.35,'#31774522','none')+circle(26,39,1,'#fff6','none')+circle(50,27,1.1,'#31774530','none')}
+    </pattern></defs>
+    <rect x="2" y="2" width="356" height="396" rx="24" fill="#22745e" stroke="${ink}" stroke-width="4"/>
+    <rect x="5" y="5" width="350" height="389" rx="21" fill="none" stroke="#78e6a8" stroke-width="3"/>
+    ${[64,180,296].map(x=>line(`M${x} 3v11M${x} 386v11`,'#123b4e',3)).join('')}
+    ${[100,200,300].map(y=>line(`M3 ${y}h11M346 ${y}h11`,'#123b4e',3)).join('')}
     <rect class="gf-turf" x="15" y="15" width="330" height="370" rx="13" fill="#92df89" stroke="${ink}" stroke-width="3"/>
+    <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-light)"/>
     <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-grass)"/>
-    ${[32,328].flatMap(x=>[34,370].map(y=>put(x,y,line('M-5-3l3 5M1 1l2-8M5 2l3-3','#519d66',2)))).join('')}
-    ${circle(180,76,43,'#e2ff992e','#f6ffca99',2)}
-    ${circle(180,76,14,ink,'#fffbd9',3)+put(...cup,flag)}
-    ${line('M139 340H221','#398f6675',36)+line('M139 340H221','#efffb351',31)}`;
+    ${[0,1].map(n=>`<g transform="translate(${n*360} ${n*400}) rotate(${n*180})">
+      ${put(38,39,tuft)+put(50,36,daisy)+put(44,48,daisy,.7)+put(320,56,tuft)+put(39,180,tuft,.8)}
+      ${line('M36 13H97M8 147V119','#b6ffba',2)}
+    </g>`).join('')}
+    ${circle(180,76,45,'#f1ff8a66','#437e494d',2)+circle(180,76,41,'none','#fffac2be',2)}
+    ${circle(180,78,15,'#22584b','none')+circle(180,76,14,ink,'#fffbd9',3)}
+    <g class="gf-flag">${put(...cup,flag)}</g>
+    ${line('M139 340H221','#126c527d',36)+line('M139 340H221','#e5ffbd8c',31)}
+    ${[126,234].map(x=>line(`M${x} 337v6`,'#fff9d1',2.2)).join('')}`;
 }
 function choose(dx,dy){
   return {
@@ -119,21 +141,26 @@ function choose(dx,dy){
 }
 function preview(course,from,code){
   const {path}=takeShot(course,from,code);
-  let left=112,x=from[0],y=from[1],d='M'+x+' '+y,dir=0;
-  for(const [u,v] of path.slice(1)){
+  let left=148,x=from[0],y=from[1],d='M'+x+' '+y,dir=0,markers='';
+  for(let i=1;i<path.length;i++){
+    const [u,v]=path[i];
     const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
     if(!len)continue;
     dir=Math.atan2(dy,dx)*180/Math.PI;
     const f=Math.min(1,left/len);
     x+=dx*f;y+=dy*f;
     d+='L'+x+' '+y;
+    if(f===1&&i<path.length-1)markers+=circle(x,y,4.7,gold,ink,2);
     left-=len;
     if(left<=0)break;
   }
-  return line(d,'#fffceaab',5)+`<path d="${d}" stroke="${ink}" stroke-width="2.7" stroke-dasharray="3 7"/>`+
-    `<g transform="translate(${x} ${y}) rotate(${dir})">${line('M-8-6L4 0L-8 6L-5 0Z',ink,2,gold)}</g>`;
+  const level=(code>>8)+1;
+  return line(d,'#fffceaab',5)+`<path d="${d}" stroke="${ink}" stroke-width="2.9" stroke-dasharray="3 7"/>`+markers+
+    `<g transform="translate(${x} ${y}) rotate(${dir})">${line('M-9-7L5 0L-9 7L-6 0Z',ink,2,gold)}</g>`+
+    `<circle cx="${from[0]}" cy="${from[1]}" r="21.4" fill="none" stroke="#25376996" stroke-width="4.3"/>
+     <circle transform="translate(${from}) rotate(-90)" r="21.4" fill="none" stroke="${gold}" stroke-width="3.3" stroke-dasharray="${level*8.404} 135"/>`;
 }
-function animateBall(node,{path,sunk}){
+function animateBall(table,{p,path,sunk}){
   const distances=[0];
   for(let i=1;i<path.length;i++){
     const [x,y]=path[i-1],[u,v]=path[i];
@@ -144,7 +171,20 @@ function animateBall(node,{path,sunk}){
     transform:`translate(${x}px,${y}px)`,offset:distances[i]/travel*(sunk?.85:1)
   }));
   if(sunk)frames.push({transform:'translate(180px,76px) scale(.43)',offset:1});
-  node.animate?.(frames,{duration:clamp(200+travel*1.6,280,860),easing:'cubic-bezier(.15,.43,.42,1)'});
+  const duration=clamp(200+travel*1.6,280,860),easing='cubic-bezier(.15,.43,.42,1)';
+  table.querySelector('.gf-ball-'+p).animate?.(frames,{duration,easing});
+  // Момент вспышки совпадает с отскоком даже на замедляющемся участке.
+  path.slice(1,-1).forEach((_,n)=>{
+    const t=frames[n+1].offset;
+    table.querySelector('.gf-impact-'+n).animate?.([
+      {opacity:0,transform:'scale(.42)',offset:Math.max(0,t-.05)},
+      {opacity:1,transform:'scale(.75)',offset:t},
+      {opacity:0,transform:'scale(1.4)',offset:Math.min(1,t+.22)}
+    ],{duration,easing});
+  });
+  if(sunk)table.querySelector('.gf-flag').animate?.([
+    {transform:'rotate(0)'},{transform:'rotate(-10deg)'},{transform:'rotate(7deg)'},{transform:'rotate(0)'}
+  ],{delay:duration*.65,duration:390});
 }
 export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   const key=m.round+'/'+m.seq,p=m.turn,from=m.board[p],course=courses[m.course];
@@ -163,17 +203,20 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   table.innerHTML=`<svg class="gf-field" viewBox="0 0 360 400" stroke-linecap="round" stroke-linejoin="round" fill="none"
      role="img" aria-label="Мини-гольф. Лунка вверху, поле ${m.course+1}. Выберите точку для удара.">
      ${grass()}${course.map(obstacle).join('')}
-     ${previous?`<polyline points="${previous.path.join(' ')}" stroke="#21477355" stroke-dasharray="1 7" stroke-width="3"/>`:''}
+     ${previous?`<polyline points="${previous.path.join(' ')}" stroke="#2147736e" stroke-dasharray="1 7" stroke-width="3"/>
+       ${previous.path.slice(1,-1).map(([x,y],i)=>put(x,y,`<g class="gf-impact-${i}" opacity="0">
+         ${line('M0-10v-8M0 10v8M-10 0h-8M10 0h8M-7-7l-6-6M7 7l6 6M-7 7l-6 6M7-7l6-6','#fffde3',3.3)}
+       </g>`)).join('')}`:''}
      <g class="gf-aim"></g>${pieces}
    </svg>`;
   if(fresh&&previous&&!document.documentElement.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    animateBall(table.querySelector('.gf-ball-'+previous.p),previous);
+    animateBall(table,previous);
   }
   const reply=!dist2(m.board[0]);
   hint.textContent=m.finished?m.winner===null?'Ничья · '+(reply?'оба в лунке':'равное расстояние'):
     m.board.some(pos=>!dist2(pos))?'Мяч в лунке!':'Победил ближайший к лунке':
-    ctx.stale?'Восстанавливаем связь…':wait?'Соперник целится…':reply?'Попадите в лунку для ничьей':
-      'Удар '+(1+m.score[p])+' из 8 · коснитесь цели';
+    ctx.stale?'Восстанавливаем связь…':wait?(ctx.training?'Бот целится…':'Соперник целится…'):reply?'Попадите в лунку для ничьей':
+      'Удар '+(1+m.score[p])+' из 8 · коснитесь точки прицела';
   aid.innerHTML='';
   table.onclick=aid.onclick=null;
   if(lock||m.finished)return;
@@ -198,6 +241,13 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     aim.innerHTML=preview(course,from,code);
   }
   slider.oninput=()=>{trial.power=Number(slider.value);update()};
+  hit.onkeydown=e=>{
+    if(!current())return;
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft')trial.angle=(trial.angle+(e.key==='ArrowLeft'?-1:1))&255;
+    else if(e.key==='ArrowUp'||e.key==='ArrowDown')trial.power=clamp(trial.power+(e.key==='ArrowUp'?1:-1),1,16);
+    else return;
+    e.preventDefault();update();
+  };
   aid.onclick=e=>{
     const button=e.target.closest('button[data-play]');
     if(!button||!current())return;
@@ -210,7 +260,15 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     const r=table.getBoundingClientRect();
     const dx=(e.clientX-r.left)*W/r.width-from[0],dy=(e.clientY-r.top)*H/r.height-from[1];
     if(dx*dx+dy*dy<49)return;
-    Object.assign(trial,choose(dx,dy));update();
+    const aimAtCup=Math.hypot(dx+from[0]-cup[0],dy+from[1]-cup[1])<=11;
+    if(aimAtCup){
+      // Ближайшая ступень силы иногда оставляет мяч на 1–2 пикселя
+      // перед краем лунки. При нажатии на лунку выбираем достаточную.
+      const length=Math.sqrt(dist2(from));
+      Object.assign(trial,choose(cup[0]-from[0],cup[1]-from[1]));
+      if(distance(trial.power)<length-12)trial.power=Math.min(16,trial.power+1);
+    }else Object.assign(trial,choose(dx,dy));
+    update();
   }
   table.onpointerdown=e=>{
     if(!current()||e.button!==0||e.isPrimary===false)return;

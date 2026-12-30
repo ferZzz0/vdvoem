@@ -28,7 +28,7 @@ function startBoard(m){
 }
 export const info={pipes:['Трубопровод','Тактика','3–5 мин',
   'Замыкайте квадраты из труб и соберите больше капель за 12 ходов.',
-  'Коснитесь любой трубы, чтобы повернуть её на четверть оборота по часовой стрелке. Ход переходит сопернику. Одну и ту же трубу можно поворачивать несколько раз за партию.',
+  'Коснитесь трубы, чтобы повернуть её на четверть оборота по часовой стрелке. Удерживайте трубу, чтобы увидеть результат до хода. Отпустите на ней для поворота или отведите палец в сторону для отмены. Затем ходит соперник.',
   'Каждая синяя капля окружена четырьмя трубами. Соедините их в квадрат, чтобы получить одно очко. Боковые ответвления не мешают. Капля станет вашего цвета и останется у вас, даже если соперник разомкнёт квадрат.',
   'У каждого по 12 ходов. Побеждает тот, у кого больше капель. При равном счёте объявляется ничья.'
 ]};
@@ -73,23 +73,33 @@ export const covers={pipes:`
  <path d="M57 92l5 13 13 5-13 5-5 13-5-13-13-5 13-5Z" fill="${gold}" stroke="${ink}" stroke-width="3"/>
  <path d="M191 14l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="white" stroke="${ink}" stroke-width="2.8"/>`};
 
-const tee=`<path d="M0 50H100M50 50V100" fill="none" stroke="${ink}" stroke-width="30"/>
-  <path d="M0 50H100M50 50V100" fill="none" stroke="#66c5ff" stroke-width="21"/>
-  <path d="M0 44H100M44 50V100" fill="none" stroke="#c3f6ff" stroke-width="4"/>
-  <path d="M0 57H43V100M57 100V57H100" fill="none" stroke="#3274be" stroke-width="5"/>
-  <g stroke="${ink}" stroke-width="3" fill="#e6f4ff">
-    <rect x="6" y="34" width="9" height="32" rx="3"/><rect x="85" y="34" width="9" height="32" rx="3"/>
-    <rect x="34" y="85" width="32" height="9" rx="3"/>
-    <circle cx="50" cy="50" r="19" fill="var(--valve)"/>
-  </g>
+// Сквозной стык залит водой до края, свободный конец закрыт светлой муфтой.
+const port=linked=>`<path d="M50 50H${linked?100:91}" stroke="${ink}" stroke-width="29"/>
+  <path d="M50 50H${linked?100:91}" stroke="${linked?'#47d9f9':'#759dde'}" stroke-width="21"/>
+  <path d="M50 44H${linked?100:91}" stroke="#d7faff" stroke-width="4"/>
+  <path d="M50 57H${linked?100:91}" stroke="#296bab" stroke-width="5"/>
+  ${linked?'':'<rect x="80" y="33" width="11" height="34" rx="3" fill="#eaf7ff" stroke="#162653" stroke-width="3.6"/>'}`;
+const ports=[port(false),port(true)];
+const valve=`<circle cx="50" cy="53" r="21" fill="${ink}"/>
+  <circle cx="50" cy="50" r="21" stroke="${ink}" stroke-width="4" fill="var(--valve)"/>
+  <path d="M36 44Q39 35 50 35" fill="none" stroke="#fff9" stroke-width="3" stroke-linecap="round"/>
   <path d="M41 54a10 10 0 1 1 12 6" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="4"/>
-  <path d="M47 60l10-6v12Z" fill="${ink}"/>`;
+  <path d="M46 60l11-6v12Z" fill="${ink}"/>`;
+function tee(b,i){
+  const adjacent=[i-n,i%n===n-1?-1:i+1,i+n,i%n===0?-1:i-1];
+  let arms='';
+  for(let d=0;d<4;d++)if(d!==b[i]){
+    const side=b[adjacent[d]],linked=side!==undefined&&side!==(d+2)%4;
+    arms+=`<g transform="rotate(${(d-1)*90} 50 50)">${ports[Number(linked)]}</g>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke-linecap="butt">${arms}${valve}</svg>`;
+}
 function marker(m,j,fresh){
   const who=m.drops[j],x=(1+j%(n-1))*100/n,y=(1+Math.floor(j/(n-1)))*100/n;
   const recent=m.changed.includes(j);
   const name=who<0?'Свободная капля':who?'Капля мяты':'Капля коралла';
   return `<span class="pipes-drop${who>=0?' pipes-taken':''}${recent?' pipes-new':''}${recent&&fresh?' pipes-pop':''}"
-    style="left:${x}%;top:${y}%" role="img" aria-label="${name}, ряд ${1+Math.floor(j/(n-1))}, место ${1+j%(n-1)}">
+    style="left:${x}%;top:${y}%;--liquid:${who?mint:coral}" role="img" aria-label="${name}, ряд ${1+Math.floor(j/(n-1))}, место ${1+j%(n-1)}">
     <svg viewBox="-22 -22 44 44" aria-hidden="true">${drop(who<0?'#62c6ff':who?mint:coral,who>=0)}</svg></span>`;
 }
 export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
@@ -98,16 +108,60 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     const last=i===m.last;
     return `<button type="button" class="pipes-tile${last?' pipes-last':''}${last&&fresh?' pipes-turn':''}"
       data-play="${i}" aria-label="Ряд ${1+Math.floor(i/n)}, труба ${1+i%n}, закрыта ${sides[m.board[i]]}. Повернуть по часовой стрелке" ${lock?'disabled':''}>
-      <svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(${90*m.board[i]} 50 50)">${tee}</g></svg></button>`;
+      ${tee(m.board,i)}</button>`;
   });
   table.innerHTML=html.join('')+corners.map((_,j)=>marker(m,j,fresh)).join('');
   aid.replaceChildren();
   const result=m.changed.length?(m.drops[m.changed[0]]?'Мята +1':'Коралл +1'):'';
   const turn='Ход '+(m.seq+1)+' из '+turns;
   hint.textContent=m.finished?'Капли · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
-    [result,wait?'Ход соперника':result?'':m.seq<2?'Коснитесь трубы ↻':'Замкните квадрат',turn].filter(Boolean).join(' · ');
+    [result,wait?'Ход соперника':result?'':m.seq<2?'Нажмите на трубу ↻':m.seq<6?'Удержите для просмотра':'Замкните квадрат',turn].filter(Boolean).join(' · ');
+  let press=null,cancelled=false;
+  const release=()=>{
+    if(!press)return;
+    clearTimeout(press.timer);
+    if(press.preview){
+      press.cell.classList.remove('pipes-preview');
+      for(const [el,svg] of press.original)el.innerHTML=svg;
+      table.querySelector('.pipes-ready')?.classList.remove('pipes-ready');
+      hint.textContent=press.message;
+    }
+    press=null;
+  };
+  if(!lock){
+    table.onpointerdown=e=>{
+      const cell=e.target.closest('button[data-play]');
+      if(!e.isPrimary||e.button!==0||!cell)return;
+      release();cancelled=false;
+      const i=Number(cell.dataset.play);
+      press={id:e.pointerId,cell,i,rect:cell.getBoundingClientRect(),message:hint.textContent};
+      cell.setPointerCapture?.(e.pointerId);
+      press.timer=setTimeout(()=>{
+        if(!cell.isConnected||ctx.closed||ctx.stale)return;
+        const after=m.board.slice();after[i]=(after[i]+1)%4;
+        const j=corners.findIndex((a,k)=>m.drops[k]<0&&closed(after,a));
+        press.preview=true;cell.classList.add('pipes-preview');
+        // У соседей также меняется стык. До подтверждения сохраняем прежний вид.
+        press.original=[];
+        for(const k of cells){
+          if(Math.abs(k%n-i%n)+Math.abs(Math.floor(k/n)-Math.floor(i/n))>1)continue;
+          const el=table.querySelector('[data-play="'+k+'"]');
+          press.original.push([el,el.innerHTML]);el.innerHTML=tee(after,k);
+        }
+        if(j>=0)table.querySelectorAll('.pipes-drop')[j].classList.add('pipes-ready');
+        hint.textContent=j>=0?'+1 капля · Отведите для отмены':'Отведите палец для отмены';
+      },180);
+    };
+    table.onpointermove=table.onpointerup=table.onpointercancel=e=>{
+      if(!press||e.pointerId!==press.id)return;
+      const {top,right,bottom,left}=press.rect;
+      cancelled=e.type==='pointercancel'||e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom;
+      if(cancelled||e.type==='pointerup')release();
+    };
+  }
   table.onclick=e=>{
     const cell=e.target.closest('button[data-play]');
+    if(cancelled&&e.detail){cancelled=false;return}
     if(cell&&!cell.disabled&&!lock)play(Number(cell.dataset.play));
   };
 }

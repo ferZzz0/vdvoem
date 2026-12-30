@@ -1,5 +1,5 @@
 export const info={echo:['Эхо','На память','1–2 мин','Повторяйте вспышки кристаллов. Побеждает первый, кто наберёт 5 очков.',
- 'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Когда показ закончится, нажмите на них в том же порядке. Один кристалл может вспыхнуть несколько раз подряд.',
+ 'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Номер рядом с камнем показывает шаг серии. Один кристалл может вспыхнуть несколько раз подряд. После показа повторите серию. Ваши нажатия появятся внизу.',
  'Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
  'При первой ошибке очко достанется сопернику. Крестик покажет, где вы ошиблись, а галочка укажет правильный кристалл. Соперник начнёт новую серию из трёх вспышек.']};
 export const statNames={echo:'Очки'};
@@ -85,11 +85,13 @@ export const covers={echo:
 
 const keyOf=m=>m.round+'/'+m.seq;
 const plural=n=>n+(n<5?' вспышки':' вспышек');
-export function render({ctx,m,table,hint,wait,lock,play,fresh}){
+const rays='<path d="M-31-23L-36-27M-34-16L-40-18M32 20L40 25M30 26L34 32" stroke="white" stroke-width="2.8" stroke-linecap="round"/>';
+const icons=stones.map(s=>'<svg viewBox="-42 -40 84 82" aria-hidden="true">'+s+'</svg>');
+export function render({ctx,m,table,hint,wait,lock,play}){
  const key=keyOf(m),n=m.series.length,report=m.echoResult;
  if(ctx.echo?.key!==key){
   clearTimeout(ctx.echo?.timer);
-  ctx.echo={key,phase:'ready',at:0,light:-1,code:0};
+  ctx.echo={key,phase:'ready',at:0,light:-1,code:0,due:0,keyboard:false};
  }
  const state=ctx.echo;
  if(ctx.stale&&state.phase==='show')Object.assign(state,{phase:'ready',at:0,light:-1});
@@ -97,7 +99,7 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
  table.className='table echo';
  table.innerHTML=gems.map(i=>
   '<button type="button" class="echo-gem" data-play="'+i+'" aria-label="'+names[i]+'" style="--echo-color:'+shades[i]+'">'+
-  '<svg viewBox="-39 -39 78 80" aria-hidden="true">'+stones[i]+'</svg></button>'
+  '<svg viewBox="-42 -40 84 82" aria-hidden="true">'+stones[i]+'<g class="echo-rays">'+rays+'</g></svg><span>'+names[i]+'</span></button>'
  ).join('')+'<div class="echo-strip"><div class="echo-legend"><b></b><span aria-hidden="true"></span></div>'+
   '<button type="button" class="echo-start" data-play="show"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2L14 8L3 14Z"/></svg>Показать</button></div>';
  const buttons=table.querySelectorAll('.echo-gem'),start=table.querySelector('.echo-start');
@@ -107,21 +109,28 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
  function update(){
   const ready=state.phase==='ready',show=state.phase==='show',add=state.phase==='add';
   const canType=!lock&&(state.phase==='type'||add);
+  table.className='table echo'+(show&&state.light>=0?' echo-on':add?' echo-extend':canType?' echo-input':'');
   start.hidden=lock||!ready;
   start.disabled=start.hidden;
   for(const [i,button] of buttons.entries()){
    button.disabled=!canType;
    const good=ready&&report?.expected===i,bad=ready&&report?.actual===i;
    const lit=show&&state.light===i;
-   const added=ready&&fresh&&report?.added===i;
+   const added=ready&&report?.added===i;
    button.className='echo-gem'+(lit?' echo-lit':'')+(good?' echo-good':bad?' echo-bad':added?' echo-added':'');
-   button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':''));
+   button.setAttribute('data-step',lit?String(state.at+1):'');
+   button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':added?', добавлен':lit?', вспышка '+(state.at+1):''));
   }
   const point=report?owner(report.point)+' +1':'';
   const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
   const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?(ctx.training?'Ход бота':'Ход друга'):plural(n);
-  legend.textContent=ready?idle:show?'Запомните':add?'Добавьте кристалл':'Повторите · '+(state.at+1)+' из '+n;
-  progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>'<i class="'+(i<state.at?'echo-filled':i===state.at&&state.light>=0?'echo-now':'')+'"></i>').join('')+(add?'<strong>+</strong>':'');
+  legend.textContent=ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
+  // До окончания показа не оставляем цветных подсказок. При вводе
+  // показываем только уже сделанные касания игрока.
+  progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>{
+   if(canType&&i<state.at)return '<i class="echo-note">'+icons[(state.code>>>(2*i))&3]+'</i>';
+   return '<i class="'+(i<state.at?'echo-filled':i===state.at&&(canType||state.light>=0)?'echo-now':'')+'"></i>';
+  }).join('')+(add?'<strong>+</strong>':'');
   // В паузе между вспышками сохраняем подпись до следующего кристалла.
   if(show&&state.light<0&&state.at>0)return;
   hint.textContent=ctx.stale?'Восстанавливаем соединение':ready?status:
@@ -129,7 +138,12 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
  }
  // Показ начинается по кнопке, когда телефон уже у следующего игрока.
  // Время вспышек и незавершённый ввод остаются только на этом устройстве.
+ function schedule(ms){
+  state.due=Date.now()+ms;
+  state.timer=setTimeout(flash,ms);
+ }
  function flash(){
+  state.timer=null;
   if(!active()||state.phase!=='show')return;
   if(document.hidden||document.querySelector('dialog[open]')){
    state.phase='ready';state.at=0;state.light=-1;update();return;
@@ -137,11 +151,15 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
   if(state.light>=0){
    state.light=-1;
    state.at++;
-   if(state.at===n){state.at=0;state.phase='type';update();buttons[0].focus({preventScroll:true});return}
-   state.timer=setTimeout(flash,190);
+   if(state.at===n){
+    state.at=0;state.phase='type';update();
+    if(state.keyboard)buttons[0].focus({preventScroll:true});
+    return;
+   }
+   schedule(190);
   }else{
    state.light=m.series[state.at];
-   state.timer=setTimeout(flash,540);
+   schedule(540);
   }
   update();
  }
@@ -150,8 +168,8 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
   if(!button||button.disabled||lock||!active())return;
   if(button===start){
    if(state.phase!=='ready')return;
-   state.phase='show';state.at=0;state.light=-1;update();
-   state.timer=setTimeout(flash,300);return;
+   state.phase='show';state.at=0;state.light=-1;state.keyboard=e.detail===0;update();
+   schedule(300);return;
   }
   if(state.phase!=='type'&&state.phase!=='add')return;
   const i=Number(button.dataset.play);
@@ -165,6 +183,6 @@ export function render({ctx,m,table,hint,wait,lock,play,fresh}){
   void button.offsetWidth;
   button.classList.add('echo-tap');
  };
- if(state.phase==='show')state.timer=setTimeout(flash,state.light>=0?540:190);
+ if(state.phase==='show')schedule(Math.max(0,state.due-Date.now()));
  update();
 }

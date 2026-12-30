@@ -2,13 +2,15 @@
 #arena #board.table.minigo{
  --ink:#162653;--minigo-coral:#ff795e;--minigo-mint:#43dfb8;
  --minigo-current:var(--minigo-coral);color:var(--ink);
- display:block;padding:clamp(5px,min(2.2cqh,2.2cqw),10px);
+ --mg-edge:clamp(13px,min(5.1cqh,5.1cqw),21px);
+ display:block;padding:5px 5px var(--mg-edge) var(--mg-edge);
  background:
-  repeating-linear-gradient(3deg,transparent 0 6px,#b56b130e 6px 7px,transparent 7px 17px),
-  linear-gradient(126deg,#ffe5b6 2%,#ffd18d 47%,#ffe4ac 93%);
+  repeating-radial-gradient(ellipse 180% 28% at 20% 140%,#8642140b 0 1px,transparent 2px 9px,#80431109 11px 13px,transparent 14px 19px),
+  repeating-linear-gradient(5deg,transparent 0 6px,#b56b130e 6px 7px,transparent 7px 17px),
+  linear-gradient(126deg,#ffe7b5 2%,#ffd28c 47%,#ffe2a9 93%);
  overflow:hidden;border:clamp(2px,min(.85cqh,.85cqw),4px) solid var(--ink);
  border-radius:5.5%;isolation:isolate;
- box-shadow:inset 0 3px #fff5cf,inset 0 -4px #dca361,0 4px var(--ink)
+ box-shadow:inset 0 3px #fff5cf,inset 0 -4px #c88d48,inset 0 0 0 3px #edba79,inset 0 0 18px #9a462338,0 4px var(--ink)
 }
 @supports(width:1cqh){#arena #board.table.minigo{--limit:calc(100cqh - 8px)}}
 #arena #board.table.minigo-side1{--minigo-current:var(--minigo-mint)}
@@ -19,6 +21,17 @@
 #board.minigo .minigo-grid,#board.minigo .minigo-gem{
  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:none
 }
+#board.minigo .minigo-grid{overflow:visible}
+#board.minigo .minigo-axes{font:800 10.5px Manrope,sans-serif;fill:#704628;text-anchor:middle}
+#board.minigo .minigo-gem{filter:drop-shadow(0 1px 1.15px #532e2880)}
+#board.minigo .minigo-capture{
+ display:grid;place-items:center;position:absolute;width:58%;height:58%;border:1.75px solid #932f31;
+ font:800 clamp(10px,min(4.4cqw,4.4cqh),17px)/1 Manrope,sans-serif;color:#91242a;
+ border-radius:50%;background:#fffaf0;box-shadow:0 1px #8f522b;pointer-events:none
+}
+#board.minigo .minigo-mark{animation:minigo-place .17s ease-out}
+#board.minigo.minigo-fresh .minigo-cleared:after{content:"";position:absolute;inset:9%;border:2px solid #9a422e;border-radius:50%;opacity:0;animation:minigo-ring .5s ease-out}
+@keyframes minigo-ring{from{transform:scale(.6);opacity:.85}to{transform:scale(1.15);opacity:0}}
 #board.minigo .minigo-point{
  position:relative;min-width:0;min-height:0;width:100%;height:100%;
  border-radius:50%;opacity:1;-webkit-appearance:none;touch-action:none
@@ -54,8 +67,8 @@
  to{opacity:0;transform:scale(.32) translateY(-35%)}
 }
 #board.minigo.minigo-fresh .minigo-recent:after{animation:minigo-place .22s .08s backwards}
-#board.minigo .minigo-point:enabled:active:before{
- content:"";width:84%;height:84%;background:var(--minigo-current);border-radius:50%;border:2px solid var(--ink);opacity:.86
+#board.minigo:not(.minigo-drag) .minigo-point:enabled:active:before,#board.minigo.minigo-drag .minigo-point.minigo-over:before{
+ content:"";width:84%;height:84%;background:var(--minigo-current);border-radius:50%;border:2px solid var(--ink);opacity:.86;box-shadow:0 0 0 2px #fff7,0 3px 4px #532e2880
 }
 #game[data-title=minigo] .minigo-actions{
  display:flex;justify-content:center;align-items:stretch;gap:8px;
@@ -67,13 +80,14 @@
  font-size:clamp(13px,3.8vw,15px);line-height:1.15
 }
 #game[data-title=minigo] .minigo-actions button[aria-pressed=true]{background:#ffdf80}
+#game[data-title=minigo] .minigo-actions button[aria-pressed=true] svg{fill:#fff6ae}
 #game[data-title=minigo] .minigo-actions button:last-child{background:#e2e8ff}
 #game[data-title=minigo] .minigo-actions button:disabled{opacity:.64}
 #game[data-title=minigo] .minigo-actions button:enabled:active{transform:translateY(2px);box-shadow:0 1px #162653}
 #game[data-title=minigo] .minigo-actions svg{height:1.2em;width:1.2em;stroke-width:2}
 :root[data-theme=night] #game[data-title=minigo] .minigo-actions button{border-color:#b4c4fa;box-shadow:0 3px #50648e}
 @media(hover:hover) and (pointer:fine){
- #board.minigo .minigo-point:enabled:hover:before{
+ #board.minigo:not(.minigo-drag) .minigo-point:enabled:hover:before{
   content:"";width:82%;height:82%;background:var(--minigo-current);border-radius:50%;border:2px dashed var(--ink);opacity:.7
  }
  #game[data-title=minigo] .minigo-actions button:enabled:hover{background:#ffe898}
@@ -84,6 +98,6 @@
  #game[data-title=minigo] #move-info{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
- #board.minigo .minigo-gem,#board.minigo .minigo-recent:after{animation:none!important}
+ #board.minigo .minigo-gem,#board.minigo .minigo-point:after,#board.minigo .minigo-mark{animation:none!important}
 }
-html.still #board.minigo .minigo-gem,html.still #board.minigo .minigo-recent:after{animation:none!important}
+html.still #board.minigo .minigo-gem,html.still #board.minigo .minigo-point:after,html.still #board.minigo .minigo-mark{animation:none!important}

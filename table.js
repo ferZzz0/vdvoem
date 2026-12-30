@@ -2,6 +2,7 @@ import {range,steps,canWall,course,flips,squareEdges,sowPreview} from './board.j
 import {pawn,tones,artSvg,motif} from './art.js';
 import {renderers} from './library.js';
 import {chessPiece} from './chess-art.js';
+import {stoneDrag} from './corners.js';
 const $=id=>document.getElementById(id);
 const token=(p,king=false)=>`<span class="stone c${p}">${king?artSvg('<path d="M3 6l5 4 4-6 4 6 5-4-3 13H6Z" fill="#ffda5b" stroke="#142451" stroke-width="2"/>','0 0 24 24','crown'):''}</span>`;
 const figure=p=>artSvg(pawn(tones[p]),'-22 -27 44 55','figure');
@@ -12,6 +13,61 @@ function btn(title,action,inner,cl='',pos='',disabled=false){
 const point=(x,y)=>`left:${x}%;top:${y}%`;
 const tag=(i,n)=>`Ряд ${Math.floor(i/n)+1}, клетка ${i%n+1}`;
 const color=p=>p?'Мята':'Коралл';
+// Статический знак остаётся тем же, что и на табло. Штрихи нужны только
+// во время прорисовки нового хода, в том числе при двух линиях за раз.
+function drawnMark(p){
+ const strokes=p?['M40 16a24 24 0 1 1 0 48a24 24 0 1 1 0-48']:['M18 18L62 62','M18 62L62 18'];
+ const ink=strokes.map((d,i)=>[24,16].map(width=>
+  `<path pathLength="1" d="${d}" stroke-width="${width}" stroke="${width===24?'#152451':p?'#58dfc5':'#ff775b'}" style="--ink-delay:${i*115}ms"/>`
+ ).join('')).join('');
+ return `<svg viewBox="0 0 80 80" aria-hidden="true"><use href="#i-${p?'o':'x'}mark"/><g class="line-ink">${ink}</g></svg>`;
+}
+// На узком экране можно уточнить место пальцем до отпускания. Обычный
+// тап и клавиатура по-прежнему используют стандартный click кнопки.
+function aimAtCell(table,ctx,m,hint){
+ const key=ctx.key;
+ const current=()=>!ctx.closed&&!ctx.stale&&ctx.match===m&&key===ctx.key;
+ table.onpointerdown=e=>{
+  const first=e.target.closest('button[data-play]');
+  if(!e.isPrimary||e.button!==0||!current()||!first||first.disabled)return;
+  const initial=hint.textContent;
+  let over=null,drag=false;
+  const aim=button=>{
+   if(over===button)return;
+   over?.classList.remove('line-aim');over=button;
+   if(!over){hint.textContent=initial;return}
+   over.classList.add('line-aim');
+   const i=Number(over.dataset.play);
+   if(m.id==='four')hint.textContent='Столбец '+(i+1)+' · ряд '+over.querySelectorAll('.slot:empty').length;
+   else if(m.id==='five')hint.textContent=tag(i,9);
+   else{
+    const n=over.querySelectorAll('.flip-target').length;
+    hint.textContent='Перевернёте '+n+' '+flipNoun(n);
+   }
+  };
+  const hit=ev=>{
+   const el=table.ownerDocument.elementFromPoint(ev.clientX,ev.clientY)?.closest('button[data-play]');
+   return el&&table.contains(el)&&!el.disabled?el:null;
+  };
+  aim(first);
+  table.onpointermove=ev=>{
+   if(ev.pointerId!==e.pointerId||!current()||!table.setPointerCapture)return;
+   if(!drag){
+    if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<7||!(ev.buttons&1))return;
+    table.setPointerCapture(e.pointerId);drag=true;
+    table.classList.add('line-drag');
+   }
+   aim(hit(ev));
+  };
+  table.onpointerup=table.onpointercancel=ev=>{
+   if(ev.pointerId!==e.pointerId)return;
+   table.onpointermove=table.onpointerup=table.onpointercancel=null;
+   table.classList.remove('line-drag');aim(null);
+   if(drag&&ev.type==='pointerup'&&current())hit(ev)?.click();
+  };
+ };
+}
+const flipNoun=k=>k===1?'фишку':k>=2&&k<=4?'фишки':'фишек';
 // Один ход может завершить сразу две линии. Строим лучи от последнего знака.
 function streaks(m){
  const n={xo:3,four:7,five:9}[m.id],rows=m.board.length/n;
@@ -62,26 +118,51 @@ export function paintTable(ctx,move,paint) {
  function re(){paint(ctx)}
  function grid(n,draw){for(const i of range(n*n))html+=draw(i)}
  if(['xo','five','flip'].includes(m.id)){
-   const n=m.id==='xo'?3:m.id==='five'?9:8;
+   const cross=m.id==='xo',reversi=m.id==='flip',n=cross?3:reversi?8:9;
+   const xy=i=>[i%n,Math.floor(i/n)];
+   const offset=(i,j)=>xy(i).map((v,a)=>v-xy(j)[a]);
+   if(cross&&!lock)table.classList.add(p?'line-o':'line-x');
    grid(n,i=>{
-     const mark=b[i],ok=legal.includes(i),fg=mark<0?'':m.id==='xo'?xo(mark):token(mark);
-     const gain=m.id==='flip'&&ok?flips(m,i).length:0;
-     const what=gain?'перевернуть фишек '+gain:mark<0?'пусто':m.id==='xo'?(mark?'нолик':'крестик'):color(mark);
+     const mark=b[i],ok=legal.includes(i),last=i===m.last,hot=m.line?.includes(i);
+     const changes=reversi&&ok?flips(m,i):[],gain=changes.length;
+     const turned=reversi&&m.changed.includes(i);
+     const what=gain?'перевернуть '+gain+' '+flipNoun(gain):mark<0?'пусто':cross?(mark?'нолик':'крестик'):color(mark);
      const dot=m.id==='five'&&mark<0&&[20,24,40,56,60].includes(i);
-     const contents=gain&&!lock?`<span class="gain">+${gain}</span>`:fg;
-     return item(tag(i,n)+', '+what,i,contents,'cell'+(m.line?.includes(i)?' hot':'')+recent(i)+(dot?' guide':'')+(m.changed.includes(i)?' turned':''),'',!ok);
+     const cls='cell'+(hot?' hot':'')+recent(i)+(dot?' guide':'')+(turned?' turned':'')+(mark>=0?' line-piece c'+mark:'');
+     const label=tag(i,n)+', '+what+(last?', последний ход':turned?', перевёрнута':'')+(hot?', выигрышная линия':'');
+     let contents='',style='';
+     if(cross&&mark>=0)contents=last&&fresh?drawnMark(mark):xo(mark);
+     else if(mark>=0)contents=token(mark);
+     else if(gain&&!lock){
+      // Подсветка зависит только от удерживаемой кнопки и не меняет позицию.
+      contents=`<span class="gain">+${gain}</span>`+changes.map(j=>{
+       const [dx,dy]=offset(j,i);
+       return `<i class="flip-target" aria-hidden="true" style="transform:translate(${dx*100}%,${dy*100}%)"></i>`;
+      }).join('');
+     }
+     if(turned){
+      const step=Math.max(...offset(i,m.last).map(Math.abs));
+      style='--flip-lag:'+(65+step*45)+'ms';
+     }
+     return item(label,i,contents,cls,style,!ok);
    });
-   tip=m.id==='flip'?'Число показывает, сколько фишек перевернётся':m.id==='five'?'Соберите пять камней в линию':'Поставьте три знака в ряд';
+   if(!cross&&!lock)aimAtCell(table,ctx,m,hint);
+   tip=reversi?'Удерживайте «+», чтобы увидеть захват':cross?'Соберите три знака в ряд':'Ставьте камни на пересечения';
  } else if(m.id==='four'){
+   const drop=[215,260,300,335,365,395];
+   if(fresh)table.style.setProperty('--drop-time',drop[Math.floor(m.last/7)]+'ms');
    for(const x of range(7)){
+    const free=range(6).filter(y=>b[y*7+x]===-1).length;
     const col=range(6).map(y=>{
       const i=x+y*7;
-      const land=b[i]===-1&&b[i+7]!==-1;
-      return `<span class="slot${recent(i)}${land?' land c'+p:''}${m.line?.includes(i)?' hot':''}" style="--fall:${-(y+1)*118}%">${b[i]<0?'':token(b[i])}</span>`
+      const land=y===free-1;
+      return `<span class="slot${recent(i)}${land?' land c'+p:''}${m.line?.includes(i)?' hot':''}" style="--fall:calc(${-(y+1)*106}% - ${(y+1)*7}px)">${b[i]<0?'':token(b[i])}</span>`
     }).join('');
-    html+=item('Столбец '+(x+1)+', свободно '+range(6).filter(y=>b[y*7+x]===-1).length,x,col,'column','',!legal.includes(x));
+    const status=free?'фишка упадёт в ряд '+free:'заполнен';
+    html+=item('Столбец '+(x+1)+', '+status+(m.last>=0&&m.last%7===x?', последний ход':''),x,col,'column','',!legal.includes(x));
    }
-   tip='Нажмите на столбец, чтобы опустить фишку';
+   if(!lock)aimAtCell(table,ctx,m,hint);
+   tip='Стрелка показывает, куда упадёт фишка';
  } else if(m.id==='run'){
    const {size,gaps,joints,wallCode}=course;
    const k=ctx.mode,offset=k===2?joints:0,valid=new Set();
@@ -92,11 +173,17 @@ export function paintTable(ctx,move,paint) {
      const allowed=k===0&&legal.includes(i),who=m.pawns.indexOf(i);
      const shown=allowed&&!lock;
      const goal=i<size?' to-red':i>=size*gaps?' to-green':'';
-     return item(tag(i,size)+(who>=0?', '+color(who):shown?jump(i)?', прыжок':', шаг':''),i,who>=0?figure(who):'',
-       'square'+goal+(shown?' can c'+p+(jump(i)?' jump':''):'')+(m.finished&&who===(m.winner^m.x)&&m.winner!==null?' hot':''),'',!allowed);
+     const finish=shown&&Math.floor(i/size)===p*gaps;
+     const marker=who===p&&!m.finished?' runner c'+p:i===m.from?' departed':who>=0?' rival':'';
+     return item(tag(i,size)+(who>=0?', '+color(who):shown?jump(i)?', прыжок':', шаг':'')+(finish?', победа':''),i,who>=0?figure(who):'',
+       'square'+goal+marker+(shown?' can c'+p+(jump(i)?' jump':'')+(finish?' goal-step':''):'')+(m.finished&&who===(m.winner^m.x)&&m.winner!==null?' hot':''),'',!allowed);
    });
    const pos=w=>point((w%gaps+1)*100/size,(Math.floor(w%joints/gaps)+1)*100/size);
-   const wall=(w,who,preview=false)=>`<span class="wall c${who} ${w<joints?'horiz':'vert'}${preview?' preview'+(valid.has(w)?'':' blocked'):''}" style="${pos(w)}"></span>`;
+   const wall=(w,who,preview=false)=>{
+     const title=(w<joints?'Горизонтальная':'Вертикальная')+' стена, '+tag(w%joints,gaps)+', '+color(who);
+     const state=preview?' preview'+(valid.has(w)?'':' blocked'):m.last===wallCode+w?' latest':'';
+     return `<span class="wall c${who} ${w<joints?'horiz':'vert'}${state}" style="${pos(w)}" role="img" aria-label="${title}"></span>`;
+   };
    m.walls.forEach((v,j)=>html+=wall(v,m.owners[j]));
    if(k&&!lock){
     html+='<div class="wall-dim"></div>';
@@ -138,6 +225,7 @@ export function paintTable(ctx,move,paint) {
       if(!table.querySelector('.wall.preview'))table.insertAdjacentHTML('beforeend',wall(w,p,true));
       const preview=table.lastElementChild;
       preview.style.cssText=pos(w);
+      preview.classList.toggle('pivot',false);
       preview.classList.add('dragging');
       preview.classList.toggle('blocked',!valid.has(w));
     };
@@ -166,15 +254,22 @@ export function paintTable(ctx,move,paint) {
     }
     menu='<div class="pick">'+labels.map((v,i)=>item(names[i],'tool'+i,v,k===i?'active':'','',i>0&&m.stock[p]===0)).join('')+'</div>';
     if(selected&&valid.has(ctx.preview))menu+=item('Поставить стену','confirm','Поставить стену','btn primary wall-ok');
-    if(!k)tip=legal.some(jump)?'Кольцо — прыжок через соперника':p?'Идите к нижнему краю ↓':'Идите к верхнему краю ↑';
+    if(!k)tip=legal.some(i=>Math.floor(i/size)===p*gaps)?'Золотая клетка — финиш':legal.some(jump)?'Кольцо — прыжок через соперника':p?'Идите к нижнему краю ↓':'Идите к верхнему краю ↑';
     else if(!selected)tip='Коснитесь точки или ведите по полю';
-    else if(!valid.has(ctx.preview))tip='Здесь нельзя. Переместите стену';
+    else if(!valid.has(ctx.preview)){
+      const w=ctx.preview;
+      const occupied=m.walls.some(f=>f%joints===w%joints||
+        (w<joints&&f<joints&&Math.floor(w/gaps)===Math.floor(f/gaps)&&Math.abs(w-f)===1)||
+        (w>=joints&&f>=joints&&Math.abs(w-f)===gaps));
+      tip=occupied?'Здесь уже есть стена':'Оставьте проход к финишу';
+    }
    }
    onPick=a=>{
     if(press?.moved)return;
     if(typeof a==='string'&&a.startsWith('tool')){
       ctx.mode=Number(a.slice(4));
       ctx.preview=ctx.mode&&ctx.preview!==null?ctx.preview%joints+(ctx.mode===1?0:joints):null;re();
+      if(ctx.preview!==null&&ctx.mode!==k)table.querySelector('.wall.preview')?.classList.add('pivot');
     }
     else if(a==='confirm'){if(valid.has(ctx.preview))move(ctx,wallCode+ctx.preview)}
     else if(a>=wallCode){ctx.preview=ctx.preview===a-wallCode?null:a-wallCode;re()}
@@ -190,25 +285,31 @@ export function paintTable(ctx,move,paint) {
    const targets=jump?dst.map(a=>(ctx.sel+a)/2):[];
    const crowns=i=>b[ctx.sel]<2&&Math.floor(i/8)===p*7;
    const removed=fresh&&m.taken>=0?(m.from+m.last)/2:-1;
+   const promotion=artSvg('<path d="M2 5l6 4 4-6 4 6 6-4-3 14H5Z" fill="#ffdf66" stroke="#162653" stroke-width="2"/><path d="M6 16h12" stroke="#b8690b" stroke-width="1.5"/>','0 0 24 24','st-crown');
+   if(fresh&&ctx.stoneDrop)table.classList.add('st-drop');
    grid(8,i=>{
     const v=b[i],here=!lock&&src.has(i),there=dst.includes(i),dark=(i%8+Math.floor(i/8))%2;
-    const selected=i===ctx.sel,target=targets.includes(i);
+    const selected=i===ctx.sel,target=targets.includes(i),king=there&&crowns(i);
     const piece=v>=0?token(v%2,v>=2):i===removed?
-      '<span class="draughts-taken" aria-hidden="true">'+token(m.taken%2,m.taken>=2)+'</span>':'';
+      '<span class="draughts-taken" aria-hidden="true">'+token(m.taken%2,m.taken>=2)+'</span>':king?promotion:'';
     const action=there?(jump?'взять фигуру, '+tag((ctx.sel+i)/2,8):'ход сюда')+(crowns(i)?', в дамки':''):
       v<0?'пусто':color(v%2)+(v>=2?', дамка':', шашка')+
       (selected?', выбрана':here?jump?', нужно бить':', можно выбрать':target?', можно взять':'');
     return item(tag(i,8)+', '+action,i,piece,
      'square '+(dark?'dark':'')+(here?' pickable':'')+(there?' option':'')+(selected?' selected':'')+
-     (target?' target':'')+(i===m.from?' origin':'')+recent(i)+(i===m.last&&m.crowned?' crowned':''),'',!(here||there));
+     (target?' target':'')+(king?' st-promote':'')+(i===m.from?' origin':'')+recent(i)+(i===m.last&&m.crowned?' crowned':''),'',!(here||there||target));
    });
+   if(!lock)stoneDrag(table,ctx,m,re,'.pickable','.option, .target','.stone');
    if(ctx.sel===null){
-     tip=jump?'Нужно бить. Выберите шашку':b.includes(p+2)?'Выберите фигуру в белом кольце':
-       p?'Выберите шашку. Ход вниз ↓':'Выберите шашку. Ход вверх ↑';
-   }else if(dst.some(crowns))tip=jump?'Взятие с выходом в дамки':'Ход на точку даст дамку';
-   else tip=jump?'Для взятия нажмите на точку':'Нажмите на жёлтую точку';
+     tip=jump?'Нужно бить. Выберите шашку':!m.seq?'Нажмите или перетащите шашку':
+       b.includes(p+2)?'Выберите фигуру в белом кольце':p?'Выберите шашку. Ход вниз ↓':'Выберите шашку. Ход вверх ↑';
+   }else if(dst.some(crowns))tip=jump?'Взятие с выходом в дамки':'На корону — в дамки';
+   else tip=jump?'Нажмите на цель или точку':'Ходите на жёлтую точку';
+   if(m.finished)menu='<p class="st-result">'+(m.winner===null?(m.quiet>=80?'80 ходов дамками без взятия':'Позиция повторилась трижды'):
+     m.score.includes(0)?'Взята последняя шашка':'Больше нет доступных ходов')+'</p>';
    onPick=a=>{
      const keyboard=document.activeElement?.matches('#board button:focus-visible');
+     if(targets.includes(a))a=dst[targets.indexOf(a)];
      if(dst.includes(a))move(ctx,ctx.sel*64+a);
      else if(!forced){ctx.sel=ctx.sel===a?null:a;re()}
      if(keyboard&&!ctx.closed){
@@ -220,7 +321,7 @@ export function paintTable(ctx,move,paint) {
    const gains=Array(40).fill(0);
    for(let i=0;i<16;i++){
     const v=m.squares[i];
-    if(v>=0)html+=`<span class="owned c${v}${m.changed.includes(i)?' captured':''}" style="${point(i%4*25,Math.floor(i/4)*25)}">${xo(v)}</span>`;
+    if(v>=0)html+=`<span class="owned c${v}${m.changed.includes(i)?' captured':''}" role="img" aria-label="Квадрат, ${tag(i,4)}, ${color(v)}" style="${point(i%4*25,Math.floor(i/4)*25)}">${xo(v)}</span>`;
     else {
       const empty=squareEdges(i).filter(j=>b[j]<0);
       if(empty.length===1)gains[empty[0]]++;
@@ -229,10 +330,52 @@ export function paintTable(ctx,move,paint) {
    for(let i=0;i<40;i++){
     const v=b[i],h=i<20,j=h?i:i-20,x=h?i%4+.5:j%5,y=h?Math.floor(i/4):Math.floor(j/5)+.5;
     const gain=gains[i],badge=gain&&!lock?`<span class="gain">+${gain}</span>`:'';
-    html+=item((h?'Горизонталь ':'Вертикаль ')+tag(j,h?4:5)+(gain?', очков '+gain:''),i,badge,'edge '+(h?'horiz':'vert')+(v>=0?' taken c'+v:'')+recent(i),point(x*25,y*25),v>=0);
+    html+=item((h?'Горизонталь ':'Вертикаль ')+tag(j,h?4:5)+(gain?', очков '+gain:v>=0?', '+color(v):''),i,badge,'edge '+(h?'horiz':'vert')+(v>=0?' taken c'+v:' c'+p)+(gain?' scoring':'')+recent(i),point(x*25,y*25),v>=0);
    }
    for(let j=0;j<25;j++)html+=`<i class="pin" style="${point(j%5*25,Math.floor(j/5)*25)}"></i>`;
-   tip=gains.some(Boolean)?'Замкните квадрат, чтобы ходить ещё':'Соедините две точки, нажав между ними';
+   tip=gains.includes(2)?'Линия с +2 закроет два квадрата':gains.some(Boolean)?'Замкните квадрат, чтобы ходить ещё':'Проведите линию или нажмите на неё';
+   // Сохраняем нажатие на грань и разрешаем провести её от точки до точки.
+   if(!lock){
+     let start=null;
+     const locate=e=>[(e.clientX-start.rect.left)*4/start.rect.width,(e.clientY-start.rect.top)*4/start.rect.height];
+     const pins=()=>table.querySelectorAll('.pin');
+     table.onpointerdown=e=>{
+       if(!e.isPrimary||e.button!==0)return;
+       start={rect:table.getBoundingClientRect(),id:e.pointerId};
+       const [x,y]=locate(e),a=Math.round(x),b=Math.round(y);
+       if(a<0||a>4||b<0||b>4||Math.hypot(a-x,b-y)>.28){start=null;return}
+       start.x=a;start.y=b;start.first=pins()[5*b+a];
+       start.first.classList.add('starting');
+       if(e.target===start.first)start.first.setPointerCapture?.(e.pointerId);
+     };
+     const trace=e=>{
+       const [x,y]=locate(e),a=Math.round(x),b=Math.round(y);
+       start.edge?.classList.remove('tracing');start.end?.classList.remove('ending');
+       start.edge=null;
+       if(a<0||a>4||b<0||b>4||Math.abs(a-start.x)+Math.abs(b-start.y)!==1||Math.hypot(a-x,b-y)>.49)return;
+       const i=a===start.x?20+Math.min(b,start.y)*5+a:4*b+Math.min(a,start.x);
+       if(!legal.includes(i))return;
+       start.end=pins()[5*b+a];start.end.classList.add('ending');
+       start.edge=table.querySelector('[data-play="'+i+'"]');start.edge.classList.add('tracing');
+     };
+     table.onpointermove=e=>{
+       if(start?.id!==e.pointerId)return;
+       if(e.pointerType==='mouse'&&!(e.buttons&1)){start.first.classList.remove('starting');start=null;return}
+       const [x,y]=locate(e);
+       if(!start.drag){
+         if(Math.hypot(start.x-x,start.y-y)<.32)return;
+         start.drag=true;table.setPointerCapture?.(e.pointerId);
+       }
+       trace(e);
+     };
+     table.onpointerup=table.onpointercancel=e=>{
+       if(start?.id!==e.pointerId)return;
+       trace(e);
+       const {first,edge,end}=start;start=null;
+       first.classList.remove('starting');end?.classList.remove('ending');edge?.classList.remove('tracing');
+       if(e.type==='pointerup'&&edge&&!ctx.closed&&!ctx.stale&&key===m.round+'/'+m.seq)move(ctx,Number(edge.dataset.play));
+     };
+   }
  } else if(m.id==='pairs'){
    const names=['звезда','сердце','алмаз','молния','смайлик','треугольник','цветок','кот'];
    const twins=['вторую звезду','второе сердце','второй алмаз','вторую молнию','второй смайлик','второй треугольник','второй цветок','второго кота'];
@@ -240,61 +383,126 @@ export function paintTable(ctx,move,paint) {
    const first=ctx.openPairCard;
    ctx.openPairCard=ctx.sel;
    if(ctx.peek)table.style.setProperty('--pair-left',Math.max(0,ctx.peekUntil-performance.now())+'ms');
+   // Одна и та же рубашка у всех карт. Рисунок попадает в DOM только при открытии.
+   const back='<i class="pair-back" aria-hidden="true">'+artSvg(
+    '<path d="M32 4Q37 27 60 32Q37 37 32 60Q27 37 4 32Q27 27 32 4Z" fill="#ffda5b" stroke="#172354" stroke-width="3"/>'+
+    '<path d="M32 9Q29 28 9 32L32 32Z" fill="#fff5c7"/><path d="M32 55Q35 36 55 32H32Z" fill="#f3a133"/>'+
+    '<path d="M32 24L39 32L32 40L25 32Z" fill="#fff" stroke="#172354" stroke-width="2.5"/>'+
+    '<path d="M12 5Q13 11 19 12Q13 13 12 19Q11 13 5 12Q11 11 12 5ZM52 45Q53 51 59 52Q53 53 52 59Q51 53 45 52Q51 51 52 45Z" fill="#fff"/>'+
+    '<circle cx="52" cy="12" r="2.7" fill="#c6eeff"/><circle cx="12" cy="52" r="2.7" fill="#c6eeff"/>',
+    '0 0 64 64','pair-crest')+'</i>';
    grid(4,i=>{
     const owned=b[i]>=0,selected=ctx.sel===i,last=m.reveal.includes(i);
     const peek=ctx.peek&&last,face=owned||selected||peek;
     const flip=first!==i&&(selected||fresh&&last);
-    const back='<i class="pair-back" aria-hidden="true">?</i>';
     const front=face?'<i class="pair-front" aria-hidden="true">'+artSvg(motif(m.deck[i]),'-25 -25 50 50','motif')+'</i>':'';
     const state=owned?' owned-card c'+b[i]+(fresh&&last?' pair-won':''):peek?' pair-peek':selected?' pair-choice':'';
     const label='Карта '+(i+1)+', '+(face?names[m.deck[i]]:'закрыта')+(owned?', пара игрока «'+color(b[i])+'»':selected?', первая карта':'');
-    return item(label,i,back+front,'memory'+(face?' face':'')+state+(flip?' uncover':''),'',owned||selected);
+    return item(label,i,(face&&!flip&&!peek?'':back)+front,'memory'+(face?' face':'')+state+(flip?' uncover':''),'',owned||selected);
    });
-   tip=ctx.peek?'Пары нет. Запомните карты':ctx.sel===null?'Откройте первую карту':'Найдите '+twins[m.deck[ctx.sel]];
-   onPick=a=>{if(ctx.sel===null){ctx.sel=a;re()}else move(ctx,ctx.sel*16+a)};
+   tip=ctx.peek?'Пары нет. Запомните карты':ctx.sel===null?(m.score[0]+m.score[1]===7?'Откройте последнюю пару':'Откройте первую карту'):'Найдите '+twins[m.deck[ctx.sel]];
+   onPick=a=>{
+    if(ctx.sel!==null)return move(ctx,ctx.sel*16+a);
+    const keyboard=document.activeElement?.matches('#board button:focus-visible');
+    ctx.sel=a;re();
+    if(keyboard&&!ctx.closed){
+     const available=[...table.querySelectorAll('.memory:enabled')];
+     (available.find(el=>Number(el.dataset.play)>a)||available[0])?.focus({preventScroll:true});
+    }
+   };
  } else if(m.id==='nim'){
+   const count=ctx.sel===null?0:b[ctx.sel>>3]-ctx.sel%8,total=b.reduce((s,n)=>s+n,0);
    for(const [j,n] of b.entries()){
-    html+='<div class="pile'+(ctx.sel!==null&&(ctx.sel>>3)===j?' chosen':'')+'">';
+    const chosen=ctx.sel!==null&&(ctx.sel>>3)===j;
+    html+='<div class="pile'+(chosen?' chosen':'')+(n===0?' depleted':'')+'" style="--ore:'+tones[[3,0,1,2][j]]+'">'+
+      '<b class="nim-count" aria-hidden="true">'+(chosen?n-count:n)+'</b>';
     for(let i=0;i<2*j+1;i++){
-      const a=j*8+i,active=ctx.sel!==null&&(ctx.sel>>3)===j&&a>=ctx.sel;
+      const a=j*8+i,active=chosen&&a>=ctx.sel;
       const leaving=fresh&&m.changed.includes(a);
-      html+=item('Ряд '+(j+1)+', взять '+Math.max(0,n-i),a,i<n||leaving?artSvg(motif(2).replace(tones[1],tones[[3,0,1,2][j]]),'-23 -24 46 48',leaving?'motif leaving':'motif'):'',
-        'jewel'+(i>=n?' gone':active?' marked':''),'',i>=n);
+      html+=item('Ряд '+(j+1)+(i<n?', взять '+(n-i)+(active?', выбран':''):', пусто'),a,i<n||leaving?artSvg(motif(2).replace(tones[1],'var(--ore)'),'-23 -24 46 48',leaving?'motif leaving':'motif'):'',
+        'jewel'+(i>=n?' gone':active?' marked':''),'--delay:'+Math.max(0,a-(leaving?m.last:ctx.sel))*28+'ms',i>=n);
     }
     html+='</div>';
    }
    if(!m.finished){
-     const count=ctx.sel===null?0:b[ctx.sel>>3]-ctx.sel%8;
      const take=item('Забрать выбранные','take',count?'Забрать · '+count:'Выберите кристаллы','btn primary','',!count);
      menu=count?'<div class="take-count">'+item('На один меньше','less','−','btn','',count===1)+take+
        item('На один больше','more','+','btn','',ctx.sel%8===0)+'</div>':take;
    }
-   tip='Забирайте кристаллы из одного ряда';
+   tip=count?(count===total?'Последний кристалл принесёт победу':'На поле останется · '+(total-count)):'Берите кристалл и все справа от него';
    onPick=a=>{
-      if(a==='take')return move(ctx,ctx.sel);
+      if(a==='take'){if(legal.includes(ctx.sel))move(ctx,ctx.sel);return}
+      const keyboard=document.activeElement?.matches('button:focus-visible');
       if(a==='less'||a==='more')ctx.sel+=a==='less'?1:-1;
       else ctx.sel=ctx.sel===a?null:a;
       re();
+      if(keyboard){
+        const next=aid.querySelector('[data-play="'+a+'"]:enabled')||aid.querySelector('[data-play="take"]:enabled')||table.querySelector('[data-play="'+a+'"]');
+        next?.focus({preventScroll:true});
+      }
    };
  } else if(m.id==='kalah'){
-   const extra=legal.filter(i=>sowPreview(m,i).extra);
+   const previews=new Map(legal.map(i=>[i,sowPreview(m,i)]));
+   const extra=legal.filter(i=>previews.get(i).extra);
+   const route=i=>{
+     const visited=[];
+     let j=i;
+     for(let k=0;k<b[i];k++){
+       do{j=(j+1)%14}while(j===13-7*p);
+       visited.push(j);
+     }
+     return visited;
+   };
+   const capture=i=>{
+     const last=previews.get(i)?.last;
+     if(!(last>=p*7&&last<p*7+6)||last!==i&&b[last])return 0;
+     const path=route(i);
+     if(path.indexOf(last)!==path.length-1)return 0;
+     const opposite=b[12-last]+path.filter(j=>j===12-last).length;
+     return opposite?1+opposite:0;
+   };
    const pit=i=>{
     const v=b[i],side=i<7?0:1,bank=i%7===6;
+    const n=Math.min(12,v),cols=Math.min(n,bank?6:n>9?4:n>4?3:2);
+    const across=bank?15:n>9?22:n>4?26:31,down=bank?36:across;
     let seeds='';
-    for(let j=0;j<Math.min(12,v);j++){
-     const rad=Math.sqrt(j)*10,a=j*2.4;
-     seeds+=`<i style="${point(50+Math.cos(a)*rad,50+Math.sin(a)*rad)};background:${tones[j%6]}"></i>`;
+    for(let j=0;j<n;j++){
+     const row=Math.floor(j/cols),width=Math.min(n-row*cols,cols);
+     const x=50+(j%cols-(width-1)/2)*across,y=50+(row-(Math.ceil(n/cols)-1)/2)*down;
+     seeds+=`<i style="${point(x,y)};background-color:${tones[(j+i)%6]}"></i>`;
     }
-    const bonus=extra.includes(i);
-    const star=bonus&&!lock?'<span class="extra-turn">★</span>':'';
-    return item((bank?'Копилка ':'Лунка '+(i%7+1)+', ')+color(side)+', камней '+v+(bonus?', ещё ход':''),i,`<span class="seeds">${seeds}</span><b>${v}</b>${star}`,
-      'pit c'+side+(bank?' bank':'')+recent(i),'',!legal.includes(i));
+    const bonus=extra.includes(i),gain=capture(i);
+    const badge=lock?'':bonus?'<span class="extra-turn">★</span>':gain?'<span class="extra-turn harvest">+'+gain+'</span>':'';
+    const landed=m.changed.lastIndexOf(i);
+    const what=(bank?'Копилка ':'Лунка '+(i%7+1)+', ')+color(side)+', камней '+v+(bonus?', ещё ход':gain?', захват '+gain:'');
+    return item(what,i,`<span class="seeds">${seeds}</span><b>${v}</b>${badge}`,
+      'pit c'+side+(bank?' bank':'')+recent(i)+(landed>=0?' sown':'')+(v===0?' empty':''),
+      '--seed-size:'+(bank?14:n>9?22:n>4?25:30)+'%;--seed-delay:'+Math.min(440,Math.max(0,landed*45))+'ms',!legal.includes(i));
    };
    for(const [who,arr] of [[1,[12,11,10,9,8,7]],[0,[0,1,2,3,4,5]]]){
     html+=`<div class="rack c${who}"><strong>${who?'← ':''}${color(who)}${who?'':' →'}</strong>${pit(6+who*7)}</div>`;
     html+='<div class="holes">'+arr.map(pit).join('')+'</div>';
    }
-   tip=(p?'Выберите лунку сверху':'Выберите лунку снизу')+(extra.length?' · ★ ещё ход':'');
+   tip=(p?'Ход сверху':'Ход снизу')+(extra.length?' · ★ ещё ход':'')+(legal.some(capture)?' · + захват':'');
+   if(!lock){
+     let held=null;
+     const clear=()=>{
+       if(!held)return;
+       held.removeEventListener('pointerleave',clear);held=null;
+       if(ctx.closed||key!==m.round+'/'+m.seq)return;
+       table.querySelectorAll('.via,.destination,.opposite').forEach(el=>el.classList.remove('via','destination','opposite'));
+     };
+     table.onpointerdown=e=>{
+       const el=e.target.closest('.pit:enabled');
+       if(!el||e.button!==0||!e.isPrimary)return;
+       clear();held=el;held.addEventListener('pointerleave',clear,{once:true});
+       const i=Number(el.dataset.play),last=previews.get(i).last;
+       const cell=j=>table.querySelector('[data-play="'+j+'"]');
+       for(const j of route(i))cell(j).classList.add(j===last?'destination':'via');
+       if(capture(i))cell(12-last).classList.add('opposite');
+     };
+     table.onpointercancel=table.onpointerup=clear;
+   }
  }
  if(m.line?.length)html+=streaks(m);
  table.innerHTML=html;aid.innerHTML=menu;
@@ -318,8 +526,10 @@ export function paintTable(ctx,move,paint) {
      }
    }
    if(m.id==='kalah'){
-     const visited=[...new Set(m.changed)];
-     visited.forEach((v,i)=>cell(v)?.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)',background:'#ffda5b'},{transform:'scale(1)'}],{duration:240,delay:Math.min(i*45,440)}));
+     const interval=Math.min(65,540/m.changed.length);
+     m.changed.forEach((v,i)=>cell(v)?.animate?.([
+       {transform:'scale(1)'},{transform:'scale(1.05)',backgroundColor:'#ffdf70'},{transform:'scale(1)'}
+     ],{duration:210,delay:i*interval,easing:'ease-out'}));
    }
  }
  const again=m.id==='pairs'?'Пара найдена! Ещё один ход':m.id==='boxes'?'+'+m.changed.length+' · Ещё один ход':'Ещё один ход';

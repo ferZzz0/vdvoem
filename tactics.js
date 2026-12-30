@@ -2,19 +2,19 @@
 // Выбор фигуры и примерка хода остаются на устройстве до последнего касания.
 export const info={
   amazons:['Амазонки','Тактика','5–9 мин','Заприте обеих амазонок соперника.',
-    'У каждого две амазонки. Выберите свою и пройдите на любое расстояние по прямой или диагонали. Из новой точки выпустите стрелу по тем же правилам. Можно попасть и в клетку, которую вы только что покинули.',
+    'У каждого две амазонки. Перетащите свою или коснитесь её и выберите клетку. Ходите по прямой или диагонали на любое расстояние. Из новой точки выпустите стрелу по тем же правилам. Можно попасть и в клетку, которую вы только что покинули.',
     'Стрела навсегда закрывает клетку. Ни фигуры, ни стрелы не проходят сквозь препятствия. Коснитесь выбранной фигуры ещё раз, чтобы изменить решение. Счётчик показывает число возможных перемещений. Кто остался без ходов, проиграл.'],
   fox:['Лиса и гуси','Тактика','5–10 мин','Поймайте девять гусей или окружите лису.',
     'Коралл играет за лису и начинает. Мята управляет стаей из 13 гусей. Все ходят по линии на соседнюю свободную точку в любом направлении. Гуся перед ходом нужно выбрать.',
-    'Лиса обязана перепрыгнуть через гуся на свободную точку по прямой, если может. Гусь покидает поле. Продолжайте прыгать, пока есть такая возможность.',
+    'Лиса обязана перепрыгнуть через гуся на свободную точку по прямой, если может. Коснитесь стрелки или перетащите лису на неё. Продолжайте прыгать, пока есть такая возможность. Счётчик с пером показывает, сколько гусей поймано.',
     'Лиса выигрывает, когда остаются четыре гуся. Гуси побеждают, если лиса не может ни шагнуть, ни прыгнуть. При третьем появлении одной и той же позиции с той же очередью хода объявляется ничья.'],
   misere:['Крестики наоборот','Быстрые','1–2 мин','Избегайте трёх своих знаков в ряд.',
     'Коралл ставит крестики и ходит первым. Мята ставит нолики. По очереди выбирайте пустые клетки на поле 4×4.',
     'Кто поставит хотя бы три своих знака подряд по горизонтали, вертикали или диагонали, тот проиграет. Если поле заполнено и троек нет, объявляется ничья.'],
   stairs:['Ступени','Тактика','6–12 мин','Первым поднимитесь на третий этаж.',
-    'Выберите одного из своих двух строителей. Шагните на соседнюю свободную клетку, можно по диагонали. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любую глубину.',
+    'Перетащите одного из своих двух строителей или выберите его и коснитесь соседней свободной клетки. Можно ходить по диагонали. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любую глубину.',
     'Затем добавьте этаж в любой свободной клетке рядом с этим строителем. Можно строить и там, откуда ушли. Четвёртая постройка ставит синий купол и навсегда закрывает клетку. До постройки повторное касание строителя отменяет шаг.',
-    'Шаг на третий этаж сразу приносит победу. Если у соперника нет доступного шага, вы тоже выигрываете. Счётчик показывает, на каком этаже стоит тот из ваших строителей, кто поднялся выше.']
+    'Звёздочка отмечает шаг на третий этаж. Он сразу приносит победу. Если у соперника нет доступного шага, вы тоже выигрываете. Счётчик рядом с именем показывает высоту того из ваших строителей, кто стоит выше.']
 };
 export const statNames={amazons:'Ходов',stairs:'Этаж'};
 const cells=n=>Array.from({length:n},(_,i)=>i);
@@ -175,27 +175,42 @@ const eyes=dot(-7,1,2.4,ink,'none')+dot(7,1,2.4,ink,'none');
 const shine=path('M-14-10Q-12-15-6-16','none','#fffc',3);
 const foxHead=path('M-21 1L-24-25-10-15Q0-19 10-15L24-25 21 1 27 9Q13 23 0 24Q-13 23-27 9Z',teams[0])+
   path('M-23 9Q-11 0 0 14Q11 0 23 9Q0 34-23 9',milk,'none')+
-  path('M-19-15L-12-10-18-6ZM19-15L12-10 18-6Z','#a5382c','none')+put(0,0,eyes,1.35)+path('M-4 12Q0 10 4 12L0 16Z',ink);
+  path('M-19-15L-12-10-18-6ZM19-15L12-10 18-6Z','#a5382c','none')+put(0,0,eyes,1.35)+path('M-4 12Q0 10 4 12L0 16Z',ink)+
+  path('M-6-10L-2-5 0-10 2-5 6-10','none','#ffb77a',2.5)+
+  path('M-17 10L-12 9M12 9L17 10','none','#ffb294',3)+path('M-5 18Q0 21 5 18','none',ink,1.6);
 const goose=dot(0,1,25,teams[1])+path('M-2 22Q-21 24-19 5L-9 10V-6Q-8-22 6-20Q19-18 17-5L12 2V11Q11 21-2 22',milk)+
-  path('M11-7L24-2 12 1Q7-2 11-7',gold,ink,2)+dot(5,-9,2,ink,'none')+path('M-11 10Q-7 16 0 12','none','#7495ba',2);
+  path('M11-7L24-2 12 1Q7-2 11-7',gold,ink,2)+dot(5,-9,2,ink,'none')+path('M-11 10Q-7 16 0 12','none','#7495ba',2)+
+  path('M-9-1Q1 2 13-1V5Q1 8-9 5Z',teams[1],ink,1.8)+path('M-14-16L-18-11','none','#fff9',3)+dot(1,-5,2,'#ffb3a1','none');
 const arrow=path('M-20 21L15-14','none',ink,5)+path('M-20 21L15-14','none',gold,2)+path('M7-5V-16L20-28V-18L29-17 16-5Z',teams[0],ink,2.5)+path('M-26 26L-19 7-14 15-6 19Z',milk);
 const emblem=c=>c===teams[0]?path('M0-5L5 0 0 5-5 0Z',milk,ink,1.8):dot(0,0,4,milk,ink,1.8);
 const queen=c=>path('M-16-9Q-24-28 1-27Q23-27 27-9Q12-16 7-5Z',c)+
   path('M-18 12Q-26-16-1-17Q19-16 19 3L15 15 22 21Q8 30-22 23Z',c)+
   path('M-24-6L-14-2-11-12 0-4 10-12 14-1 23-6 18 5H-19Z',gold,ink,2.5)+
   path('M-14 6H14Q13 21 0 21Q-13 20-14 6',ink)+put(0,10,dot(-6,1,2,milk,'none')+dot(6,1,2,milk,'none'))+
-  path('M-13-19Q-8-24 0-23','none','#fffc',3)+emblem(c);
+  path('M-13-19Q-8-24 0-23','none','#fffc',3)+
+  path('M-17 16Q-2 24 16 15L19 20Q5 24-19 21Z','#11255a3b','none')+
+  path('M-20-2L-15 2M17-2L14 2','none','#fff9',2)+emblem(c);
 const builder=c=>path('M-17 24Q-17 6 0 6Q17 6 17 24Q0 29-17 24Z',c)+dot(0,1,17,milk)+put(0,4,eyes)+
   path('M-19-5Q-16-25 0-23Q17-24 19-5Q29-1 18 1H-18Q-28-1-19-5',c)+
-  path('M-5-10L-6-23Q0-28 6-23L5-10',c)+path('M-11-15L-13-11','none',milk,3)+put(0,-7,emblem(c));
+  path('M-5-10L-6-23Q0-28 6-23L5-10',c)+path('M-11-15L-13-11','none',milk,3)+put(0,-7,emblem(c))+
+  path('M-3 10Q0 13 3 10','none',ink,1.9)+path('M-12 8L-10 8M10 8H12','none','#f8ad84',2.6)+
+  path('M-9 18V24M9 18V24','none',ink,1.9)+dot(0,22,2,gold,ink,1.3);
 const marks=[
-  path('M-14-14L14 14M-14 14L14-14','none',ink,18)+path('M-14-14L14 14M-14 14L14-14','none',teams[0],11)+path('M-15-16L-9-10','none','#fffa',3),
-  dot(0,0,17,'none',ink,17)+dot(0,0,17,'none',teams[1],10)+shine
+  path('M-14-12L14 16M-14 16L14-12','none',ink,18)+path('M-14-14L14 14M-14 14L14-14','none',ink,17)+
+    path('M-14-14L14 14M-14 14L14-14','none',teams[0],11.5)+
+    path('M-15-16L-9-10M10-14L13-17','none','#fffc',3)+path('M-16 16L-12 12M12 15L16 17','none','#d84c32',2),
+  dot(0,2,17,'none',ink,16)+dot(0,0,17,'none',ink,16)+dot(0,0,17,'none',teams[1],10.5)+
+    shine+dot(-1,-18,1.5,milk,'none')+path('M6 17Q13 15 16 8','none','#10ad98',2.5)
 ];
-const tower=h=>cells(Math.min(h,3)).map(k=>put(0,14-k*11,
-  path('M-24-10H24V8L17 12H-17L-24 8Z',['#b3d5ff','#b3f4ed','#ffda5b'][k],ink,2)+
-  path('M-24-10L-17-15H17L24-10 18-4H-18Z',milk,ink,2)+path('M-17-3V8M17-3V8','none','#1a42855e',2),1-k*.09)).join('')+
-  (h===4?path('M-18-11Q-16-31 0-30Q17-31 18-11Q0-3-18-11Z','#5674ee')+shine:'');
+const cupola=path('M-17 6Q-15-12 0-12Q16-12 17 6Q0 14-17 6Z','#526bec',ink,2.4)+
+  path('M-10-1Q-8-5-4-6','none',milk,2.5)+path('M1 7Q13 6 13 3','none','#3040b1',2.5)+dot(0,-13,3.8,gold,ink,1.8);
+const tower=h=>cells(Math.min(h,3)).map(k=>'<g>'+put(0,14-k*11,
+  path('M-24-10H24V8L17 12H-17L-24 8Z',['#b9d1ff','#92e9dd','#ffd552'][k],ink,2.2)+
+  path('M-24-10L-17-15H17L24-10 18-4H-18Z',k===2?'#fff5b4':milk,ink,2)+
+  path('M-18-3V10L-23 7V-7M18-3V10L23 7V-7','#1a428542','none')+
+  path('M-5 11V5Q0-3 5 5V11Z',k===0?ink:'#5c7ac0',ink,1.5)+
+  path('M-12 2V5M12 2V5','none',ink,2),1-k*.09)+'</g>').join('')+
+  (h===4?'<g>'+put(0,-14,cupola)+'</g>':'');
 export const colors={amazons:'#d0baff',fox:'#bcf0b1',misere:'#ffbfa2',stairs:'#a5e5ff'};
 export const covers={
   amazons:put(87,78,queen(teams[0]),2.1,-11)+put(170,74,path('M-12-42L-31 0-12 42')+path('M-12-42Q34 0-12 42','none',ink,10)+path('M-12-42Q34 0-12 42','none',gold,4)+put(1,0,arrow,1,-135),1.25,-15)+put(46,27,star,.8)+put(139,121,star),
@@ -210,24 +225,71 @@ function meadow(){
   const links=nodes.flatMap(i=>trails[i].filter(([j])=>i<j).map(([j])=>'M'+xy(i)+'L'+xy(j))).join('');
   const sprig=path('M0 10Q-34 7-30-13Q-7-15 0 10Q4-17 27-22Q34 5 0 10','#65ba78','#397058',2)+
     cells(5).map(k=>put(0,-8,dot(0,-9,7,milk,'none'),1,k*72)).join('')+dot(0,-8,6,gold,'none');
+  const grass=path('M-10 2L-15-6M-3 0L-4-10M4 3L12-5','none','#578753',3);
+  const clearing='M130 32Q130 8 155 8H293Q318 8 318 32V130H416Q440 130 440 155V293Q440 318 416 318H318V416Q318 440 293 440H155Q130 440 130 416V318H32Q8 318 8 293V155Q8 130 32 130H130Z';
   return '<svg class="tk-field" viewBox="0 0 448 448" aria-hidden="true">'+
-    [[62,71,-20],[382,65,21],[59,394,13],[389,391,-18]].map(([x,y,a])=>put(x,y,sprig,1.3,a)).join('')+
-    path('M130 32Q130 8 155 8H293Q318 8 318 32V130H416Q440 130 440 155V293Q440 318 416 318H318V416Q318 440 293 440H155Q130 440 130 416V318H32Q8 318 8 293V155Q8 130 32 130H130Z','#fcf1c7','#537951',3)+
-    path(links,'none','#a38b67',3)+nodes.map(i=>dot(...xy(i),7,milk,'#695f55',3)).join('')+'</svg>';
+    [[53,66,-16,1.2],[86,100,14,.68],[66,398,16,1.32],[393,377,-18,1.12],[350,411,15,.55]].map(([x,y,a,s])=>put(x,y,sprig,s,a)).join('')+
+    [[94,39],[37,353],[101,373],[406,417],[348,350],[32,99]].map(([x,y])=>put(x,y,grass,.83)).join('')+
+    put(0,4,path(clearing,'#618959','#496a48',3))+path(clearing,'#ffe9b5','#537951',3)+
+    put(9,8,path(clearing,'#fff0c8','#f6d591',2),.96)+
+    path(links,'none','#b28958',3)+nodes.map(i=>dot(...xy(i),7,milk,'#71593e',3)).join('')+'</svg>';
 }
 const field=meadow();
 const svg=(body,cl='tk-icon')=>'<svg aria-hidden="true" class="'+cl+'" viewBox="-32 -32 64 64">'+body+'</svg>';
-const barrier=path('M-25 17L-23 3-10-10 6-14 19-4 26 15 13 23H-14Z','#7e8abc')+
-  path('M-17 1L-7-6 7-9 5-2Z','#c7d7fa','none')+put(4,-5,arrow,.76);
+const feather=path('M-6 14Q-20-4 0-18Q16-30 20-20L13-6H6L11-3Q9 11-6 14Z',milk,ink,2.4)+
+  path('M-15 23L8-10','none',ink,2.7);
+function foxScore(m){
+  const caught=13-m.geese;
+  return '<div class="tk-tally" role="img" aria-label="Поймано '+caught+' из 9">'+
+    svg(dot(0,0,26,'#496348',ink,1.6)+dot(0,0,23,'#fefad6','#9bcd76',2.4)+
+      '<circle cx="0" cy="0" r="23" transform="rotate(-90)" pathLength="9" stroke="'+gold+'" stroke-dasharray="'+caught+' 9" stroke-width="4"/>'+
+      put(0,-11,feather,.48),'tk-counter')+'<b>'+caught+' / 9</b></div>';
+}
+const barrier=path('M-26 14L-22 2-10-10 6-14 19-4 26 15 13 23H-14Z','#7e8abc')+
+  path('M-20 1L-8-8 5-12 0-2-9 3Z','#cedfff','none')+
+  path('M8-11L7 1-3 12-6 21H13L24 15 18-3Z','#596394','none')+
+  path('M-19 6L-14 11M-2 7L4 2M8 16L13 11','none','#28375e',2.3)+put(6,-6,arrow,.72);
 const tokens={fox:[foxHead,goose],misere:marks,amazons:[...teams.map(queen),barrier],stairs:teams.map(builder)};
 const names={fox:['лиса','гусь'],misere:['крестик','нолик'],amazons:['коралловая амазонка','мятная амазонка','преграда'],stairs:['коралловый строитель','мятный строитель']};
 const icons={
-  step:dot(0,0,9,gold,ink,3),
-  jump:dot(0,0,17,teams[0])+path('M-7 3L0-5 7 3','none',ink,4),
-  aim:dot(0,0,15,milk)+dot(0,0,9,teams[0],'none')+path('M0-20V-11M0 11V20M-20 0H-11M11 0H20'),
+  step:dot(0,1.5,9.5,ink)+dot(0,-1,9.5,gold)+dot(-3,-4,2,milk,'none'),
+  jump:dot(0,1,18,teams[0])+path('M-8 2L0-7 8 2M0-5V10','none',ink,4),
+  aim:dot(0,0,14,milk,ink,2.5)+dot(0,0,8,'#e44536','none')+path('M0-20V-11M0 11V20M-20 0H-11M11 0H20'),
   build:dot(0,0,13,gold)+path('M0-7V7M-7 0H7','none',ink,4),
+  cap:put(0,0,cupola,1.3),
+  climb:dot(0,0,13,'#7aeeb2')+path('M-6 3L0-4 6 3','none',ink,3.8),
   win:put(0,0,star,1.45)
 };
+// Читаемый след остаётся и при выключенной анимации. В крестиках рисуем
+// каждую завершённую прямую отдельно, включая пересечение последним знаком.
+function diagram(m,n,a,to){
+  const xy=i=>[(i%n+.5)*64,(row(i,n)+.5)*64];
+  const segment=(i,j,cl)=>'<path class="'+cl+'" pathLength="1" d="M'+xy(i)+'L'+xy(j)+'"/>';
+  let s='';
+  if(m.line){
+    for(const [x,y] of axes){
+      const line=m.line.filter(i=>(i%n-m.last%n)*y===(row(i,n)-row(m.last,n))*x);
+      if(line.length<3)continue;
+      const l=Math.min(...line),r=Math.max(...line);
+      s+=segment(l,r,'tk-line-shadow')+segment(l,r,'tk-line');
+    }
+  }else if(m.id==='amazons'){
+    if(to!==null)s+=segment(a,to,'tk-route');
+    else if(a===null&&m.from>=0){
+      s+=segment(m.from,m.last,'tk-route')+segment(m.last,m.changed[0],'tk-shot');
+    }
+  }
+  return s?'<svg class="tk-diagram" viewBox="0 0 '+n*64+' '+n*64+'" aria-hidden="true">'+s+'</svg>':'';
+}
+const meadowPatch=path('M-21 21L-24 16M-17 19V14M-13 21L-10 17','none','#458857',2.1)+dot(20,-19,1.6,'#72ad68','none');
+function ground(id,i){
+  if(id==='stairs'&&i%3!==0)return svg(put(0,0,meadowPatch,1,[0,90,180,270][i%4]),'tk-turf');
+  if(id==='amazons'&&[0,5,30,35].includes(i)){
+    const key=path('M-23-9V-23H-9M-19-13L-13-19-7-13-13-7Z','none','#6353a3',2);
+    return svg(put(0,0,key,1,i===0?0:i===5?90:i===30?270:180),'tk-inlay');
+  }
+  return '';
+}
 function tip(m,origin,to,jump){
   if(m.finished){
     if(m.id==='misere')return m.line?'Линия из '+(m.board[m.last]?'ноликов':'крестиков'):'Поле заполнено без троек';
@@ -235,82 +297,187 @@ function tip(m,origin,to,jump){
     if(m.id==='stairs')return m.heights[m.last]===3?'На третьем этаже!':'Строители заперты';
     return 'Обе амазонки заперты';
   }
-  if(m.id==='misere')return (m.turn?'Ставьте ○':'Ставьте ×')+' · Избегайте троек';
-  if(m.id==='fox')return 'Гусей '+m.geese+' · '+(m.turn?origin===null?'Выберите гуся':'Шагните по линии':m.repeat?'Прыгайте ещё':jump?'Перепрыгните гуся':'Сделайте шаг лисой');
+  if(m.id==='misere')return (m.turn?'Нолики':'Крестики')+' · Не ставьте три в ряд';
+  if(m.id==='fox')return m.turn?origin===null?'Выберите гуся':'Шагните по линии':m.repeat?'Прыгайте ещё раз':jump?'Перепрыгните гуся':'Сделайте шаг лисой';
   if(origin===null)return m.id==='stairs'?'Выберите строителя':'Выберите амазонку';
-  if(to===null)return m.id==='stairs'?'Шагните на соседнюю клетку':'Выберите клетку для хода';
-  return m.id==='stairs'?'Выберите место постройки':'Выберите цель для стрелы';
+  if(to===null)return m.id==='stairs'?'Выберите соседнюю клетку':'Выберите клетку для хода';
+  return m.id==='stairs'?'Где строить?':'Куда выпустить стрелу?';
+}
+function guide(hint,text,icon,back){
+  hint.textContent=text;
+  if(!hint.querySelector)return;
+  hint.innerHTML='<span class="tk-help">'+(icon?svg(icon,'tk-sample'):'')+'<span>'+text+'</span>'+
+    (back?'<button type="button" class="tk-back" data-play="tk-back" aria-label="Отменить выбор">'+
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M5 12h15"/></svg>Назад</button>':'')+'</span>';
+  if(back)hint.querySelector('.tk-back').onclick=back;
+}
+const delta=(x,y,n,prefix)=>'--'+prefix+'x:'+((x%n-y%n)*100)+'%;--'+prefix+'y:'+((row(x,n)-row(y,n))*100)+'%;';
+const angle=(i,j,n)=>Math.atan2(row(j,n)-row(i,n),j%n-i%n)*180/Math.PI;
+
+// Перетаскивание использует те же варианты, что и касания. Пока палец
+// не отпущен, двигается только рисунок, модель и выделение не меняются.
+function dragging(table,ctx,n,sources,valid){
+  let drag;
+  const index=(e,r)=>{
+    const x=Math.floor(n*(e.clientX-r.left)/r.width),y=Math.floor(n*(e.clientY-r.top)/r.height);
+    return x>=0&&y>=0&&x<n&&y<n?x+y*n:-1;
+  };
+  table.onpointerdown=e=>{
+    if(!sources||!valid()||!e.isPrimary||e.button!==0)return;
+    ctx.tkEatClick=false;
+    const rect=table.querySelector('.tk-grid').getBoundingClientRect();
+    const start=index(e,rect);
+    if(!sources.has(start))return;
+    const cell=table.querySelector('[data-play="'+start+'"]');
+    drag={rect,start,cell,pointer:e.pointerId,x:e.clientX,y:e.clientY,targets:sources.get(start)};
+  };
+  table.onpointermove=e=>{
+    if(!drag||drag.pointer!==e.pointerId)return;
+    const {cell,x,y,rect,targets}=drag;
+    const dx=e.clientX-x,dy=e.clientY-y;
+    if(!drag.started){
+      if(dx*dx+dy*dy<49)return;
+      drag.started=true;
+      table.setPointerCapture?.(e.pointerId);
+      cell.classList.add('tk-dragging');
+      for(const i of targets.keys())table.querySelector('[data-play="'+i+'"]').classList.add('tk-drop');
+    }
+    cell.style.setProperty('--grab-x',dx+'px');
+    cell.style.setProperty('--grab-y',dy+'px');
+    const i=index(e,rect);
+    if(i===drag.over)return;
+    drag.over=i;
+    table.querySelector('.tk-over')?.classList.remove('tk-over');
+    if(targets.has(i))table.querySelector('[data-play="'+i+'"]').classList.add('tk-over');
+  };
+  table.onpointerup=table.onpointercancel=e=>{
+    if(!drag||drag.pointer!==e.pointerId)return;
+    const {started,targets,rect}=drag;
+    drag=null;
+    if(!started)return;
+    for(const node of table.querySelectorAll('.tk-over,.tk-drop,.tk-dragging'))node.classList.remove('tk-over','tk-drop','tk-dragging');
+    if(e.type==='pointercancel'||!valid())return;
+    ctx.tkEatClick=true;
+    const i=index(e,rect);
+    if(targets.has(i)){
+      ctx.tkPlaced=i;
+      targets.get(i)();
+    }
+  };
 }
 export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const {id,turn:p,board:b}=m;
   const n=Math.sqrt(b.length),key=[id,m.round,m.seq].join('/');
+  const previewed=ctx.tkPlaced===m.last||ctx.tkKey!==key&&ctx.tkChoice?.[1]===m.last;
   if(ctx.tkKey!==key){ctx.tkKey=key;ctx.tkChoice=[null,null]}
+  const current=ctx.tkChoice;
   const own=find(b,p),foxTurn=id==='fox'&&!p,blocked=lock||m.finished||wait||ctx.stale;
+  const valid=()=>!blocked&&!ctx.closed&&!ctx.stale&&key===[m.id,m.round,m.seq].join('/')&&current===ctx.tkChoice;
   const [a,to]=blocked?[null,null]:foxTurn?[own[0],null]:ctx.tkChoice;
   const moves=blocked?[]:m.legal().map(code=>[...decode(m,code,own),code]);
   const options=moves.filter(v=>v[0]===a&&(to===null||v[1]===to));
   const jump=foxTurn&&options.length&&jumped(a,options[0][1]);
-  const choices=new Map();
-  const choose=(from,dest=null)=>{ctx.tkChoice=[from,dest];redraw()};
+  const choices=new Map(),drags=new Map();
+  const choose=(from,dest=null)=>{
+    if(!valid())return;
+    ctx.tkChoice=[from,dest];redraw();
+  };
+  const actionFor=move=>{
+    const j=move[1],t=move.length===4?move[2]:null;
+    return t===null||t===j||to!==null?()=>play(move.at(-1)):()=>choose(move[0],j);
+  };
   if(!foxTurn&&id!=='misere'&&to===null){
-    for(const [from] of moves)choices.set(from,()=>choose(a===from?null:from));
+    for(const from of own)if(moves.some(move=>move[0]===from))choices.set(from,()=>choose(a===from?null:from));
+  }
+  if(id!=='misere')for(const move of to===null?moves:options){
+    const from=to??move[0],end=to===null?move[1]:move[2];
+    if(!drags.has(from))drags.set(from,new Map());
+    const dests=drags.get(from);
+    if(!dests.has(end))dests.set(end,actionFor(move));
   }
   if(to!==null)choices.set(to,()=>choose(a));
   const targets=new Set();
   for(const move of options){
-    const j=move[1],t=move.length===4?move[2]:null,code=move.at(-1);
-    const target=to===null?j:t;
+    const target=to===null?move[1]:move[2];
+    if(targets.has(target))continue;
     targets.add(target);
-    if(t===null||t===j||to!==null)choices.set(target,()=>play(code));
-    else choices.set(j,()=>choose(a,j));
+    choices.set(target,actionFor(move));
   }
-  table.className='table tk tk-'+id+(fresh?' tk-fresh':'');
+  const previewMove=to!==null&&ctx.tkPlaced!==to&&ctx.tkShown!==to;
+  ctx.tkShown=to;ctx.tkPlaced=undefined;
+  table.className='table tk tk-'+id+(fresh?' tk-fresh':'')+(previewed?' tk-previewed':'')+(to!==null?' tk-draft':'')+(previewMove?' tk-preview-step':'');
   const buttons=b.map((value,i)=>{
     if(value===-2)return '<span aria-hidden="true"></span>';
     const who=to===null?value:i===a?-1:i===to?p:value;
     const selected=i===(to??a),target=targets.has(i),can=choices.has(i);
     const h=m.heights?.[i]||0;
-    const action=to!==null?id==='stairs'?'build':'aim':jump?'jump':h===3?'win':'step';
+    const action=to!==null?id==='stairs'?(h===3?'cap':'build'):'aim':jump?'jump':h===3?'win':h&&h>m.heights[a]?'climb':'step';
     const last=to===null&&i===m.last;
     const change=to===null&&m.changed.includes(i);
     let body='',label='Ряд '+(row(i,n)+1)+', клетка '+(i%n+1);
     const cl=['tk-cell'];
     if((i%n+row(i,n))%2)cl.push('tk-alt');
+    if(who===-1&&!h&&!target)body+=ground(id,i);
+    if(id==='misere'&&target){
+      body+=svg(marks[p],'tk-preview');
+      label+=', поставить '+names[id][p];
+    }
     if(h){
       body+=svg(tower(h),'tk-block');
       label+=h===4?', купол':', этаж '+h;
     }
     if(who>=0){
       let icon=tokens[id][who];
+      if(id==='fox'&&who===1&&i%7>3)icon='<g transform="scale(-1 1)">'+icon+'</g>';
       if(h)icon=put(-5,-9,icon,.79);
       body+=svg(icon);
       label+=', '+names[id][who];
     }
-    if(h&&h<4)body+='<b class="tk-height">'+h+'</b>';
+    if(h&&h<4)body+='<b class="tk-height tk-level-'+h+'">'+h+'</b>';
     if(selected){
       cl.push('tk-picked');
       if(!foxTurn)label+=', отменить выбор';
+      else cl.push('tk-hunter');
     }else if(target&&id!=='misere'){
-      const marker=icons[action];
+      const marker=jump?put(0,0,icons.jump,1,angle(a,i,n)+90):icons[action];
       body+=svg(h?put(-6,-4,marker,.9):marker,'tk-marker');
-      label+=', '+({step:'шаг',jump:'прыжок',aim:'выстрел',build:h===3?'поставить купол':'построить этаж',win:'победный шаг'})[action];
-      cl.push('tk-target');
+      label+=', '+({step:'шаг',jump:'прыжок',aim:'выстрел',build:'построить этаж',cap:'поставить купол',climb:'подъём',win:'победный шаг'})[action];
+      cl.push('tk-target','tk-'+action);
     }else if(can&&who>=0)cl.push('tk-source');
+    if(jump&&who===1&&targets.has(2*i-a))cl.push('tk-prey');
     if(last||change)cl.push('tk-last');
     if(last)cl.push('tk-moved');
     if(change)cl.push('tk-changed');
     if(i===(to===null?m.from:a))cl.push('tk-origin');
     if(m.line?.includes(i))cl.push('tk-loss');
     if(m.finished&&id==='stairs'&&last&&h===3)cl.push('tk-picked');
-    const shift=last&&m.from>=0?' style="--dx:'+((m.from%n-i%n)*100)+'%;--dy:'+((row(m.from,n)-row(i,n))*100)+'%"':'';
+    let style='';
+    if(last&&m.from>=0)style=delta(m.from,i,n,'d');
+    if(i===to)style=delta(a,i,n,'d');
+    if(fresh&&change&&id==='amazons'){
+      const shot=put(0,0,arrow,.81,angle(m.last,i,n)-135);
+      body+=svg(shot,'tk-missile');
+      style+=delta(m.last,i,n,'s');
+    }
+    if(fresh&&change&&id==='fox')body+=svg(feather,'tk-feather');
+    if(last&&id==='fox'&&m.changed.length)cl.push('tk-leap');
+    const shift=style?' style="'+style+'"':'';
     return '<button type="button" class="'+cl.join(' ')+'" data-play="'+i+'" aria-label="'+label+'"'+shift+(can?'':' disabled')+'>'+body+'</button>';
   }).join('');
-  table.innerHTML='<div class="tk-grid" style="--tk-n:'+n+'">'+(id==='fox'?field:'')+buttons+'</div>';
+  table.innerHTML='<div class="tk-grid" style="--tk-n:'+n+'">'+(id==='fox'?field+foxScore(m):'')+buttons+diagram(m,n,a,to)+'</div>';
   aid.innerHTML='';
-  hint.textContent=!m.finished&&ctx.stale?'Восстанавливаем связь…':!m.finished&&wait?'Ход соперника':tip(m,a,to,jump);
+  const text=!m.finished&&ctx.stale?'Восстанавливаем связь…':!m.finished&&wait?(ctx.training?'Компьютер думает…':'Ход соперника'):tip(m,a,to,jump);
+  const sample=blocked?null:to!==null?(id==='stairs'?icons.build:icons.aim):jump?icons.jump:!foxTurn&&a!==null?icons.step:tokens[id][p];
+  const back=!blocked&&!foxTurn&&a!==null?()=>choose(to===null?null:a):null;
+  guide(hint,text,sample,back);
+  dragging(table,ctx,n,drags.size?drags:null,valid);
   table.onclick=e=>{
     const btn=e.target.closest('button[data-play]');
-    if(!btn||btn.disabled||blocked||ctx.closed||ctx.stale||key!==[m.id,m.round,m.seq].join('/'))return;
+    if(!btn||btn.disabled||!valid()||ctx.tkEatClick&&e.detail)return;
     choices.get(Number(btn.dataset.play))?.();
+    if(e.detail===0&&!ctx.closed){
+      const next=table.querySelector?.('.tk-target:enabled')||table.querySelector?.('.tk-cell:enabled');
+      next?.focus({preventScroll:true});
+    }
   };
 }

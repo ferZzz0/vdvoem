@@ -1,9 +1,9 @@
 // Уголки. У каждого игрока девять фишек и финишный квадрат 3×3.
 export const info={corners:['Уголки','Тактика','5–10 мин','Переведите все девять фишек в противоположный угол.',
  'Коралл начинает внизу слева и идёт в красный угол справа вверху. Мята идёт из верхнего правого угла в зелёный слева внизу. Стрелка на фишке указывает на её цель.',
- 'Выберите фишку, затем место для неё. Точка означает шаг на соседнюю клетку, кольцо — прыжок через одну фишку любого цвета. Ходите по горизонтали или вертикали. Фишки остаются на доске.',
+ 'Перетащите фишку или нажмите на неё и на цель. Точка означает шаг на соседнюю клетку, кольцо — прыжок через одну фишку любого цвета. Ходите по горизонтали или вертикали. Фишки остаются на доске.',
  'За ход можно сделать один шаг или серию прыжков с поворотами. Сразу нажмите на конечную клетку. Число в кольце показывает, сколько прыжков сделает фишка.',
- 'Фишка, попавшая на финиш, дальше ходит только внутри этого квадрата. Если место на финише занято соперником, нажмите на знак обмена ⇄. Чужая фишка перейдёт на ваше прежнее место.',
+ 'На финише стрелка превращается в звезду. Дальше фишка ходит только внутри этого квадрата. Если место на финише занято соперником, нажмите на знак обмена ⇄. Чужая фишка перейдёт на ваше прежнее место.',
  'Победите, собрав все девять фишек на финише или лишив соперника хода. После 80 ходов каждого побеждает тот, у кого на финише больше фишек. При равенстве, одновременном финише или третьем повторении позиции — ничья.'
 ]};
 export const statNames={corners:'На месте'};
@@ -68,16 +68,17 @@ const navy='#162653',coral='#ff7359',mint='#49ddbc',yellow='#ffda5b';
 const place=(x,y,k,body)=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>';
 const dot=(x,y,r,fill,stroke='none',w=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
 const path=(d,fill='none',stroke=navy,w=3)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
-function peg(side){
+function peg(side,arrived=false){
  const paint=side?mint:coral;
  return '<g stroke-linecap="round" stroke-linejoin="round">'+
    path('M-16 -5V2a16 16 0 0 0 32 0v-7Z',side?'#108575':'#ce4939',navy,2.4)+
    dot(0,-3,16,paint,navy,2.4)+
    path('M-11 -7Q-9 -13 -3 -14','none','#fffc',2.4)+
-   '<g transform="translate(0 -3) rotate('+(side?180:0)+')">'+
-   path('M-8 5L1-4H-4V-8H8V4H4V-1L-5 8Z','#fffef7',navy,1.35)+'</g></g>';
+   '<g transform="translate(0 -3) rotate('+(side&&!arrived?180:0)+')">'+
+   (arrived?path('M0-11 3-4 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-4Z',yellow,navy,1.65):
+    path('M-8 5L1-4H-4V-8H8V4H4V-1L-5 8Z','#fffef7',navy,1.35))+'</g></g>';
 }
-const pegs=[peg(0),peg(1)];
+const pegs=[peg(0),peg(1)],arrivals=[peg(0,true),peg(1,true)];
 function cover(){
  const sockets=Array.from({length:20},(_,i)=>dot(56+i%5*32,42+(i/5|0)*23,5,'#c7a471','#947446',1.2)).join('');
  const star=path('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',yellow,navy,2.4);
@@ -95,6 +96,59 @@ function cover(){
 }
 export const covers={corners:cover()};
 
+// Доска сохраняет захват, пока выбранная клетка и её соседи перерисовываются.
+// Тап и отпускание над допустимой целью используют один обработчик хода.
+export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
+ if(!table.setPointerCapture)return;
+ const key=m.round+'/'+m.seq;
+ const current=()=>!ctx.closed&&!ctx.stale&&ctx.match===m&&ctx.key===key;
+ table.onpointerdown=e=>{
+   const button=e.target.closest('button[data-play]');
+   if(!e.isPrimary||e.button!==0||!current()||!button?.matches(source)||button.disabled)return;
+   const previous=ctx.sel,from=Number(button.dataset.play),pointer=e.pointerId;
+   const clear=()=>{table.onpointerup=table.onpointercancel=null;table.onpointermove=hover};
+   let hover=table.onpointermove;
+   table.onpointercancel=table.onpointerup=clear;
+   table.onpointermove=ev=>{
+     if(ev.pointerId!==pointer||Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<6)return;
+     if((ev.pointerType!=='touch'&&!(ev.buttons&1))||!current()){clear();return}
+     table.setPointerCapture(pointer);
+     ctx.sel=from;redraw();
+     const cell=table.querySelector('[data-play="'+from+'"]');
+     const figure=cell.querySelector(piece),box=cell.getBoundingClientRect();
+     cell.classList.add('st-carry');
+     hover=table.onpointermove;
+     let over=null;
+     const follow=event=>{
+       if(event.pointerId!==pointer)return;
+       const x=event.clientX-box.left-box.width/2,y=event.clientY-box.top-box.height/2;
+       figure.style.transform='translate('+x+'px,'+y+'px) scale(1.05)';
+       const hit=table.ownerDocument.elementFromPoint(event.clientX,event.clientY)?.closest('button[data-play]');
+       const next=hit&&table.contains(hit)&&!hit.disabled&&hit.matches(destination)?hit:null;
+       if(next===over)return;
+       over?.classList.remove('st-over');over=next;over?.classList.add('st-over');
+       hover?.({target:over||table});
+     };
+     table.onpointermove=follow;follow(ev);
+     table.onpointerup=table.onpointercancel=event=>{
+       if(event.pointerId!==pointer)return;
+       clear();
+       if(!current())return;
+       follow(event);
+       if(event.type==='pointerup'&&over){
+         ctx.stoneDrop=true;
+         try{over.click()}finally{ctx.stoneDrop=false}
+       }else{ctx.sel=previous;redraw()}
+     };
+     table.addEventListener('lostpointercapture',event=>{
+       if(event.pointerId===pointer&&current()&&table.contains(cell)){
+         clear();ctx.sel=previous;redraw();
+       }
+     },{once:true});
+   };
+ };
+}
+
 const jumpCount=route=>[1,8].includes(Math.abs(route[1]-route[0]))?0:route.length-1;
 const coord=i=>100*(i%8)+50+','+(100*(i>>3)+50);
 const sideName=['Коралл','Мята'];
@@ -103,7 +157,7 @@ function trace(route){
  return '<polyline points="'+route.map(coord).join(' ')+'" fill="none" stroke="#304fae" stroke-width="8" stroke-linecap="round" stroke-dasharray="3 15"/>'+
    route.slice(1,-1).map(i=>dot(100*(i%8)+50,100*(i>>3)+50,12,yellow,navy,5)).join('');
 }
-function animateRoute(table,m){
+function animateRoute(table,m,dropped){
  if(document.documentElement.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const cell=i=>table.querySelector('[data-play="'+i+'"]');
  const dst=cell(m.last),piece=dst.querySelector('.crn-peg');
@@ -122,7 +176,7 @@ function animateRoute(table,m){
    }
    frames.push(frame(x,y));
  }
- piece.animate(frames,{duration,easing:'ease-in-out'});
+ if(!dropped)piece.animate(frames,{duration,easing:'ease-in-out'});
  if(m.swap){
    const [x,y]=offsets[0],back=cell(m.from).querySelector('.crn-peg');
    back?.animate?.([frame(-x,-y),frame(-x/2,-y/2+dst.offsetHeight*.32,.8),frame(0,0)],{duration,easing:'ease-in-out'});
@@ -136,10 +190,14 @@ function prompt(m,selected,options){
  }
  if(selected===null){
    if(m.seq>=LIMIT-10)return 'До конца партии · '+(LIMIT-m.seq);
+   if(m.score[m.turn]===8)return 'Осталась одна фишка!';
+   if(m.swap)return 'Обмен · '+(m.turn?'Цель внизу слева':'Цель вверху справа');
    return m.turn?'В левый нижний угол':'В правый верхний угол';
  }
  if([...options.keys()].some(i=>m.board[i]>=0))return '⇄ Обмен на финише';
  if([...options.values()].some(route=>route.length>2))return 'В кольце — число прыжков';
+ if([...options.values()].every(route=>jumpCount(route)))return 'Прыгайте на клетку с кольцом';
+ if([...options.values()].every(route=>!jumpCount(route)))return 'Ходите на клетку с точкой';
  return '● Шаг · ○ Прыжок';
 }
 export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
@@ -147,20 +205,21 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  const selected=lock?null:ctx.sel??null;
  const sources=new Set(lock?[]:m.legal().map(code=>code>>6));
  const options=selected===null?new Map():paths(b,selected);
- table.className='table corners';
+ table.className='table corners'+(fresh?' played':'');
  const cellsHtml=cells.map(i=>{
    const owner=b[i],home=goal[i],source=sources.has(i),route=options.get(i);
    const jumps=route?jumpCount(route):0,swap=route&&owner>=0;
    const label=['Ряд '+(1+(i>>3)), 'клетка '+(1+i%8)];
    const classes=['crn-cell'];
    if(home>=0){classes.push('crn-goal'+home);label.push('финиш игрока '+sideName[home])}
+   if(owner>=0&&home===owner){classes.push('crn-home');label.push('на месте')}
    if(source)classes.push('crn-source');
    if(i===selected){classes.push('crn-selected');label.push('выбрана')}
    if(i===m.from)classes.push('crn-origin');
    if(i===m.last)classes.push('crn-latest');
    let body='';
    if(owner>=0){
-     body='<svg class="crn-peg" aria-hidden="true" viewBox="-21 -21 42 42">'+pegs[owner]+'</svg>';
+     body='<svg class="crn-peg" aria-hidden="true" viewBox="-21 -21 42 42">'+(home===owner?arrivals:pegs)[owner]+'</svg>';
      label.push('фишка '+sideName[owner]);
    }
    if(route){
@@ -177,8 +236,8 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  const road=selected===null?trace(m.route):'';
  table.innerHTML=cellsHtml+'<svg class="crn-road" viewBox="0 0 800 800" aria-hidden="true">'+road+'</svg>';
  aid.innerHTML='';
- hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?'Ход соперника':prompt(m,selected,options);
- if(fresh&&m.route.length)animateRoute(table,m);
+ hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?ctx.training?'Ход бота':'Ход соперника':prompt(m,selected,options);
+ if(fresh&&m.route.length)animateRoute(table,m,ctx.stoneDrop);
  let hover=-1;
  table.onpointermove=selected===null?null:e=>{
    const el=e.target.closest('button.crn-dest');
@@ -187,6 +246,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    hover=i;
    table.querySelector('.crn-road').innerHTML=trace(options.get(i)||[]);
  };
+ if(!lock)stoneDrag(table,ctx,m,redraw,'.crn-source','.crn-dest','.crn-peg');
  table.onclick=e=>{
    const el=e.target.closest('button[data-play]');
    if(!el||el.disabled||lock||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
