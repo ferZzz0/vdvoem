@@ -1,0 +1,611 @@
+import {Nearby, Online, readTicket, roomFormat, LOCAL_FAIL, CLOUD_FAIL} from './links.js';
+import {renderCode, scanPhoto, scanCamera} from './scan.js';
+import {Match} from './board.js';
+import {initPaper} from './paper.js';
+
+const $ = id=>document.getElementById(id);
+const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const delayText = $('delay');
+const modal=$('modal');
+let mode='near', current=null, stopCamera=null, noteTimer, unread=0;
+const tips = {
+  near:'Подключитесь к одной сети Wi-Fi или к точке доступа одного из телефонов.',
+  paper:'Без Wi-Fi и интернета. Передавайте каждый ход QR-кодом или пятью цифрами.',
+  net:'Пригласите друга по ссылке. Для игры через ConnectMQ обоим нужен интернет.'
+};
+function choose(value) {
+  mode=value;
+  $('near').setAttribute('aria-pressed',mode==='near');
+  $('paper').setAttribute('aria-pressed',mode==='paper');
+  $('net').setAttribute('aria-pressed',mode==='net');
+  $('join-icon').setAttribute('href',mode==='net'?'#i-enter':'#i-qr');
+  $('intro').textContent=tips[mode];
+}
+$('near').onclick=()=>choose('near');
+$('paper').onclick=()=>choose('paper');
+$('net').onclick=()=>choose('net');
+$('single').onclick=()=>begin('single',true);
+$('host').onclick=()=>begin(mode,true);
+$('join').onclick=()=>begin(mode,false);
+$('cancel').onclick=()=>home();
+$('close').onclick=()=>modal.close();
+modal.addEventListener('click',e=>{
+  if(e.target!==modal) return;
+  const r=modal.getBoundingClientRect();
+  if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) modal.close();
+});
+function showDialog(title, html) {
+  $('modal-title').textContent=title;
+  $('dialogbody').innerHTML=html;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop=0;
+}
+function notify(text) {
+  clearTimeout(noteTimer);
+  $('notice').textContent=text;
+  $('notice').hidden=false;
+  noteTimer=setTimeout(()=>$('notice').hidden=true,3200);
+}
+function help() {
+  showDialog('Как играть',`
+    <p>Поставьте три своих знака в ряд по вертикали, горизонтали или диагонали. Крестики начинают. В следующем раунде игроки меняются знаками.</p>
+    <p><b>Рядом.</b> Подключитесь к одной сети Wi-Fi. Первый игрок создаёт игру. Второй нажимает «Присоединиться» и сканирует код первого. Затем первый сканирует ответный код. Для сканирования нужна камера.</p>
+    <p>Если один из iPhone раздаёт Wi-Fi, Safari может не установить прямую связь. В таком случае попробуйте режим «По QR».</p>
+    <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» и сканирует код хода или вводит пять цифр. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
+    <p><b>Онлайн.</b> Первый игрок отправляет другу ссылку или код комнаты. Второй открывает ссылку или вводит код. Связь идёт через публичный тестовый сервер ConnectMQ. Мы шифруем ходы и сообщения на устройстве. В приглашении есть ключ, передавайте его только другу. Держите игру открытой.</p>
+    <p><b>На одном экране.</b> Ходите по очереди на одном телефоне. Сеть не нужна.</p>
+    <button class="btn" id="howinstall">Установка на iPhone</button>`);
+  $('howinstall').onclick=installation;
+}
+function installation() {
+  showDialog('Игра без интернета',`
+    <p>Откройте сайт в Safari. В меню «Поделиться» выберите «На экран „Домой“» и, если появится переключатель, включите «Открыть как веб-приложение».</p>
+    <p>Запустите игру с иконки при доступном интернете. Дождитесь отметки «Готово к игре офлайн» внизу меню. Повторите на втором телефоне.</p>
+    <p>Без интернета доступны игра на одном экране, обмен ходами по QR и подключение по локальной сети. Если устройство очистит данные сайта, снова откройте игру с интернетом.</p>
+    <button class="btn primary" id="done">Понятно</button>`);
+  $('done').onclick=()=>modal.close();
+}
+$('install').onclick=installation;
+$('help').onclick=help;
+async function saveOffline() {
+  const missing='Для офлайн-игры откройте сайт по HTTPS';
+  if (!window.isSecureContext || !('serviceWorker' in navigator)) {
+    $('cache-text').textContent=missing;
+    return;
+  }
+  function status(ok) {
+    $('cache-icon').toggleAttribute('hidden',!ok);
+    $('cache-text').textContent=ok?'Готово к игре офлайн':'Не удалось сохранить игру офлайн';
+  }
+  const timer=setTimeout(()=>status(false),18000);
+  try {
+    await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    const reg=await navigator.serviceWorker.ready;
+    const channel=new MessageChannel();
+    channel.port1.onmessage=e=>{clearTimeout(timer); status(e.data===true); channel.port1.close();};
+    reg.active.postMessage('ready?',[channel.port2]);
+  } catch { clearTimeout(timer); status(false); }
+}
+
+function screen(view) {
+  for (const section of document.querySelectorAll('.view')) section.hidden=section.id!==view;
+  $('install').hidden=view!=='home';
+  $('notice').hidden=true;
+  if (modal.open) modal.close();
+  window.scrollTo(0,0);
+}
+function stopScan() {
+  stopCamera?.();
+  stopCamera=null;
+}
+function step(title, hint, html='') {
+  stopScan();
+  screen('setup');
+  $('step').innerHTML='<h2></h2><p></p>'+html;
+  $('step').querySelector('h2').textContent=title;
+  $('step').querySelector('p').textContent=hint;
+}
+function loading(title, hint) { step(title,hint,'<div class="spinner" role="status" aria-label="Подключение"></div>'); }
+function clear() {
+  const ctx=current;
+  current=null;
+  stopScan();
+  if(ctx) {
+    clearInterval(ctx.tick);
+    clearTimeout(ctx.deadline);
+    clearTimeout(ctx.deliveryTimer);
+    ctx.link?.close();
+    ctx.paper?.close();
+    ctx.messages.length=0;
+  }
+  $('step').replaceChildren();
+  $('dialogbody').replaceChildren();
+  $('badge').hidden=true;
+  unread=0;
+}
+function home(nextMode=mode) {
+  clear();
+  choose(nextMode);
+  screen('home');
+}
+function fail(ctx, why) {
+  if (ctx!==current) return;
+  const wasConnected=ctx.playing;
+  const near=ctx.kind==='near';
+  clear();
+  step(wasConnected?'Партия завершена':'Нет соединения',why,`
+    <button id="retry" class="btn primary">${icon('again')}${ctx.host?'Создать заново':'Повторить вход'}</button>
+    ${near?'<button id="try-paper" class="btn">По QR без сети</button><button id="switch-mode" class="btn">Играть онлайн</button>':''}
+    <button id="instead" class="link">Играть на одном экране</button>`);
+  $('retry').onclick=()=>begin(ctx.kind,ctx.host);
+  if (near) $('switch-mode').onclick=()=>home('net');
+  if (near) $('try-paper').onclick=()=>home('paper');
+  $('instead').onclick=()=>begin('single',true);
+}
+function deadline(ctx,ms,message) {
+  clearTimeout(ctx.deadline);
+  ctx.deadline=setTimeout(()=>fail(ctx,message),ms);
+}
+function begin(kind,host,invite='') {
+  clear();
+  const ctx=current={kind,host,side:host?0:1,local:kind==='single',match:new Match(),
+    messages:[],playing:false,queue:[],outOrder:0,inOrder:0};
+  if (ctx.local) { play(ctx); return; }
+  if (kind==='paper') {
+    ctx.paper=initPaper(ctx,showDialog,paint);
+    play(ctx);
+    if(!host) ctx.paper.read();
+    return;
+  }
+  if (!isSecureContext || (kind==='near' && !window.RTCPeerConnection) || (kind==='net' && !crypto.subtle)) {
+    fail(ctx,'Откройте игру по HTTPS в актуальной версии Safari или Chrome. Для режима «Рядом» нужна поддержка WebRTC.');
+    return;
+  }
+  if(kind==='near') {
+    if (host) createOffer(ctx);
+    else scanner(ctx);
+  } else if(host) startOnline(ctx);
+  else enterRoom(ctx,invite);
+}
+function callbacks(ctx) {
+  return {
+    room: id=>{if(ctx===current) shareRoom(ctx,id);},
+    open: ()=>{if(ctx===current) connected(ctx);},
+    restoring: ()=>{
+      if(ctx!==current || !ctx.playing) return;
+      ctx.stale=true;
+      $('meter').classList.add('bad');
+      delayText.textContent='Восстанавливаем…';
+      paint(ctx);
+    },
+    restored: ()=>{
+      if(ctx!==current) return;
+      ping(ctx);
+      if(ctx.queue.length) transmit(ctx,ctx.queue[0]);
+    },
+    data: data=>{if(ctx===current) receive(ctx,data);},
+    fail: reason=>fail(ctx,reason)
+  };
+}
+async function copy(text,node) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notify('Скопировано');
+  } catch {
+    if (node?.select) { if($('manual')) $('manual').open=true; node.focus(); node.select(); }
+    else if(node) {
+      const range=document.createRange(); range.selectNodeContents(node);
+      const selection=getSelection(); selection.removeAllRanges();selection.addRange(range);
+    }
+    notify('Выделите и скопируйте код вручную');
+  }
+}
+
+async function createOffer(ctx) {
+  loading('Готовим QR-код','Проверяем доступные локальные адреса…');
+  try {
+    ctx.link=new Nearby(true,callbacks(ctx));
+    ctx.offer=await ctx.link.offer();
+    if (ctx===current) ticket(ctx,ctx.offer);
+  } catch (e) { fail(ctx,e.name==='Error'?e.message:LOCAL_FAIL); }
+}
+function ticket(ctx,value) {
+  const host=ctx.host;
+  step(host?'Покажите код другу':'Покажите ответный код',
+    host?'На втором телефоне выберите «Рядом» и нажмите «Присоединиться». Отсканируйте этот код.':
+    'На первом телефоне нажмите «Сканировать ответ» и наведите камеру на этот код.',`
+      <div class="box"><canvas id="code" aria-label="QR-код подключения" role="img"></canvas></div>
+      ${host?'<button class="btn primary" id="answer">'+icon('qr')+'Сканировать ответ</button>':'<div class="waiting"><i class="dot"></i>Ждём первый телефон…</div>'}
+      <details id="manual"><summary>Показать текст кода</summary>
+        <textarea id="ticket" rows="2" readonly spellcheck="false" aria-label="Текст кода"></textarea>
+        <button id="copy" class="link">${icon('copy')}Копировать код</button>
+      </details>`);
+  $('ticket').value=value;
+  $('copy').onclick=()=>copy(value,$('ticket'));
+  if (!renderCode($('code'),value)) {
+    $('code').parentElement.textContent='Длинный код. Скопируйте текст и передайте его другу.';
+    $('manual').open=true;
+  }
+  if(host) $('answer').onclick=()=>scanner(ctx);
+  else deadline(ctx,85000,'Не получили ответ от первого телефона. Повторите обмен QR-кодами. '+LOCAL_FAIL);
+}
+function scanner(ctx) {
+  const host=ctx.host;
+  step(host?'Сканируйте ответ':'Сканируйте код друга',
+    host?'Наведите камеру на ответный QR-код второго телефона.':'Попросите друга создать игру в режиме «Рядом». Поместите его QR-код в рамку.',`
+    <div class="scanner" id="video-wrap">
+      <video id="video" muted autoplay playsinline></video><span id="opening" class="spinner"></span>
+    </div>
+    <div id="scanstatus" class="hint" role="status">Запрашиваем камеру…</div>
+    <div class="row"><button id="photo" class="link">Выбрать снимок</button>
+    ${host?'<button id="prev" class="link">Мой QR-код</button>':''}</div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <details id="paste"><summary>Вставить текст кода</summary>
+      <textarea id="token" aria-label="Код подключения" rows="3" maxlength="22500" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <button id="apply" class="btn primary">Применить код</button>
+    </details>`);
+  const el=$('scanstatus');
+  const valid=()=>ctx===current && el.isConnected;
+  let busy=false;
+  function showError(text) {
+    if(valid()) { el.textContent=text; el.classList.add('errorline'); }
+  }
+  async function accept(value) {
+    if (!valid() || busy) return true;
+    busy=true;
+    let item;
+    try { item=await readTicket(value,host,ctx.link?.id); }
+    catch (e) { busy=false; showError(e.message); return false; }
+    if (!valid()) return true;
+    loading('Соединяем телефоны','Держите игру открытой на обоих устройствах.');
+    try {
+      if(!host) ctx.link=new Nearby(false,callbacks(ctx));
+      deadline(ctx,25000,LOCAL_FAIL);
+      const answer=await ctx.link.accept(item);
+      if(!host && ctx===current && !ctx.ready) ticket(ctx,answer);
+    } catch (e) { fail(ctx,e.name==='Error'?e.message:LOCAL_FAIL); }
+    return true;
+  }
+  if(host) $('prev').onclick=()=>ticket(ctx,ctx.offer);
+  $('apply').onclick=()=>accept($('token').value);
+  $('photo').onclick=()=>$('file').click();
+  $('file').onchange=async e=>{
+    const file=e.target.files[0]; e.target.value='';
+    if(!file) return;
+    try {
+      const text=await scanPhoto(file);
+      if (text) await accept(text);
+      else showError('Не вижу QR-код. Попробуйте снять его крупнее.');
+    } catch { showError('Не удалось открыть снимок. Попробуйте другой.'); }
+  };
+  stopCamera=scanCamera($('video'),accept,msg=>{
+    if(!valid()) return;
+    $('opening').hidden=true;
+    $('video-wrap').hidden=!!msg;
+    if(msg) showError(msg);
+    else el.textContent='Снимки остаются на устройстве';
+  });
+}
+
+function enterRoom(ctx,invite) {
+  step('Войти в игру',invite?'Приглашение получено. Нажмите «Войти», когда друг будет готов.':'Вставьте приглашение, которое прислал друг. Подойдёт ссылка или код.',`
+    <form id="room-form">
+      <textarea id="room-input" rows="2" placeholder="Ссылка или код" aria-label="Приглашение" maxlength="1024" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" required></textarea>
+      <p class="errorline" id="err" role="alert" hidden></p>
+      <button class="btn primary">${icon('enter')}Войти</button>
+    </form>
+    <p class="hint">Онлайн-игра идёт через тестовый сервер ConnectMQ. Ходы и сообщения шифруются.</p>`);
+  $('room-input').value=invite;
+  $('room-form').onsubmit=e=>{
+    e.preventDefault();
+    let code=$('room-input').value.trim();
+    const m=/#room=([A-Za-z0-9_-]{32})(?![A-Za-z0-9_-])/.exec(code);
+    code=m?m[1]:code.replace(/\s+/g,'');
+    if (!roomFormat.test(code)) {
+      $('err').hidden=false;
+      $('err').textContent='Нужна полная ссылка или код из 32 символов. Скопируйте приглашение ещё раз.';
+      return;
+    }
+    startOnline(ctx,code);
+  };
+}
+function shareRoom(ctx,id) {
+  const invitation = new URL('./',location.href);
+  invitation.hash='room='+id;
+  step('Пригласите друга','Отправьте ссылку одному человеку. Другу достаточно открыть её и нажать «Войти».',`
+    <div class="box invite"><canvas id="code" aria-label="QR-код онлайн-приглашения" role="img"></canvas></div>
+    <button class="btn primary" id="send-invite">${icon('share')}${navigator.share?'Поделиться ссылкой':'Скопировать ссылку'}</button>
+    <button class="btn" id="copy-room">${icon('copy')}Скопировать код</button>
+    <p class="waiting"><i class="dot"></i>Ждём второго игрока…</p>
+    <details id="manual"><summary>Показать приглашение</summary>
+      <textarea id="room-code" rows="3" readonly spellcheck="false" aria-label="Ссылка на игру"></textarea>
+    </details>
+    <p class="hint">Оставьте игру открытой. Приглашение действует 10 минут или до входа друга.</p>`);
+  $('room-code').value=invitation.href;
+  if(!renderCode($('code'),invitation.href)) $('code').parentElement.hidden=true;
+  $('send-invite').onclick=async()=>{
+    try {
+      if (!navigator.share) return copy(invitation.href,$('room-code'));
+      await navigator.share({title:'Вдвоём',text:'Сыграем в крестики-нолики?',url:invitation.href});
+    } catch(e) { if(e.name!=='AbortError') notify('Не удалось отправить ссылку. Скопируйте код.'); }
+  };
+  $('copy-room').onclick=()=>copy(id,$('room-code'));
+}
+async function startOnline(ctx,code) {
+  loading(ctx.host?'Создаём игру':'Ищем друга','Подключаемся через ConnectMQ…');
+  try {
+    ctx.link=new Online(ctx.host,callbacks(ctx));
+    await ctx.link.start(code);
+  } catch { fail(ctx,CLOUD_FAIL); }
+}
+
+
+// Проверяем двустороннюю связь короткими запросами. Открытого канала самого по себе недостаточно.
+function transmit(ctx, obj) {
+  if(ctx!==current) return false;
+  try {
+    ctx.link.send(JSON.stringify({...obj,v:1,room:ctx.link.id}));
+    return true;
+  } catch {
+    fail(ctx,'Не получилось отправить данные. Создайте игру заново.');
+    return false;
+  }
+}
+// Для онлайн-игры ждём подтверждения от самого игрока. Повторный пакет
+// с тем же номером подтверждается ещё раз, но не меняет поле второй раз.
+function deliver(ctx,attempt=1) {
+  if(current!==ctx || !ctx.queue.length) return false;
+  if(attempt>9) {
+    fail(ctx,'Не получили подтверждение от друга. Проверьте соединение и создайте новую игру.');
+    return false;
+  }
+  if((attempt===3 || attempt===7) && performance.now()-ctx.last>6500) ctx.link.recover();
+  if(!transmit(ctx,ctx.queue[0])) return false;
+  ctx.deliveryTimer=setTimeout(()=>deliver(ctx,attempt+1),3800);
+  return true;
+}
+function send(ctx,obj) {
+  if(ctx.kind!=='net' || !['move','text','again'].includes(obj.type)) return transmit(ctx,obj);
+  if(obj.type==='text' && ctx.queue.length>=24) {
+    notify('Подождите, пока друг получит предыдущие сообщения.');
+    return false;
+  }
+  ctx.queue.push({...obj,order:++ctx.outOrder});
+  return ctx.queue.length>1 || deliver(ctx);
+}
+function ping(ctx) {
+  if(ctx!==current || !ctx.ready) return;
+  const n=++ctx.num;
+  ctx.sent.set(n,performance.now());
+  if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
+  send(ctx,{type:'ping',n,side:ctx.side});
+}
+function connected(ctx) {
+  if(ctx.ready) return;
+  ctx.ready=true;
+  loading('Проверяем связь','Ждём ответ от второго устройства…');
+  ctx.sent=new Map(); ctx.num=0; ctx.echoes=0; ctx.last=performance.now();
+  const interval=ctx.kind==='net'?8500:2500;
+  ctx.tick=setInterval(()=>{
+    if (ctx!==current) return;
+    if(document.visibilityState==='hidden') return;
+    const age=performance.now()-ctx.last;
+    if (age>Math.max(40000,interval*5)) { fail(ctx,'Второй телефон не отвечает. Откройте игру на обоих устройствах и подключитесь заново.'); return; }
+    if (age>Math.max(7000,interval*2) && ctx.playing && !ctx.stale) {
+      ctx.stale=true;
+      $('meter').classList.add('bad');
+      delayText.textContent='Ждём связи…';
+      paint(ctx);
+      if(ctx.kind==='net') ctx.link.recover();
+    }
+    ping(ctx);
+  },interval);
+  deadline(ctx,14500,ctx.kind==='near'?LOCAL_FAIL:CLOUD_FAIL);
+  ping(ctx);
+}
+document.addEventListener('visibilitychange',()=>{
+  const ctx=current;
+  if (!document.hidden && ctx?.ready) {ctx.last=performance.now(); ping(ctx);}
+});
+function receive(ctx,data) {
+  if(typeof data!=='string' || data.length>2048 || !ctx.ready) return;
+  let m;
+  try {m=JSON.parse(data);} catch {return;}
+  if (!m || m.room!==ctx.link.id || m.v!==1) return;
+  if (m.type==='bye') { fail(ctx,'Друг вышел из игры.'); return; }
+  if(m.type==='ping' && Number.isSafeInteger(m.n) && m.side===1-ctx.side) {
+    ctx.heard=true;
+    send(ctx,{type:'pong',n:m.n,side:ctx.side});
+    if (ctx===current && ctx.echoes && !ctx.playing) play(ctx);
+    return;
+  }
+  if(m.type==='pong' && ctx.sent.has(m.n) && m.side===1-ctx.side) {
+    ctx.last=performance.now();
+    ctx.rtt=Math.max(1,Math.round(ctx.last-ctx.sent.get(m.n)));
+    ctx.sent.delete(m.n);
+    ctx.echoes++;
+    if(ctx.heard && !ctx.playing) play(ctx);
+    if(ctx.stale) {ctx.stale=false; paint(ctx);}
+    meter(ctx);
+    return;
+  }
+  if (!ctx.playing) return;
+  if(ctx.kind==='net'){
+    if(m.type==='ack') {
+      if(ctx.queue.length && m.order===ctx.queue[0].order) {
+        clearTimeout(ctx.deliveryTimer);
+        ctx.queue.shift();
+        if(ctx.queue.length) deliver(ctx);
+      }
+      return;
+    }
+    if(!['move','again','text'].includes(m.type) || !Number.isSafeInteger(m.order) ||
+       m.order<1 || m.order>ctx.inOrder+1) return;
+    if(!transmit(ctx,{type:'ack',order:m.order}) || m.order<=ctx.inOrder) return;
+    ctx.inOrder=m.order;
+  }
+  if(m.type==='text' && typeof m.body==='string' && m.body.length<=160 && m.body.trim()) {
+    pushChat(ctx,m.body,false); return;
+  }
+  if (m.type==='move' || m.type==='again') {
+    if (ctx.match.apply(m,1-ctx.side)) paint(ctx);
+    else fail(ctx,'Позиции на телефонах не совпадают. Начните новую партию.');
+  }
+}
+function meter(ctx) {
+  $('meter').classList.toggle('bad',!!ctx.stale);
+  delayText.textContent=(ctx.kind==='near'?'Рядом':'Онлайн')+' · '+ctx.rtt+' мс';
+  if(modal.open && $('diagnosis')) {
+    $('diagnosis').textContent=`Последний ответ за ${ctx.rtt} мс. Получено ответов за игру — ${ctx.echoes}.`;
+  }
+}
+$('meter').onclick=()=>{
+  const ctx=current;
+  showDialog('Проверка связи',`
+    <p><b>${ctx.kind==='near'?'Рядом · WebRTC':'Онлайн · ConnectMQ'}</b></p>
+    <p>${ctx.kind==='near'?'Телефоны обменялись данными напрямую. В этой партии не используются внешние серверы связи.':'Ходы и сообщения шифруются в браузере и передаются через тестовый сервер ConnectMQ. Не отправляйте конфиденциальные данные.'}</p>
+    <p id="diagnosis"></p>
+    <button class="btn primary" id="ping">Проверить ещё раз</button>`);
+  if(ctx.stale) $('diagnosis').textContent='Ждём ответа второго телефона…';
+  else meter(ctx);
+  $('ping').onclick=()=>{ $('diagnosis').textContent='Отправляем запрос…'; ping(ctx); };
+};
+
+function play(ctx) {
+  clearTimeout(ctx.deadline);
+  ctx.playing=true;
+  stopScan();
+  $('step').replaceChildren();
+  $('meter').hidden=$('talk').hidden=ctx.local || !!ctx.paper;
+  $('single-label').hidden=!!ctx.link;
+  $('single-label').textContent=ctx.paper?'По QR':'Один экран';
+  $('exchange').hidden=!ctx.paper;
+  $('board').replaceChildren();
+  for(let i=0;i<9;i++){
+    const cell=document.createElement('button');
+    cell.className='cell';
+    cell.onclick=()=>move(ctx,i);
+    $('board').append(cell);
+  }
+  screen('game');
+  if(ctx.link) meter(ctx);
+  paint(ctx);
+}
+function move(ctx,i) {
+  if(ctx!==current || ctx.stale) return;
+  const m=ctx.match;
+  const msg={type:'move',cell:i,round:m.round,seq:m.seq};
+  if(ctx.paper) {ctx.paper.move(msg);return;}
+  if(m.apply(msg,ctx.local?m.next:ctx.side) && (ctx.local||send(ctx,msg))) paint(ctx);
+}
+function paint(ctx) {
+  const m=ctx.match, ownX=ctx.side===m.x;
+  $('redname').textContent=ctx.local?'Крестики':ownX?'Вы':'Друг';
+  $('mintname').textContent=ctx.local?'Нолики':ownX?'Друг':'Вы';
+  $('px').textContent=m.wins[m.x];
+  $('po').textContent=m.wins[1-m.x];
+  $('round').textContent='Раунд '+(m.round+1);
+  let title;
+  if(m.finished) {
+    if(m.winner===null) title='Ничья!';
+    else if(ctx.local) title=m.winner===m.x?'Крестики победили!':'Нолики победили!';
+    else title=m.winner===ctx.side?'Вы выиграли!':'Друг выиграл!';
+  } else if (ctx.stale) title='Ждём связи…';
+  else if (ctx.local) title=m.next===m.x?'Ход крестиков':'Ход ноликов';
+  else title=m.next===ctx.side?'Ваш ход':'Ход друга';
+  $('turn').textContent=title;
+  for (const [i,cell] of Array.from($('board').children).entries()) {
+    const mark=m.board[i];
+    if (cell.dataset.mark!==mark) {
+      cell.dataset.mark=mark;
+      cell.innerHTML=mark?icon(mark+'mark'):'';
+    }
+    cell.setAttribute('aria-label',`Ряд ${Math.floor(i/3)+1}, клетка ${i%3+1}, ${mark==='x'?'крестик':mark==='o'?'нолик':'пусто'}`);
+    cell.disabled=Boolean(ctx.stale || mark || m.finished || (!ctx.local && m.next!==ctx.side));
+    cell.classList.toggle('hot', !!m.line?.includes(i));
+    cell.classList.toggle('faint', !!m.line && !m.line.includes(i));
+    cell.classList.toggle('last',!m.finished && m.last===i);
+  }
+  $('again').hidden=!m.finished;
+  $('again').disabled=!!ctx.stale || m.votes[ctx.side];
+  $('again').innerHTML=icon('again')+(m.votes[ctx.side]?'Ждём друга…':'Сыграть ещё');
+  $('rematch-text').hidden= !m.finished || !m.votes[1-ctx.side];
+  $('rematch-text').textContent='Друг предлагает реванш';
+  ctx.paper?.paint();
+}
+$('again').onclick=()=>{
+  const ctx=current, m=ctx.match;
+  const msg={type:'again',round:m.round};
+  if(!m.apply(msg,ctx.side)) return;
+  if(ctx.local || ctx.paper) {m.apply(msg,1-ctx.side);ctx.paper?.reset();}
+  else if(!send(ctx,msg)) return;
+  paint(ctx);
+};
+$('leave').onclick=()=>{
+  showDialog('Выйти из игры?',`
+    <p>Текущая партия и счёт не сохранятся.</p>
+    <button class="btn primary" id="stay">Остаться</button>
+    <button class="btn" id="quit">Выйти в меню</button>`);
+  $('stay').onclick=()=>modal.close();
+  $('quit').onclick=()=>{
+    if(current.link) send(current,{type:'bye'});
+    home();
+  };
+};
+function pushChat(ctx,body,my) {
+  ctx.messages.push({body,my});
+  if(ctx.messages.length>40) ctx.messages.shift();
+  if(modal.open && $('messages')) drawChat(ctx);
+  else if(!my) {
+    $('badge').hidden=false;
+    $('badge').textContent=String(++unread);
+    notify('Получено сообщение');
+  }
+}
+function drawChat(ctx) {
+  const ul=$('messages');
+  ul.replaceChildren();
+  if(!ctx.messages.length) ul.innerHTML='<li class="empty">Отправьте короткое сообщение второму игроку, чтобы проверить связь.</li>';
+  for (const {body,my} of ctx.messages) {
+    const li=document.createElement('li');
+    if(my) li.className='my';
+    li.textContent=body;
+    ul.append(li);
+  }
+  ul.scrollTop=ul.scrollHeight;
+}
+$('talk').onclick=()=>{
+  const ctx=current;
+  unread=0;
+  $('badge').hidden=true;
+  showDialog('Сообщения',`
+    <ul id="messages" role="log" aria-live="polite"></ul>
+    <form id="chat-form">
+      <input id="chat-input" aria-label="Сообщение" maxlength="160" placeholder="Написать другу" autocomplete="off" required>
+      <button class="btn primary" aria-label="Отправить">${icon('send')}</button>
+    </form>`);
+  drawChat(ctx);
+  $('chat-form').onsubmit=e=>{
+    e.preventDefault();
+    const text=$('chat-input').value.trim();
+    if(text && send(ctx,{type:'text',body:text})) {
+      pushChat(ctx,text,true);
+      $('chat-input').value='';
+    }
+  };
+};
+function handleLink() {
+  const code=new URLSearchParams(location.hash.slice(1)).get('room');
+  if(!code || !roomFormat.test(code)) return;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(current) {notify('Выйдите из текущей игры перед входом по ссылке');return;}
+  choose('net');
+  begin('net',false,code);
+}
+window.addEventListener('hashchange',handleLink);
+window.addEventListener('pagehide',()=>{ if (current) clear(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted && !current) home(); });
+choose('near');
+handleLink();
+saveOffline();
+
