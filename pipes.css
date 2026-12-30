@@ -32,7 +32,12 @@
 }
 #board.pipes .pipes-drop.pipes-ready:before{border-style:dashed;border-color:#ffdc52}
 #board.pipes.pipes-looking .pipes-new:before,#board.pipes.pipes-looking svg.pipes-circuit{display:none}
+#board.pipes.pipes-looking .pipes-last:not(.pipes-preview){--valve:#ffdd72;background-color:transparent}
 #board.pipes .pipes-ready svg{width:107%;height:107%}
+#board.pipes .pipes-drop.pipes-ready:after{
+ content:"";position:absolute;inset:-13%;border-radius:50%;
+ box-shadow:0 0 0 2px #162653,inset 0 0 0 3px #ffda5b
+}
 #board.pipes .pipes-tile:before{
  content:"";position:absolute;inset:5%;pointer-events:none;border-radius:12%;
  box-shadow:inset 0 1px #ffffff42,0 1px #16265317;
@@ -47,12 +52,16 @@
 }
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) #board.pipes .pipes-turn svg{animation:pipes-rotate .29s cubic-bezier(.2,.8,.25,1.2)}
+  html:not(.still) #board.pipes .pipes-preview svg{animation:pipes-rotate .18s ease-out}
   html:not(.still) #board.pipes .pipes-pop svg:last-child{animation:pipes-catch .48s .15s ease-out both}
   html:not(.still) #board.pipes:not(.pipes-looking) .pipes-pop svg.pipes-circuit{
     display:block;animation:pipes-stream .62s .18s ease-out both;stroke-dasharray:29 71
   }
   html:not(.still) #board.pipes .pipes-turn .pipes-bubble{animation:pipes-surge .35s .2s ease-out}
   html:not(.still) #board.pipes .pipes-pop:before{animation:pipes-flow .48s .15s ease-out both}
+}
+@media(max-height:590px) and (min-aspect-ratio:6/5) and (max-width:620px){
+  #game[data-title=pipes] #playing{font-size:13px}
 }
 @keyframes pipes-rotate{from{transform:rotate(-90deg) scale(.9)}to{transform:rotate(0)}}
 @keyframes pipes-catch{0%{transform:scale(.7)}55%{transform:scale(1.6)}100%{transform:scale(1)}}

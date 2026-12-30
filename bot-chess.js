@@ -72,7 +72,11 @@ function chess(m,legal,hard,brain={}){
   }
   const late=pieces<2600;
   if(brain.round!==m.round||!(brain.visits instanceof Map)){brain.round=m.round;brain.visits=new Map()}
-  if(brain.seq===m.seq&&brain.start===game.hash()&&brain.hard===hard&&legal.includes(brain.code))return brain.code;
+  if(brain.seq===m.seq&&brain.start===game.hash()&&brain.history===m.history&&brain.hard===hard&&legal.includes(brain.code))return brain.code;
+  // Копия chess.js начинается с текущей позиции и не знает историю матча.
+  // Повтор невозможен после взятия или продвижения пешки. Для остальных
+  // ходов сверяем ту же позицию, что и Match, с учётом прав на рокировку.
+  const mayRepeat=Array.from(m.seen.values()).some(n=>n>=2);
   const start=game.hash();
   let best=-Infinity,code=legal[0],position,extensions=8;
   for(const i of legal){
@@ -92,7 +96,8 @@ function chess(m,legal,hard,brain={}){
       game._undoMove();
       return i;
     }
-    if(!replies.length||game.isInsufficientMaterial()||game.isDrawByFiftyMoves()){
+    const repeat=mayRepeat&&!v.captured&&v.piece!=='p'&&m.seen.get(game.fen().split(' ',4).join(' '))>=2;
+    if(!replies.length||game.isInsufficientMaterial()||game.isDrawByFiftyMoves()||repeat){
       score=-balance;
     }else{
       score+=check?(late?9:16):0;
@@ -128,7 +133,7 @@ function chess(m,legal,hard,brain={}){
     if(score>best){best=score;code=i;position=hash}
   }
   brain.visits.set(position,(brain.visits.get(position)||0)+1);
-  Object.assign(brain,{start,seq:m.seq,code,hard});
+  Object.assign(brain,{start,seq:m.seq,history:m.history,code,hard});
   return code;
 }
 

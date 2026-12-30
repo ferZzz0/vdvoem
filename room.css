@@ -1,0 +1,75 @@
+/* Вход на втором устройстве */
+.mode-guide .mode-note{margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:left}
+.mode-guide summary{display:flex;align-items:center;gap:12px;padding:12px;color:var(--ink);font-weight:800;list-style:none;cursor:pointer}
+.mode-guide summary::-webkit-details-marker{display:none}
+.mode-guide summary:before,.mode-guide summary:after{content:none}
+.mode-guide summary span{flex:1}
+.mode-guide summary i{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:13px;color:#192c5b;background:#cadaff}
+.mode-guide [data-note="near"] i{background:#9df2dd}
+.mode-guide [data-note="paper"] i{background:#ffe182}
+.mode-guide [data-note="single"] i{background:#ffc2ac}
+.mode-guide [data-note="training"] i{background:#d5c7ff}
+.mode-guide summary small{display:block;color:var(--muted);font-size:12px;font-weight:600;line-height:1.35;margin-top:3px}
+.mode-guide summary svg{height:22px;width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mode-guide summary>svg{height:17px;width:17px;color:var(--link)}
+.mode-guide [open] summary>svg{transform:rotate(90deg)}
+.mode-guide .mode-note div{padding:0 14px 14px;font-size:14px;line-height:1.52}
+.mode-guide .mode-note ol{padding-left:21px;margin:6px 0}
+.mode-guide li+li{margin-top:7px}
+.mode-guide li::marker{font-weight:800;color:var(--link)}
+.mode-guide .mode-note p{font-size:14px;margin:7px 0 0}
+.mode-guide .hint{font-size:13px;margin:15px 3px 20px}
+.mode-guide #howinstall{font-size:15px}
+.game-ticket{
+ width:100%;margin:16px auto;
+ display:flex;align-items:center;gap:12px;padding:8px;
+ text-align:left;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:19px;
+ box-shadow:0 6px 12px -10px #1424515c
+}
+.ticket-art{
+ display:grid;place-items:center;overflow:hidden;
+ width:75px;flex-shrink:0;aspect-ratio:1.48;
+ background:linear-gradient(145deg,#fff3,transparent),var(--tile);border:1.5px solid var(--dark);border-radius:13px;
+}
+.ticket-art svg{width:100%;height:auto}
+.game-ticket strong{display:block;font:800 clamp(13px,3.8vw,16px)/1.4 var(--display);letter-spacing:-.04em;margin-top:3px}
+.game-ticket small,.ticket-time{display:block;color:var(--muted);font-size:12px;font-weight:800;line-height:1.35}
+.ticket-time{margin-left:auto;white-space:nowrap;margin-right:6px}
+.valid-room,#read-invite{display:flex;align-items:center;gap:8px;justify-content:center}
+.valid-room{font-weight:800;font-size:14px;color:#087864}
+[data-theme=night] .valid-room{color:#72f4d0}
+.valid-room svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2}
+#step #room-input{width:100%;margin:14px auto 16px;min-height:75px;padding:12px 14px;line-height:1.38;border:1.6px solid var(--line);border-radius:16px}
+#step #room-input:focus{border-color:var(--link)}
+#step #read-invite{margin:19px auto 11px;gap:9px}
+#read-invite button{width:50%;border:1px solid var(--line);border-radius:15px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--surface)}
+#read-invite button[aria-expanded=true]{background:var(--panel)}
+#step #read-invite svg{height:20px;width:20px}
+#step p.room-privacy{max-width:38ch;text-wrap:pretty;font-size:13px;margin:17px auto}
+#room-camera .scanner{margin:12px auto;width:min(78%,36svh,274px)}
+#step #invite-left{
+ background:var(--panel);color:var(--link);font-size:14px;font-weight:800;
+ padding:4px 11px;border-radius:20px;min-width:60px;font-variant-numeric:tabular-nums
+}
+#step #invite-left.ending-soon{background:#ffdfaa;color:#6b3209}
+#step #room-preview:empty{display:none}
+#step #room-form .errorline{font-size:14px;margin:9px auto 14px}
+#step .box.invite{margin:14px auto}
+#step .box.invite #code{width:min(185px,24svh);border-radius:18px;border:1.5px solid var(--line);box-shadow:0 7px 17px -9px #0e317f44}
+#step .waiting{margin:18px auto 12px}
+#step #manual{margin-top:5px}
+@media(max-width:365px){
+ .game-ticket{gap:9px}
+ .game-ticket .ticket-time{display:none}
+ #step #read-invite button{font-size:13px}
+}
+@media(max-height:700px){
+ #step .game-ticket{margin:9px auto;padding:5px}
+ .ticket-art{width:62px}
+ #step .box.invite{margin:8px auto 12px}
+ #step .btn{min-height:43px;padding:9px}
+ #step #send-invite+#copy-room{margin-top:12px}
+ #step .waiting{margin:13px auto 6px}
+ #step:has(#send-invite) p{font-size:14px;margin:7px auto 14px}
+ #step:has(#send-invite) .hint{font-size:12px}
+}

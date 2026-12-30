@@ -3,7 +3,7 @@ import {watchPreview} from './puzzles.js';
 export const info={echo:['Эхо','На память','1–2 мин','Повторяйте вспышки кристаллов. Побеждает первый, кто наберёт 5 очков.',
  'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Номер рядом с камнем показывает шаг серии. Один кристалл может вспыхнуть несколько раз подряд. После показа повторите серию. Ваши нажатия появятся внизу.',
  'Начальная серия состоит из трёх вспышек. Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
- 'При первой ошибке очко достанется сопернику. Крестик покажет, где вы ошиблись, а галочка укажет правильный кристалл. Соперник начнёт новую серию из трёх вспышек.']};
+ 'При первой ошибке очко достанется сопернику. Под полем появится номер шага. Крестик отметит ошибочное нажатие, а галочка укажет правильный кристалл. Соперник начнёт новую серию из трёх вспышек.']};
 export const statNames={echo:'Очки'};
 export const colors={echo:'#b9bdff'};
 
@@ -38,7 +38,7 @@ export const rules={echo:{
   const at=m.series.findIndex((v,i)=>v!==((code>>>(2*i))&3));
   const correct=at<0,point=correct?m.turn:1-m.turn;
   const added=correct&&m.series.length<longest?code>>>(2*m.series.length):null;
-  m.echoResult={point,correct,added,expected:correct?null:m.series[at],actual:correct?null:(code>>>(2*at))&3};
+  m.echoResult={point,correct,added,step:correct?null:at+1,expected:correct?null:m.series[at],actual:correct?null:(code>>>(2*at))&3};
   if(++m.score[point]===5)m.end(point);
   else m.series=added===null?startSeries(m):[...m.series,added];
  }
@@ -71,7 +71,8 @@ const crystal=i=>{
  }
  return '<g stroke-linejoin="round" stroke-linecap="round"><polygon transform="translate(0 3)" points="'+edge+'" fill="'+ink+'" stroke="'+ink+'" stroke-width="4"/>'+
   '<polygon points="'+edge+'" fill="'+shades[i]+'"/>'+facets+
-  '<polygon points="'+inside.join(' ')+'" fill="#fff" fill-opacity=".26" stroke="'+ink+'" stroke-opacity=".27" stroke-width="1.5"/>'+
+  '<polygon points="'+inside.join(' ')+'" fill="#fff" fill-opacity=".24" stroke="'+ink+'" stroke-opacity=".32" stroke-width="1.5"/>'+
+  '<path d="M'+inside[0]+' L'+inside[1]+' '+inside[2]+'" stroke="#fff" opacity=".8" stroke-width="1.8" fill="none"/>'+
   '<polygon points="'+edge+'" fill="none" stroke="'+ink+'" stroke-width="3.3"/>'+
   '<path d="'+symbols[i]+'" fill="white" stroke="'+ink+'" stroke-width="2.2"/>'+
   '<path d="M'+polygon[0]+' L'+polygon[1]+'" stroke="#fff" stroke-width="3" transform="scale(.84)"/></g>';
@@ -120,7 +121,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   const ready=state.phase==='ready',show=state.phase==='show',add=state.phase==='add';
   const canType=!lock&&(state.phase==='type'||add);
   const resume=ready&&state.paused;
-  table.className='table echo'+(show&&state.light>=0?' echo-on':add?' echo-extend':canType?' echo-input':'');
+  table.className='table echo'+(show&&state.light>=0?' echo-on':add?' echo-extend':canType?' echo-input':ready&&report&&!report.correct&&!resume?' echo-error':'');
   start.hidden=lock||!ready;
   start.disabled=start.hidden;
   if(start.lastChild)start.lastChild.nodeValue=resume?'Продолжить':'Показать';
@@ -137,14 +138,17 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   }
   const point=report?owner(report.point)+' +1':'';
   const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:
-    'Ошибка · '+names[report.actual]+' вместо '+['рубина','янтаря','изумруда','сапфира'][report.expected];
+    'Шаг '+report.step+' · '+names[report.actual]+' вместо '+['рубина','янтаря','изумруда','сапфира'][report.expected];
   const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?(ctx.training?'Ход бота':'Ход друга'):plural(n);
   legend.textContent=resume?'Шаг '+(state.at+1)+' из '+n:ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
   // До окончания показа не оставляем цветных подсказок. При вводе
   // показываем только уже сделанные касания игрока.
   progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>{
-   if(canType&&i<state.at)return '<i class="echo-note">'+icons[(state.code>>>(2*i))&3]+'</i>';
-   return '<i class="'+(i<state.at?'echo-filled':i===state.at&&(canType||state.light>=0)?'echo-now':'')+'"></i>';
+   if(canType&&i<state.at){
+    const chosen=(state.code>>>(2*i))&3;
+    return '<i class="echo-note" style="--echo-color:'+shades[chosen]+'">'+icons[chosen]+'</i>';
+   }
+   return '<i data-beat="'+(i+1)+'" class="'+(i<state.at?'echo-filled':i===state.at&&(canType||state.light>=0)?'echo-now':'')+'"></i>';
   }).join('')+(add?'<strong>+</strong>':'');
   // В паузе между вспышками сохраняем подпись до следующего кристалла.
   if(show&&state.light<0&&state.at>0&&!state.resuming){

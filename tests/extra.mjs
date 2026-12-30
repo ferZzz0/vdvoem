@@ -117,9 +117,17 @@ const hand=screen(draw);
 hand.click('show');hand.click(56);
 assert.ok(!hand.button('show')&&hand.button('b4'));
 hand.click('b4');
-assert.match(hand.aid.innerHTML,/Влево · 1/);
-assert.match(hand.aid.innerHTML,/Вправо · 2/);
+// Сверху указаны текущие концы, снизу — пара, которая останется после хода.
+assert.match(hand.button('left'),/Поставить слева, новый конец 2/);
+assert.match(hand.button('right'),/Поставить справа, новый конец 1/);
+assert.match(hand.button(4),/Поставить слева, концы 2 и 2/);
+assert.match(hand.button(32),/Поставить справа, концы 1 и 1/);
+const left=play('domino');
+left.hands=draw.hands.map(h=>h.slice());left.chain=[[1,2]];left.deck=draw.deck.slice();
+step(left,4);
+assert.deepEqual(left.chain,[[2,1],[1,2]]);
 hand.click(32);
+assert.deepEqual(draw.chain,[[1,2],[2,1]]);
 assert.ok(hand.button('show')&&!hand.button('b3'));
 
 const pig = play('pig');

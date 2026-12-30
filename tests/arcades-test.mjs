@@ -132,6 +132,66 @@ for(const id of games){
  }
 }
 
+// Контроль реальных координат, переданных Web Animations. Выключенное
+// управление второго телефона не должно убирать полёт и менять траекторию.
+function animated(m){
+ const animations=new Map();
+ const table={
+  querySelector:()=>null,
+  querySelectorAll:cls=>[{animate(frames){
+   animations.set(cls,frames);
+   let prev=0;
+   for(const {offset} of frames)if(offset!=null){
+    assert(offset>=prev&&offset<=1,m.id+' '+cls+' '+offset);
+    prev=offset;
+   }
+  }}],
+  animate(){}
+ };
+ render({m,ctx:{local:false},table,aid:{querySelector:()=>null},hint:{},wait:true,lock:true,fresh:true});
+ return animations;
+}
+{
+ const seen=new Set();
+ for(let seed=0;seed<500&&seen.size<30;seed++){
+  const {x}=one('hoops',0,seed).shot;
+  if(seen.has(x))continue;
+  seen.add(x);
+  for(let v=0;v<64;v++){
+   const m=one('hoops',v,seed),frames=animated(m).get('.arc-ball');
+   assert.equal(frames.length,29);
+   const centers=frames.map(({transform})=>{
+    const [,u,w]=transform.match(/translate\(([\d.-]+)px,([\d.-]+)px\)/);
+    return [+u,+w];
+   });
+   for(const [u,w] of centers)if(w<=155)assert(u+14.6<=257,'Мяч прошёл сквозь щит');
+   assert.deepEqual(centers[0],[x,215]);
+   const landing=centers.find(([u,w])=>w===112);
+   assert(landing);
+   assert.equal(landing[0]>=232&&landing[0]<=242,m.shot.pts>0);
+  }
+ }
+ assert.equal(seen.size,30);
+}
+{
+ // Первую по пути кеглю шар должен сбивать при соприкосновении,
+ // в том числе при наклоне траектории и после смещения вдоль линии.
+ let contacts=0;
+ for(const a of [0,6,17,32,49,61,63])for(let b=0;b<64;b++){
+  const m=one('bowling',code(a,b));
+  const motions=animated(m),first=m.shot.falls[0];
+  if(!first)continue;
+  const frames=motions.get('.arc-pin-'+first.i);
+  const t=frames[1].offset;
+  const [u,v]=frames[1].transformOrigin.split(' ').map(parseFloat);
+  const start=55+3*a;
+  const d=Math.hypot(start+(24+4*b-start)*275*t/120-u,267-275*t-v);
+  assert(Math.abs(d-22)<.00001,'Несовпадение удара и падения кегли');
+  contacts++;
+ }
+ assert(contacts>100);
+}
+
 // Нажатия, блокировка, прицел без движения и анимационные данные без браузера.
 for(const id of games)for(const still of [true,false]){
  const m=new Match(id),ctx={local:true},hint={},input={};

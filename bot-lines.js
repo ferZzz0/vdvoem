@@ -102,12 +102,19 @@ function lines(width,height,goal,gravity){
   if(!m.seq&&m.board.every(v=>v===-1))return hard?(gravity?center:40):pick(gravity?[2,3,4]:[30,31,32,39,40,41,48,49,50]);
   const board=m.board.slice(),stones=[new Uint8Array(count),new Uint8Array(count)];
   const landing=new Int16Array(width);
+  let left=0;
   for(let i=0;i<board.length;i++){
    const side=board[i];
    if(side>=0)for(const j of at[i])stones[side][j]++;
-   else if(gravity)landing[i%width]=i;
+   else{
+    left++;
+    if(gravity)landing[i%width]=i;
+   }
   }
-  const depth=gravity?(hard?5:2):(hard?4:1);
+  // В коротком эндшпиле помещаются все варианты. Дополнительный уровень
+  // нужен для точной ничьей: после последней фишки больше нет ходов.
+  const exact=hard&&left<=(gravity?9:7);
+  const depth=exact?left+1:gravity?(hard?5:2):(hard?4:1);
   // Соседние ветви используют один буфер на глубину. На поле 9×9 это
   // избавляет телефон от создания и сортировки тысяч временных объектов.
   const rows=Array.from({length:depth+1},(_,d)=>Array.from(
@@ -131,7 +138,7 @@ function lines(width,height,goal,gravity){
       const gain=value[a+1]-value[a];
       delta+=gain;rank+=gain;
      }else if(!a){
-      if(b===goal-1){block=true;continue}
+      if(b===goal-1){block=true;delta+=value[b];continue}
       delta+=value[b];rank+=value[b+1]-value[b];
      }
     }

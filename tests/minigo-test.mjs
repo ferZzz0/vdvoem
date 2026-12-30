@@ -63,6 +63,26 @@ test('Угловой захват и запрет самоубийства',()=>
   blocked(m,0);
   assert.match(screen(m).table.innerHTML,/A7, свободно, ход запрещён/);
 });
+test('Разбор группы и запрещённых точек не отправляет ход и не меняет позицию',()=>{
+  const inspect=(ui,i)=>ui.table.onpointerdown({
+    isPrimary:true,button:0,clientX:(i%7)*40+20,clientY:Math.floor(i/7)*40+20,
+    target:{closest:s=>s==='.minigo-map'?{getBoundingClientRect:()=>({left:0,top:0,width:280,height:280})}:null}
+  });
+  const m=match(23,41,24,42,30,48),before=structuredClone(m),ui=screen(m);
+  inspect(ui,23);
+  assert.equal(ui.table.innerHTML.match(/minigo-chain/g).length,3);
+  // У 24 и 30 общая свобода 31, которая должна учитываться только один раз.
+  assert.equal(ui.table.innerHTML.match(/minigo-liberty/g).length,7);
+  assert.match(ui.hint.textContent,/3 камня · 7 свободных точек/);
+  inspect(ui,23);assert.doesNotMatch(ui.table.innerHTML,/minigo-chain/);
+  assert.deepEqual(structuredClone(m),before);
+  const ko=screen(match(9,10,15,18,23,24,48,16,17));
+  inspect(ko,16);assert.match(ko.hint.textContent,/C5 · Ко, повтор позиции/);
+  assert.match(ko.table.innerHTML,/minigo-ko/);
+  const suicide=screen(match(0,1,48,7));
+  inspect(suicide,0);assert.match(suicide.hint.textContent,/A7 · Нет свободных соседей/);
+  assert.doesNotMatch(suicide.table.innerHTML,/minigo-ko/);
+});
 test('Снятие целой группы и двух раздельных групп одним камнем',()=>{
   const m=match(0,2,1,7,48,8);
   assert.deepEqual(m.changed.slice().sort(),[0,1]);

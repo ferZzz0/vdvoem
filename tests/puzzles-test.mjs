@@ -121,6 +121,7 @@ for(const id of games)for(let seed=0;seed<128;seed++){
   const m=new Match('garden',735);
   const index=m.legal()[0],group=m.groups[index],before=m.board.slice();
   step(m,index);
+  assert.deepEqual(m.harvest,{fruit:before[index],cells:group});
   assert.equal(m.gain,group.length**2);
   assert.equal(m.board.filter(t=>t<0).length,group.length);
   m.origin.forEach((v,i)=>{if(v>=0)assert.equal(m.board[i],before[v])});
@@ -179,15 +180,36 @@ for(const id of games){
   assert.deepEqual(ctx.puzzle.draft,[0,3,2]);
   if(m.secret.join('')==='032'){click('r0');click(4)}
   const guess=ctx.puzzle.draft.slice();
-  click('check');guess.forEach(click);
+  click('check');click('copy0');
+  assert.deepEqual(ctx.puzzle.draft,guess);
+  assert.notEqual(ctx.puzzle.draft,m.log[0].signs);
+  assert.match(table.innerHTML,/pz-used/);
+  for(let k=0;k<3;k++)click('r'+k);
+  assert.deepEqual(m.log[0].signs,guess);
+  guess.forEach(click);
   assert.match(table.innerHTML,/pz-used/);
   click('check');assert.equal(m.seq,1);
 }
 {
-  const {m,click}=surface('garden');
+  const {m,ctx,click}=surface('code');
+  click('r2');click(1);click(4);
+  assert.deepEqual(ctx.puzzle.draft,[4,null,1]);
+  click('r2');click(2);click(3);
+  assert.deepEqual(ctx.puzzle.draft,[4,3,2]);
+  click('r0');click('r1');click('r2');click(0);
+  assert.deepEqual(ctx.puzzle.draft,[0,null,null]);
+  assert.equal(m.seq,0);
+}
+{
+  const {m,click,ctx}=surface('garden');
   const g=m.groups[m.legal()[0]];
   click(g[0]);assert.equal(m.seq,0);
+  click(m.groups.findIndex(h=>h?.length===1));
+  assert.equal(ctx.puzzle.fruit,-1);assert.equal(m.seq,0);
+  click(g[0]);
   click(g[1]);assert.equal(m.score[0],g.length**2);
+  click(m.legal()[0]);click(m.board.indexOf(-1));
+  assert.equal(ctx.puzzle.fruit,-1);assert.equal(m.seq,1);
 }
 {
   const {m,click,table}=surface('mines');

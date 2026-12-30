@@ -49,8 +49,18 @@ for(const die of [2,3,4,5,6]){
     move(m,0);assert.equal(m.finished,false);
     move(m,Number(take));assert.equal(m.finished,take);
     assert.equal(m.score[0],take?48+die:48);assert.equal(m.bank,0);
+    assert.equal(m.banked,take?die:0);assert.equal(m.burned,take?0:die);
     assert.equal(m.turn,1);
   }
+}
+for(const die of [1,2,3,4,5,6]){
+  const m=new Match('pig'),table={classList:{add(){}}};
+  m.dice=()=>die-1;move(m,0);
+  render({m,ctx:{local:true,sel:null},table,aid:{},hint:{},fresh:true});
+  assert.equal((table.innerHTML.match(/class="pg-wall/g)||[]).length,6);
+  assert.equal((table.innerHTML.match(/class="dot-on"/g)||[]).length,die);
+  assert.equal((table.innerHTML.match(/class="pg-pit"/g)||[]).length,21-die);
+  assert.doesNotMatch(table.innerHTML,/NaN|undefined|Infinity/);
 }
 
 // Последняя кость из запаса, «рыба» с равенством или преимуществом по очкам.

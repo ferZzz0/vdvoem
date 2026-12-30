@@ -74,16 +74,26 @@
 }
 #board.tk .tk-last:not(.tk-picked) {--tk-bg:var(--tk-latest)}
 #board.tk .tk-origin:not(.tk-changed) {--tk-bg:var(--tk-start)}
-#board.tk .tk-target .tk-marker {z-index:3;filter:drop-shadow(0 1.5px #16265336)}
+#board.tk .tk-target .tk-marker,#board.tk .tk-drag-mark {z-index:3;filter:drop-shadow(0 1.5px #16265336)}
 #board.tk .tk-turf {opacity:.55}
 #board.tk .tk-inlay {opacity:.6}
-#board.tk .tk-rose {opacity:.18}
+#board.tk .tk-rose {opacity:.23}
+#board.tk-amazons .tk-diagram:has(.tk-ray) .tk-rose {opacity:.12}
 #board.tk .tk-bloom {opacity:.86}
 #board.tk .tk-sparks,#board.tk .tk-imprint {z-index:5;opacity:0}
 #board.tk .tk-diagram {z-index:1}
-#board.tk .tk-route {stroke:var(--tk-line);stroke-width:3;stroke-dasharray:.02 .045;opacity:.72}
-#board.tk .tk-shot {stroke:var(--tk-thread);stroke-width:2.5;stroke-dasharray:.065 .035}
+#board.tk .tk-route {stroke:var(--tk-line);stroke-width:3.4;stroke-dasharray:.012 .048;opacity:.8}
+#board.tk .tk-shot {stroke:var(--tk-thread);stroke-width:3.2;stroke-dasharray:.065 .045}
+#board.tk-amazons .tk-ray {stroke:var(--tk-line);stroke-width:2;opacity:.42}
+#board.tk-amazons.tk-draft .tk-ray {stroke:var(--tk-thread);opacity:.28}
+#board.tk-amazons .tk-sight {stroke:var(--tk-line);stroke-width:4;stroke-dasharray:.06 .03}
+#board.tk-amazons .tk-fire {stroke:var(--tk-thread)}
+#board.tk-amazons.tk-sliding :is(.tk-route,.tk-ray,.tk-shot),
+#board.tk.tk-retarget .tk-diagram > path:not(.tk-sight) {visibility:hidden}
+#board.tk-amazons.tk-sliding:has(.tk-over) .tk-cell:not(.tk-over) :is(.tk-marker,.tk-drag-mark) {opacity:.33}
+#board.tk-amazons.tk-sliding .tk-over .tk-marker {transform:scale(1.25);animation:none}
 #board.tk .tk-missile,#board.tk .tk-feather {z-index:6;opacity:0}
+#board.tk .tk-fugitive {z-index:3;opacity:0}
 #board.tk-amazons .tk-cell:not(.tk-source,.tk-picked,.tk-last,.tk-origin,.tk-target,.tk-drop,.tk-over) {
   background-image:
     linear-gradient(122deg,#fff1,transparent 58%,#4635760a),
@@ -118,10 +128,13 @@
   position:relative;font-size:15px;font-size:17cqw;line-height:1;
   margin-top:21%;letter-spacing:-.04em;color:#162653;
 }
-#board.tk-fox .tk-source:before {width:95%;box-shadow:0 0 0 1.5px #29a284;background:#e8ffca}
+#board.tk-fox .tk-source:before {width:90%;box-shadow:0 0 0 1.5px #21856f;background:#e8ffca}
+#board.tk-fox:has(.tk-picked) .tk-source:before {visibility:hidden}
 #board.tk-fox .tk-picked,#board.tk-fox .tk-last:not(.tk-changed) {background:#ffe46e;box-shadow:inset 0 0 0 1.5px #ad7713}
-#board.tk-fox .tk-prey {background:#ff9867;box-shadow:inset 0 0 0 2px #bb3d21}
+#board.tk-fox .tk-cell.tk-prey:not(.tk-picked) {background:#ff9867;box-shadow:inset 0 0 0 2px #a43722}
 #board.tk-fox .tk-prey .tk-icon {transform:scale(.85)}
+#board.tk-fox .tk-trail {stroke:#20836a;stroke-width:4.5}
+#board.tk-fox .tk-chase {stroke:#d4442d;stroke-width:5.5;stroke-dasharray:.06 .06}
 #board.tk-fox :is(.tk-changed,.tk-origin):not(.tk-target) {
   background:radial-gradient(circle,#fff6cb 0 34%,#b28544 35% 38%,transparent 40%);
 }
@@ -143,7 +156,11 @@
 #board.tk-stairs .tk-changed {box-shadow:inset 0 0 0 2px #bd6a1a}
 #board.tk-stairs .tk-block {filter:drop-shadow(0 1.5px #0f385f42)}
 #board.tk-stairs .tk-cap {--tk-bg:#b2d8ff;box-shadow:inset 0 0 0 1.5px #3150aa}
-#board.tk-stairs .tk-cap .tk-marker {transform:translateY(-21%)}
+#board.tk-stairs .tk-cap .tk-marker {filter:drop-shadow(0 0 2px white);opacity:.85}
+#board.tk-stairs .tk-sealed:not(.tk-last) {
+  --tk-bg:#acd8eb;
+  box-shadow:inset 0 0 0 1.5px #5889b5,inset 0 -4px #598ebe55;
+}
 #board.tk-stairs .tk-win {--tk-bg:#ffed93;box-shadow:inset 0 0 0 2px #ad7622}
 #board.tk-stairs .tk-height {
   position:absolute;z-index:4;bottom:2%;right:2%;color:white;background:#233e84;
@@ -161,7 +178,7 @@
   background:repeating-linear-gradient(130deg,transparent 0 7px,#fff2 7px 12px),
     linear-gradient(130deg,#ffbe84,#fa8363 50%,#e86758);
 }
-#board.tk-misere .tk-grid {gap:clamp(4px,1.65cqw,8px)}
+#board.tk-misere .tk-grid {--tk-gap:clamp(4px,1.65cqw,8px);gap:var(--tk-gap)}
 #board.tk-misere .tk-cell {
   --tk-bg:var(--tk-light);
   border-radius:17%;
@@ -169,20 +186,25 @@
   box-shadow:inset 0 -4px #a9593329,inset 0 2px #fff4,0 1.5px #973e45;
 }
 #board.tk-misere .tk-cell:not(:has(.tk-icon)):before {
-  content:"";width:15%;aspect-ratio:1;
-  background:var(--tk-stamp);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
+  content:"";width:19%;aspect-ratio:1;
+  background:radial-gradient(circle,#fff9 0 11%,var(--tk-stamp) 13%);
+  clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
 }
 #board.tk-misere .tk-cell:has(.tk-icon):not(.tk-loss,.tk-last) {
   background-image:radial-gradient(circle,#fff4 25%,transparent 75%),linear-gradient(145deg,#fff1,transparent);
 }
 #board.tk-misere .tk-cell:not(.tk-loss):after {
   content:"";position:absolute;inset:5% 5% 10%;border-radius:16%;
-  border:1px solid #a34a250f;box-shadow:inset 0 1px #fff2;pointer-events:none;
+  border:1px solid #a34a251c;box-shadow:inset 0 2px #fff4;pointer-events:none;
 }
 #board.tk-misere .tk-preview {opacity:0;transform:scale(.8)}
 #board.tk-misere .tk-cell.tk-loss {--tk-bg:#ffdb73;box-shadow:inset 0 0 0 3px #ce3626}
 #board.tk-misere .tk-cell.tk-last:not(.tk-loss) {--tk-bg:var(--tk-latest);border-color:#182653;box-shadow:inset 0 0 0 3px #f4a733}
-#board.tk-misere .tk-diagram {z-index:4}
+#board.tk-misere .tk-grid .tk-diagram {
+  z-index:6;inset:calc(-.5 * var(--tk-gap));
+  width:calc(100% + var(--tk-gap));height:calc(100% + var(--tk-gap));
+}
+#board.tk-misere .tk-trace {z-index:7}
 #board.tk-misere .tk-line-shadow {stroke:var(--ink);stroke-width:6}
 #board.tk-misere .tk-line {stroke:#fff091;stroke-width:2.6}
 #board.tk .tk-cell:enabled:active:not(.tk-dragging) {filter:brightness(.91)}
@@ -191,15 +213,23 @@
   #board.tk .tk-cell:enabled:hover {background:var(--tk-latest)}
   #board.tk-misere .tk-cell:enabled:hover .tk-preview {opacity:.42}
 }
-#board.tk .tk-drop {box-shadow:inset 0 0 0 2px #ffbf3e}
-#board.tk .tk-over {background:#ffdc54;box-shadow:inset 0 0 0 2px #a95913}
-#board.tk-amazons .tk-sight {stroke:var(--ink);stroke-width:3;stroke-dasharray:.06 .03}
-#board.tk-amazons.tk-sliding .tk-over .tk-marker {transform:scale(1.2);animation:none}
-#board.tk-stairs .tk-projection {z-index:5;filter:drop-shadow(0 1.5px #14245260)}
-#board.tk-stairs.tk-draft .tk-over :is(.tk-marker,.tk-height,.tk-block) {visibility:hidden}
+#board.tk.tk-retarget :is(.tk-marker,.tk-drop .tk-print,.tk-drop .tk-caught) {visibility:hidden}
+#board.tk.tk-retarget:not(.tk-fox) :is(.tk-picked,.tk-target):not(.tk-drop) {
+  --tk-bg:var(--tk-light);
+  box-shadow:inset 0 -2px #16265313,inset 0 1px #fff3;
+}
+#board.tk.tk-retarget:not(.tk-fox) :is(.tk-picked,.tk-target).tk-alt:not(.tk-drop) {--tk-bg:var(--tk-dark)}
+#board.tk-fox.tk-retarget .tk-picked {background:transparent;box-shadow:none}
+#board.tk.tk-sliding .tk-drop {box-shadow:inset 0 0 0 2px #ffbf3e}
+#board.tk-stairs.tk-sliding .tk-cell.tk-drop {--tk-bg:var(--tk-latest)}
+#board.tk.tk-sliding .tk-drop :is(.tk-bloom,.tk-turf,.tk-inlay) {visibility:hidden}
+#board.tk.tk-sliding .tk-over {background:#ffdc54;box-shadow:inset 0 0 0 2px #a95913}
+#board.tk-stairs .tk-projection {position:absolute;inset:0;pointer-events:none;z-index:5;filter:drop-shadow(0 1.5px #14245260)}
+#board.tk-stairs.tk-draft .tk-over > :is(.tk-marker,.tk-height,.tk-block) {visibility:hidden}
 #board.tk-misere.tk-sliding .tk-cell:not(.tk-over) .tk-preview {opacity:0}
 #board.tk-misere.tk-sliding .tk-cell.tk-over .tk-preview {opacity:.85;transform:scale(.94)}
 #board.tk-misere.tk-sliding .tk-cell.tk-over:before {visibility:hidden}
+#board.tk-misere.tk-sliding .tk-cell.tk-over:after {border:1.5px dashed #7b4621;box-shadow:none}
 #board.tk.tk-sliding .tk-cell:enabled:active {filter:none}
 #board.tk.tk-sliding .tk-source:not(.tk-dragging):before {visibility:hidden}
 #board.tk .tk-cell.tk-dragging {z-index:10;pointer-events:none}
@@ -227,6 +257,7 @@
   box-shadow:0 0 0 1.5px #c0cff7,0 4px #7486c2,inset 0 2px #fff6;
 }
 :root[data-theme=night] #board.tk .tk-inlay {opacity:.45}
+:root[data-theme=night] #board.tk .tk-rose {filter:brightness(1.7);opacity:.35}
 :root[data-theme=night] #arena #board.table.tk-amazons {
   --tk-start:#a397d1;--tk-latest:#e3c682;--tk-line:#fff8ce;
 }
@@ -236,11 +267,14 @@
 :root[data-theme=night] #board.tk-amazons .tk-route {
   opacity:1;filter:drop-shadow(0 1px #32235e);
 }
+:root[data-theme=night] #board.tk-amazons .tk-fire,
+:root[data-theme=night] #board.tk-amazons .tk-shot {filter:drop-shadow(0 1px #882c27)}
 :root[data-theme=night] #arena #board.table.tk-stairs {
   --tk-light:#639c95;--tk-dark:#457f79;--tk-start:#879d86;--tk-latest:#dec981;
   background:linear-gradient(130deg,#326487,#264475);
 }
 :root[data-theme=night] #board.tk-stairs .tk-turf {opacity:.25;filter:brightness(1.8)}
+:root[data-theme=night] #board.tk-stairs .tk-sealed:not(.tk-last) {--tk-bg:#5e82ab}
 :root[data-theme=night] #arena #board.table.tk-fox {background:linear-gradient(130deg,#6eab7b,#427665)}
 :root[data-theme=night] #board.tk-fox .tk-field {filter:brightness(.8) saturate(.8)}
 :root[data-theme=night] #arena #board.table.tk-misere {
@@ -268,11 +302,19 @@
   to {transform:translate(0,0);opacity:0}
 }
 @keyframes tk-flutter {
-  from {opacity:1;transform:scale(.64)}
+  from {opacity:0;transform:scale(.64)}
+  16% {opacity:1}
   40% {opacity:1;transform:translate(-12%,-56%) rotate(-18deg)}
   to {opacity:0;transform:translate(20%,-112%) scale(.6) rotate(25deg)}
 }
-@keyframes tk-cross {from {stroke-dashoffset:1}}
+@keyframes tk-vanish {
+  from {opacity:1;transform:scale(.85)}
+  to {opacity:0;transform:translateY(-28%) scale(.24) rotate(18deg)}
+}
+@keyframes tk-cross {
+  from {stroke-dashoffset:var(--tk-begin);stroke-dasharray:0 2}
+  to {stroke-dashoffset:0;stroke-dasharray:1 2}
+}
 @keyframes tk-stack {
   from {transform:translateY(-28%);opacity:0}
   78% {transform:translateY(4%)}
@@ -304,17 +346,18 @@
   html:not(.still) #board.tk-fresh.tk-misere .tk-imprint {animation:tk-ring .33s .11s ease-out both}
   html:not(.still) #board.tk-fresh.tk-fox .tk-print {animation:tk-track .2s .06s ease-in both}
   html:not(.still) #board.tk-fresh.tk-fox .tk-caught {animation:tk-track .24s .31s ease-out both}
-  html:not(.still) #board.tk-fresh:not(.tk-previewed) .tk-moved:not(.tk-dragging) .tk-icon,
+  html:not(.still) #board.tk-fresh:not(.tk-previewed,.tk-misere) .tk-moved:not(.tk-dragging) .tk-icon,
   html:not(.still) #board.tk-preview-step .tk-picked:not(.tk-dragging) .tk-icon {z-index:5;animation:tk-step var(--tk-travel) ease-out}
   html:not(.still) #board.tk-fresh.tk-amazons .tk-changed .tk-icon {animation:tk-rise .21s calc(var(--tk-travel) + .17s) ease-out both}
   html:not(.still) #board.tk-fresh.tk-amazons .tk-missile {animation:tk-fly .2s var(--tk-travel) ease-in both}
   html:not(.still) #board.tk-fresh.tk-stairs .tk-changed .tk-height {animation:tk-rise .22s var(--tk-travel) ease-out both}
   html:not(.still) #board.tk-fresh.tk-stairs .tk-changed .tk-block > g:last-child {animation:tk-stack .21s var(--tk-travel) ease-out both}
-  html:not(.still) #board.tk-fresh.tk-fox:not(.tk-previewed) .tk-leap .tk-icon {animation:tk-bound .36s ease-out}
+  html:not(.still) #board.tk-fresh.tk-fox:not(.tk-previewed) .tk-leap:not(.tk-dragging) .tk-icon {animation:tk-bound .36s ease-out}
   html:not(.still) #board.tk-fresh.tk-fox .tk-feather {animation:tk-flutter .55s .14s ease-out both}
+  html:not(.still) #board.tk-fresh.tk-fox .tk-fugitive {animation:tk-vanish .15s .07s ease-in both}
   html:not(.still) #board.tk-fresh.tk-fox .tk-grid:has(.tk-leap) .tk-tally {animation:tk-counter .26s .32s ease-out}
   html:not(.still) #board.tk-fresh.tk-misere .tk-moved .tk-icon {animation:tk-stamp .22s ease-out}
-  html:not(.still) #board.tk-fresh.tk-misere .tk-diagram path {stroke-dasharray:1;animation:tk-cross .36s .13s ease-out both}
+  html:not(.still) #board.tk-fresh.tk-misere .tk-diagram path {animation:tk-cross .36s .13s ease-out both}
   html:not(.still) #board.tk .tk-cell:not(.tk-cap) .tk-marker {animation:tk-reveal .15s ease-out}
 }
 html.still #board.tk .tk-cell {transition:none}

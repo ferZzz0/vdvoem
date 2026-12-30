@@ -3,13 +3,14 @@ import { Match, register } from '../board.js';
 import { info, rules } from '../extra.js';
 import { render } from '../more-ui.js';
 register('fleet',info.fleet,rules.fleet);
-function screen(m,side=null) {
+function screen(m,side=null,inspect=false) {
  const table={classList:{add(){}},style:{setProperty(){}}},aid={},hint={};
  const ctx={local:side===null,side},wait=!ctx.local&&m.next!==side;
+ if(inspect)ctx.fwDeck=m.round+'/'+(ctx.local?m.turn:side^m.x);
  render({m,ctx,table,aid,hint,wait,lock:m.finished||wait,fresh:true});
  const buttons=table.innerHTML.match(/<button[^>]+>/g);
  assert.equal(buttons.length,100);
- assert.equal(buttons.filter(b=>!b.includes('disabled')).length,wait?0:m.legal().length);
+ assert.equal(buttons.filter(b=>!b.includes('disabled')).length,wait||inspect&&!ctx.local?0:m.legal().length);
  return {html:table.innerHTML,menu:aid.innerHTML,hint:hint.textContent};
 }
 function step(m,cell){
@@ -19,11 +20,28 @@ function step(m,cell){
  assert.equal(m.apply(message,who),false);
 }
 const opening=screen(new Match('fleet',10));
+function protectedView(m,owner){
+ return new Proxy(m,{get(o,key){
+  if(key==='ships'||key==='seed')assert.fail('Попытка получить закрытые данные через '+key);
+  if(key!=='fleets')return o[key];
+  assert.notEqual(owner,null,'Общее поле не должно читать размещения');
+  return new Proxy(o.fleets,{get(rows,k){
+   assert.equal(k,String(owner),'На личном поле доступен только собственный флот');
+   return rows[k];
+  }});
+ }});
+}
 let rounds=0;
 for(let seed=10;seed<100;seed++){
  const m=new Match('fleet',seed);
  for(let round=0;round<2;round++){
-  assert.deepEqual(screen(m),opening);
+  assert.deepEqual(screen(protectedView(m,null),null,true),opening);
+  for(const side of [0,1]){
+   const home=screen(protectedView(m,side^m.x),side,true);
+   assert.equal(home.html.match(/class="fw-vessel/g).length,10);
+   assert.equal(home.html.match(/fleet-hull/g).length,20);
+   assert.doesNotMatch(screen(protectedView(m,null),side).html,/fw-vessel/);
+  }
   for(const [p,fleet] of m.fleets.entries()){
    assert.deepEqual(fleet.map(s=>s.length),[4,3,3,2,2,2,1,1,1,1]);
    assert.equal(m.ships[p].filter(v=>v===1).length,20);
@@ -56,7 +74,7 @@ for(let seed=10;seed<100;seed++){
   assert.match(screen(m,m.x).html,/splash latest fired/);
   step(m,m.ships[0].indexOf(-1));
   step(m,ship[1]);step(m,ship[2]);step(m,ship[3]);
-  assert.equal(screen(m).html.match(/fleet-hull/g).length,4);
+  assert.equal(screen(protectedView(m,null)).html.match(/fleet-hull/g).length,4);
   assert.match(screen(m).menu,/На плаву 9 из 10/);
   for(const i of ship)for(const j of m.legal())assert.ok(Math.max(Math.abs(i%10-j%10),Math.abs(Math.floor(i/10)-Math.floor(j/10)))>1);
   for(const s of m.fleets[1].slice(1))for(const i of s)step(m,i);

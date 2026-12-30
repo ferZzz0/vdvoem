@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import '../library.js';
 import {Match} from '../board.js';
 import {bots} from '../bot-tactics.js';
+import {rules} from '../tactics.js';
 
 const ids=['amazons','fox','misere','stairs','mill'];
 const decisions=Object.fromEntries(ids.map(id=>[id,[[],[]]]));
@@ -67,6 +68,15 @@ for(const hard of [false,true]){
   assert.equal(choose(mill,hard),2,'Защититься от тройки');
 }
 
+// В позиции с двумя островками сильный бот раньше выбирал 2179, а после
+// этого хода упускал выигрыш другой стороной, выбирая 2326.
+{
+  const m=new Match('amazons');
+  for(const code of [1881,108,2561,1686,1041,1849,2374,1681,1853,155,2066,2111,375,42,1956,2043,147,80,376,2474,2108,254,154,2444,2087])play(m,code);
+  assert.ok([43,2191].includes(choose(m,true)),'Сохранить выигрыш вторым цветом');
+  play(m,2179);
+  assert.ok([2109,2117,2333,2325].includes(choose(m,true)),'Использовать ошибку первым цветом');
+}
 for(const id of ids){
   const wins=[0,0,0];
   let longest=0;
@@ -92,4 +102,41 @@ for(const id of ids){
     max:+Math.max(...ts).toFixed(3)
   }));
   console.log(id,'длина до',longest,'лёгкий/сильный/ничьи',wins,'мс',report);
+}
+
+// Расширенный тест запускается с параметром --endings. Отдельный перебор
+// без ограничения глубины и эвристик бота, с неизменяемыми копиями поля.
+if(process.argv.includes('--endings')){
+  let state=12345678,checked=0;
+  function after(board,p,move){
+    const b=board.slice();
+    const own=b.flatMap((v,i)=>v===p?[i]:[]);
+    b[own[Math.floor(move/1296)]]=-1;
+    b[Math.floor(move/36)%36]=p;
+    b[move%36]=2;
+    return b;
+  }
+  function canWin(board,turn,memo){
+    const key=turn+'/'+board.join(',');
+    if(memo.has(key))return memo.get(key);
+    const win=rules.amazons.legal({board,turn}).some(move=>!canWin(after(board,turn,move),1-turn,memo));
+    memo.set(key,win);
+    return win;
+  }
+  for(let seed=1;seed<=900;seed++){
+    const m=new Match('amazons',seed);
+    while(!m.finished){
+      const legal=m.legal();
+      if(m.seq>=24&&legal.length>1){
+        const memo=new Map(),best=choose(m,true);
+        const forced=canWin(m.board,m.turn,memo);
+        if(forced)assert.equal(canWin(after(m.board,m.turn,best),1-m.turn,memo),false,'Упущенная победа '+seed+' на шаге '+m.seq);
+        checked++;
+      }
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      play(m,legal[state%legal.length]);
+    }
+  }
+  assert.equal(checked,1286);
+  console.log('Амазонки, проверено концовок',checked);
 }

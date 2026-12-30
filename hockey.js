@@ -1,7 +1,7 @@
 // Состояние раунда меняют только подтверждаемые сообщения о голах.
 // Биты и шайбу симулирует ведущий. Гость интерполирует снимки и предсказывает движение.
 export const info=['Аэрохоккей','Аркады','3–5 мин','Первым забейте пять голов в ворота соперника.',
-  'Играйте одновременно с двух устройств в режиме «Рядом» или «Онлайн». Ваша бита всегда внизу. Ведите её пальцем по своей половине. Быстрый взмах усиливает удар.',
+  'Играйте одновременно с двух устройств в режиме «Рядом» или «Онлайн». Ваша бита всегда внизу. Ведите её пальцем или коснитесь свободного места на своей половине. Бита встанет чуть выше пальца. Быстрый взмах усиливает удар.',
   'Стрелка показывает направление подачи. После гола шайба летит из центра к тому, кто пропустил. Если забьёте в свои ворота, очко получит соперник.',
   'Огоньки на борту показывают, сколько вы забили. Гол засчитывается, когда оба устройства получили результат броска. Если связь прервётся, игра встанет на паузу.'];
 export const rule={
@@ -70,6 +70,11 @@ function moveBat(b,serving){
   b.vx=dx*k/STEP;b.vy=dy*k/STEP;
   b.x+=dx*k;b.y+=dy*k;
 }
+// Для подсветки запоминаем точку контакта и направление от поверхности.
+// Эти данные живут только до следующего кадра, в сеть они не попадают.
+function impact(s,nx,ny,speed,side=-1){
+  if(speed>68)s.hit={x:s.x,y:s.y,nx,ny,side,power:clamp(speed/MAX_SHOT,0,1)};
+}
 function contact(s,cx,cy,r,u=0,v=0){
   const dx=s.x-cx,dy=s.y-cy,lim=r+R;
   if(dx*dx+dy*dy>=lim*lim)return;
@@ -82,10 +87,7 @@ function contact(s,cx,cy,r,u=0,v=0){
     // У строго осевого отскока в узкой щели иначе получается вечный цикл.
     if(r===BAT&&s.vx===0)s.vx=cx<W/2?-14:14;
     if(r===BAT&&s.vy===0)s.vy=cy<H/2?14:-14;
-    if(rel< -68){
-      s.hit=[s.x,s.y];
-      if(r===BAT)s.batHit=cy>H/2?0:1;
-    }
+    impact(s,nx,ny,-rel,r===BAT?(cy>H/2?0:1):-1);
   }
 }
 // В одном шаге суммарное смещение биты и шайбы меньше радиуса шайбы.
@@ -105,7 +107,7 @@ export function stepRink(s){
   }
   if(s.x<RAIL+R||s.x>W-RAIL-R){
     s.x=clamp(s.x,RAIL+R,W-RAIL-R);
-    if(Math.abs(s.vx)>180)s.hit=[s.x,s.y];
+    impact(s,s.x<W/2?1:-1,0,Math.abs(s.vx));
     s.vx=(s.x<W/2?1:-1)*Math.abs(s.vx)*.95;
     // У горизонтального броска строго по центру нет доступной траектории для отбивания.
     if(Math.abs(s.vy)<19&&Math.abs(s.y-H/2)<GAP)s.vy=(Math.sign(s.vy)||s.drop)*31;
@@ -113,7 +115,7 @@ export function stepRink(s){
   if(s.x<=POST||s.x>=W-POST){
     if(s.y<TOP+R||s.y>H-TOP-R){
       s.y=clamp(s.y,TOP+R,H-TOP-R);
-      if(Math.abs(s.vy)>180)s.hit=[s.x,s.y];
+      impact(s,0,s.y<H/2?1:-1,Math.abs(s.vy));
       s.vy=(s.y<H/2?1:-1)*Math.abs(s.vy)*.95;
     }
   }else if(s.y<=TOP||s.y>=H-TOP){
@@ -143,25 +145,33 @@ const red='#ff765d',mint='#4ae8c8',ink='#101d46',gold='#ffd953';
 const circle=(x,y,r,fill,stroke='none',sw=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
 function skater(color) {
   const top='url(#ah-'+(color===mint?'jade':'peach')+')';
-  return circle(0,5,BAT,ink)+circle(0,0,BAT,top,ink,3)
-    +circle(0,1,16,'none',ink+'5c',2)
-    +circle(0,1,12,ink+'5c')+circle(0,-3,12,top,ink,2.5)
-    +'<path d="M-7 -6Q-5 -11 1 -11 M-16 -9Q-11 -18 -3 -18" stroke="#fff9" stroke-width="3"/>';
+  return circle(0,5,BAT+1,'#080e33ab')+circle(0,3,BAT,color,ink,3)
+    +circle(0,0,BAT,top,ink,2.8)+circle(0,0,17,'none',ink+'54',2)
+    +circle(0,1,13.2,ink+'8c')+circle(0,-3.3,12.5,top,ink,2.4)
+    +'<path d="M-7 -7Q-5 -12 1 -12 M-17 -9Q-11 -18 -3 -19" stroke="#fffd" stroke-width="3"/>'
+    +'<path d="M17 7Q14 15 5 18" stroke="#fff7" stroke-width="1.8"/>'
+    +`<circle class="ah-strike-${color===mint?1:0}" r="23" stroke="#ffffdb" stroke-width="3.5" opacity="0"/>`;
 }
 function endZone(c) {
   const team=c===mint?1:0;
   return `<rect x="14" y="19" width="332" height="209" fill="url(#ah-${c===mint?'mint':'red'})" clip-path="url(#ah-mask)"/>
-    <path d="M25 51V35Q25 30 31 30H83M277 30H329Q335 30 335 35V51" stroke="${c}" stroke-opacity=".6" stroke-width="2.5"/>
+    <path d="M15 160V35Q15 20 30 20H99M261 20H330Q345 20 345 35V160" stroke="${c}" stroke-opacity=".2" stroke-width="6"/>
+    <path d="M15 148V35Q15 20 30 20H99M261 20H330Q345 20 345 35V148" stroke="${c}" stroke-opacity=".76" stroke-width="2"/>
+    <path d="M25 52V36Q25 30 31 30H83M277 30H329Q335 30 335 36V52" stroke="${c}" stroke-opacity=".6" stroke-width="2.5"/>
+    <path d="M8 49v59m0 9v9m0 9v3 M352 49v59m0 9v9m0 9v3" stroke="#101c47" stroke-width="7"/>
+    <path d="M8 49v59m0 9v9m0 9v3 M352 49v59m0 9v9m0 9v3" stroke="${c}" stroke-width="3"/>
+    <path d="M8 53v25M352 53v25" stroke="#fff" stroke-opacity=".62" stroke-width="1.4"/>
     <path d="M271 13l5-6m6 6 5-6m6 6 5-6m6 6 5-6m6 6 5-6" stroke="${c}" stroke-width="3.5"/>
     ${[1,2,3,4,5].map(i=>`<circle class="ah-lamp-${team}-${i}" cx="${106-14*i}" cy="10" r="4.3" stroke="#101c47" stroke-width="1.7" fill="#213369"/>`).join('')}
-    <path d="M98 19a82 78 0 0 0 164 0Z" fill="${c}" fill-opacity=".09" stroke="${c}" stroke-opacity=".72" stroke-width="2.5"/>
-    <path d="M109 20Q125 67 180 67T251 20Z" fill="url(#ah-net)" stroke="${c}" stroke-width="1.5" opacity=".52"/>
+    <path d="M98 19a82 78 0 0 0 164 0Z" fill="${c}" fill-opacity=".11" stroke="${c}" stroke-opacity=".76" stroke-width="2.5"/>
+    <path d="M109 20Q125 67 180 67T251 20Z" fill="url(#ah-net)" stroke="${c}" stroke-width="1.5" opacity=".55"/>
     <path d="M113 20H247" stroke="${c}" stroke-width="7" opacity=".38"/>
     <path d="M90 19a90 86 0 0 0 180 0" fill="none" stroke="${c}" stroke-opacity=".51" stroke-width="1.6" stroke-dasharray="3 7"/>
     <path d="M16 141H344" stroke="${c}" stroke-width="2" opacity=".44"/>
-    <rect x="107" y="5" width="146" height="17" rx="8" fill="${ink}"/>
-    <rect x="115" y="8" width="130" height="9" rx="4" fill="${c}"/>
-    <path d="M123 12H237" stroke="#fff" stroke-width="2" opacity=".66"/>
+    <rect x="106" y="4" width="148" height="19" rx="8" fill="${ink}"/>
+    <rect x="113" y="7" width="134" height="12" rx="5" fill="${c}"/>
+    <path d="M119 12H241" stroke="#fff" stroke-width="3" opacity=".83"/>
+    <path d="M117 16H243" stroke="${ink}" stroke-opacity=".3" stroke-width="2"/>
     <path d="M27 187l11-8 11 8m-22 8 11-8 11 8M311 187l11-8 11 8m-22 8 11-8 11 8" stroke="${c}" opacity=".49" stroke-width="3.2"/>
     ${[57,303].map(x=>circle(x,92,18,'none',c+'65',2)+circle(x,92,4,c+'90')+
       `<path d="M${x-23} 92h9m28 0h9M${x} 69v9m0 28v9" stroke="${c}" stroke-opacity=".6" stroke-width="2"/>`).join('')}
@@ -171,8 +181,12 @@ const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/
   <defs>
     <radialGradient id="ah-jade" cx=".28" cy=".2" r=".82"><stop stop-color="#9dffe0"/><stop offset=".58" stop-color="${mint}"/><stop offset="1" stop-color="#21bba5"/></radialGradient>
     <radialGradient id="ah-peach" cx=".28" cy=".2" r=".82"><stop stop-color="#ffc294"/><stop offset=".58" stop-color="${red}"/><stop offset="1" stop-color="#ed4c49"/></radialGradient>
-    <radialGradient id="ah-halo"><stop stop-color="#fff68a"/><stop offset="1" stop-color="#ffdc58" stop-opacity="0"/></radialGradient>
-    <linearGradient id="ah-rail" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#769aff"/><stop offset=".48" stop-color="#3c55bf"/><stop offset="1" stop-color="#6378dc"/></linearGradient>
+    <radialGradient id="ah-halo"><stop stop-color="#fff68a"/><stop offset=".5" stop-color="#ffcb36" stop-opacity=".51"/><stop offset="1" stop-color="#ffdc58" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ah-rail" x1="0" x2=".28" y1="0" y2="1"><stop stop-color="#b5d6ff"/><stop offset=".14" stop-color="#5677da"/><stop offset=".47" stop-color="#253777"/><stop offset=".72" stop-color="#5a7fda"/><stop offset="1" stop-color="#384993"/></linearGradient>
+    <radialGradient id="ah-depth"><stop stop-color="#3857a8" stop-opacity=".38"/><stop offset=".74" stop-color="#283d80" stop-opacity=".03"/><stop offset="1" stop-color="#051130" stop-opacity=".48"/></radialGradient>
+    <radialGradient id="ah-center"><stop stop-color="#20315e"/><stop offset=".74" stop-color="#263d79"/><stop offset="1" stop-color="#16265b"/></radialGradient>
+    <radialGradient id="ah-flare"><stop stop-color="#ffffef"/><stop offset=".18" stop-color="#ffec74"/><stop offset=".55" stop-color="#ffcb39" stop-opacity=".44"/><stop offset="1" stop-color="#ffb332" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ah-sweep" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffeda4"/><stop offset="1" stop-color="#fff3ac" stop-opacity="0"/></linearGradient>
     <linearGradient id="ah-mint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#00b5bb" stop-opacity=".48"/><stop offset="1" stop-color="#00b5bb" stop-opacity="0"/></linearGradient>
     <linearGradient id="ah-red" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff635c" stop-opacity=".46"/><stop offset="1" stop-color="#ff635c" stop-opacity="0"/></linearGradient>
     <radialGradient id="ah-disc" cx=".28" cy=".2" r=".82"><stop stop-color="#fffad0"/><stop offset=".55" stop-color="${gold}"/><stop offset="1" stop-color="#ffab31"/></radialGradient>
@@ -183,41 +197,65 @@ const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/
   <rect x="2" y="2" width="356" height="452" rx="25" fill="url(#ah-rail)" stroke="${ink}" stroke-width="4"/>
   <rect x="5.5" y="5.5" width="349" height="445" rx="20" stroke="#fff" opacity=".3" stroke-width="1.4"/>
   <rect class="ah-floor" x="13" y="18" width="334" height="420" rx="13" fill="#17265a" stroke="${ink}" stroke-width="4"/>
+  <rect x="13" y="18" width="334" height="420" rx="13" fill="url(#ah-depth)"/>
   ${endZone(mint)}<g transform="rotate(180 180 228)">${endZone(red)}</g>
   <rect x="13" y="18" width="334" height="420" rx="13" fill="url(#ah-air)"/>
   <path d="M16 228H344" stroke="#adbafd" stroke-width="2.5" opacity=".7"/>
   <path d="M67 221h34m-34 14h34m158-14h34m-34 14h34" stroke="#99b5ff" stroke-width="2" opacity=".53"/>
-  ${circle(180,228,49,'#253773','#9eaff6',2.5)+circle(180,228,40,'none','#8092e1',1.5)}
+  ${circle(180,228,49,'url(#ah-center)','#b9ceff',2.5)+circle(180,228,40,'none','#8faaff',1.5)}
+  <path d="M129 228a51 51 0 0 1 102 0" stroke="${mint}" stroke-width="2.5" opacity=".8" stroke-dasharray="2 8"/>
+  <path d="M129 228a51 51 0 0 0 102 0" stroke="${red}" stroke-width="2.5" opacity=".8" stroke-dasharray="2 8"/>
   <path d="M188 201l-29 32h17l-5 22 30-34h-17Z" fill="#718ceb" opacity=".35"/>
   <path d="M8 178v100M352 178v100" stroke="#273985" stroke-width="4"/>
   <path d="M8 188v80M352 188v80" stroke="#bce6ff" stroke-width="2.5" stroke-dasharray="8 5"/>
-  <path d="M8 126V62M8 149V138M352 330V394M352 307V318" stroke="#95acff" stroke-width="3.5"/>
   <circle class="ah-timer" cx="180" cy="228" r="44" transform="rotate(-90 180 228)" stroke="#ffdf70" stroke-width="4" stroke-dasharray="276.46" visibility="hidden"/>
   <g class="ah-launch" visibility="hidden">
     <path d="M168 199l12-8 12 8m-22 7 10-7 10 7" stroke="#ffe990" stroke-width="3.5"/>
   </g>
   <circle class="ah-own" r="29" stroke="#fff" stroke-dasharray="6 6" stroke-width="2" opacity=".8"/>
+  <g class="ah-grip" visibility="hidden">
+    <path d="M-33 -5A34 34 0 0 1 -5 -33 M5 -33A34 34 0 0 1 33 -5M-31 13L-27 21M31 13L27 21" stroke="#fff" stroke-width="3"/>
+    <path d="M-5 -37L0 -42L5 -37" stroke="#fff4af" stroke-width="3"/>
+  </g>
   <g class="ah-aim" visibility="hidden">
-    <circle r="16" stroke="#fff" stroke-width="1.8" opacity=".82"/>
-    <circle r="8" fill="#fff" opacity=".48"/>
+    <circle r="18" stroke="#fff" stroke-width="2.5" opacity=".82" stroke-dasharray="16 12.27"/>
+    <circle r="5" fill="#fff" opacity=".7"/>
   </g>
   <g class="ah-top">${skater(mint)}</g><g class="ah-bottom">${skater(red)}</g>
-  <polyline class="ah-trail" stroke="#ffe75c" stroke-opacity=".33" stroke-width="11"/>
-  <polyline class="ah-core" stroke="#fff9b8" stroke-opacity=".8" stroke-width="4"/>
+  <path class="ah-tail" fill="#ffb02c" opacity=".4"/>
+  <polyline class="ah-trail" stroke="#ffe25c" stroke-opacity=".85" stroke-width="5.6"/>
+  <polyline class="ah-core" stroke="#fffadf" stroke-opacity=".93" stroke-width="2.8"/>
   <g class="ah-puck">
-    ${circle(0,0,24,'url(#ah-halo)')}
-    <circle r="14" stroke="#ffe984" stroke-opacity=".6" stroke-width="2"/>
-    ${circle(0,3,R+1,ink)+circle(0,0,R,'url(#ah-disc)',ink,2.5)+circle(0,0,7,'none','#d08019',1.8)}
-    <path d="M-7 -6Q-4 -9 1 -9" stroke="#fff" stroke-width="2.7"/>
-    <path d="M3-6l-7 7h3l-1 5 6-7H1Z" fill="#a8620d"/>
+    ${circle(0,0,28,'url(#ah-halo)')}
+    <circle r="14.6" stroke="#fff7a6" stroke-opacity=".86" stroke-width="1.6"/>
+    ${circle(0,2,R+1,ink)+circle(0,0,R,'url(#ah-disc)',ink,2.4)+circle(0,0,7.8,'none','#cc7817',1.55)}
+    <path d="M-8 -5Q-4 -10 1 -9" stroke="#fff" stroke-width="2.6"/>
+    <path d="M3-6l-7 7h3l-1 5 6-7H1Z" fill="#8f4a0f"/>
   </g>
-  <g class="ah-hit" opacity="0">${circle(0,0,20,'none','#fff',3)}
-    <path d="M-25 0h-9M25 0h9M0 -25v-9M0 25v9M-17 17l-5 5M17 17l5 5M-17 -17l-5 -5M17 -17l5 -5" stroke="#ffe596" stroke-width="3"/>
+  <g class="ah-hit" opacity="0">
+    <circle r="10" stroke="currentColor" stroke-width="2" opacity=".7"/>
+    <path d="M-1 -22Q2 -3 13 -2L21 0Q2 3 0 23Q-1 4-9 0Q-1 -3-1-22" fill="#ffffdd"/>
+    <path d="M0-26V26" stroke="#fff4b7" stroke-width="2" opacity=".6"/>
+    <g class="ah-sparks">
+      <path d="M8-7L34-27 14-7 29-8 11-2 M9 5L37 19 18 13 21 21Z" fill="currentColor"/>
+      <path d="M5-14L9-25 M4 11L9 29 M16-2L25-3" stroke="#fff" stroke-width="3"/>
+      <path d="M18 22l6 10m-3-53 4-9M39 10l5 1" stroke="#ffed88" stroke-width="2.7"/>
+    </g>
   </g>
   <g class="ah-goal" visibility="hidden">
-    <path d="M119 12h122" stroke="white" stroke-width="6"/>
-    <path class="ah-wave" d="M106 18Q180 91 254 18" stroke="white" stroke-width="4"/>
-    <path class="ah-burst" d="M105 29l-15 17M142 39l-5 21M180 44v23M218 39l5 21M255 29l15 17" stroke="#ffdf70" stroke-width="5"/>
+    <g class="ah-flash">
+      <ellipse cx="180" cy="14" rx="162" ry="92" fill="url(#ah-flare)"/>
+      <path d="M114 14H246L283 90H77Z" fill="url(#ah-sweep)" opacity=".65"/>
+      <path d="M110 13h140" stroke="white" stroke-width="8"/>
+    </g>
+    <path class="ah-wave" d="M106 18Q180 131 254 18" stroke="#fff4a8" stroke-width="3.5"/>
+    <g class="ah-origin">
+      <g class="ah-burst">
+        <path d="M-72 34l-22 11m40 6-13 12m32-14-10 26m34-15-2 12m29-18 5 21m10-26 13 16m8-25 20 11m8-23 27 7" stroke="#ffe062" stroke-width="4"/>
+        <path d="M-60 12l-23 4m37 16-9 5m27 6-5 10m40-7 2 9m40-26 13 8m2-18 15 3" stroke="white" stroke-width="3"/>
+        ${[[-87,23],[-36,70],[36,54],[90,30]].map(([x,y])=>`<path transform="translate(${x} ${y})" d="M0-10Q2-2 8 0Q2 2 0 10Q-2 2-8 0Q-2-2 0-10" fill="#fff7b2"/>`).join('')}
+      </g>
+    </g>
   </g>
 </svg>`;
 
@@ -237,15 +275,20 @@ function syncGuest(a,s,remote,view,latency){
   // Компенсация части сетевой задержки с ограничением величины прогноза.
   const crossed=x>POST&&x<W-POST&&(y<=TOP||y>=H-TOP);
   const steps=crossed?0:Math.round(clamp(latency/2000,0,.09)/STEP);
-  const tmp={...s,bats:s.bats.map(item=>({...item,tx:item.x,ty:item.y}))};
+  const tmp={...s,hit:null,bats:s.bats.map(item=>({...item,tx:item.x,ty:item.y}))};
   const other=tmp.bats[remote];
   other.x=other.tx=b.tx;other.y=other.ty=b.ty;
   for(let i=0;i<steps;i++){
     if(stepRink(tmp)>=0)break;
     s.x=tmp.x;s.y=tmp.y;s.vx=tmp.vx;s.vy=tmp.vy;s.serve=tmp.serve;
+    // Быстрый рикошет иногда целиком помещается между двумя снимками.
+    // Гость должен увидеть удар и в таком случае.
+    if(tmp.hit)s.hit=tmp.hit;
   }
   const jump=Math.hypot(s.x-px,s.y-py);
-  view.dx=jump>85?0:px-s.x;view.dy=jump>85?0:py-s.y;
+  // Между снимком гола и подтверждением на близкой связи может быть всего
+  // один кадр. За этот кадр шайба должна дойти до линии на обоих экранах.
+  view.dx=jump>85||crossed?0:px-s.x;view.dy=jump>85||crossed?0:py-s.y;
   view.cut=jump>85;
   return true;
 }
@@ -256,7 +299,8 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   const old=ctx.hockeyState;
   const state=ctx.hockeyState=old?.key===key?old:{
     key,world:createRink(m),seq:0,rx:0,acked:0,lastTx:old?.lastTx??-Infinity,heard:-Infinity,waitingGoal:false,
-    sent:new Map(),goalTime:m.seq?performance.now():-Infinity
+    sent:new Map(),goalTime:m.seq?performance.now():-Infinity,
+    goalX:old?.waitingGoal?clamp(old.world.x,POST,W-POST):W/2
   };
   const s=state.world;
   const online=ctx.kind==='net',period=1000/(online?10:30),grace=online?1700:850;
@@ -273,22 +317,35 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   const status=get('status'),svg=get('rink'),top=get('top'),bottom=get('bottom'),own=get('own');
   const puck=get('puck'),trail=get('trail'),core=get('core'),hit=get('hit'),flash=get('goal');
   const timer=get('timer'),launch=get('launch'),aim=get('aim');
+  const grip=get('grip'),sparks=get('sparks'),tail=get('tail');
   for(let side=0;side<2;side++)for(let i=1;i<=5;i++){
     const lamp=get('lamp-'+side+'-'+i);
     lamp.setAttribute('fill',i<=m.score[side]?(side?mint:red):'#213369');
     lamp.setAttribute('stroke',i<=m.score[side]?'#fffeee':'#101c47');
+    if(!reduce&&state!==old&&side===m.last&&i===m.score[side]){
+      lamp.animate?.([{strokeWidth:'6px',stroke:'#fff8af'},{strokeWidth:'1.7px',stroke:'#fffeee'}],{duration:570});
+    }
   }
   launch.setAttribute('transform',`rotate(${Math.atan2(s.tilt,-s.drop*175)*180/Math.PI} 180 228)`);
   aim.setAttribute('visibility','hidden');
   field.style.setProperty('--ah-color',color);
   svg.style.transform=me?'rotate(180deg)':'';
   flash.setAttribute('transform',m.last===1?'rotate(180 180 228)':'');
+  put(get('origin'),m.last===1?W-state.goalX:state.goalX,16);
   hit.setAttribute('opacity',0);
-  trail.setAttribute('points','');core.setAttribute('points','');
   field.disabled=!!m.finished;
   const view={dx:0,dy:0};
   let active=true,frame=0,lastTime=performance.now(),accumulator=0;
-  let blink=0,history=[],lastMessage=null,serving=null,showAim=false;
+  let blink=0,impactTime=0,power=0,lastImpact=null;
+  let history=[],lastMessage=null,serving=null,showAim=false,holding=null;
+  const normalHint=m.finished?'':m.score[0]===4&&m.score[1]===4?'Следующий гол решит матч':
+    m.score[me]===4?'До победы остался один гол':m.score[other]===4?'Другу остался один гол до победы':
+    'Ваша бита снизу · ведите её пальцем';
+  function clearTail(){
+    history.length=0;view.cut=false;
+    trail.setAttribute('points','');core.setAttribute('points','');tail.setAttribute('d','');
+  }
+  clearTail();
   const positions=new Map();
   function place(el,x,y){
     const prev=positions.get(el);
@@ -309,12 +366,14 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     state.sent.clear();state.heard=-Infinity;
     if(ctx.host&&state.waitingGoal)Object.assign(s,createRink(m),{bats:s.bats});
     state.waitingGoal=false;
-    // После заморозки Safari может вообще не прислать pointerup. Не доигрываем
-    // оборванный взмах при возврате на страницу.
-    state.touch=null;
+    // В фоне Safari может не прислать pointerup. На видимой странице
+    // краткий сбой связи не должен отрывать удерживаемую биту от пальца.
+    if(!awake()||!state.touch||!field.hasPointerCapture?.(state.touch.id))state.touch=null;
     for(const b of s.bats){b.tx=b.x;b.ty=b.y;b.vx=b.vy=0}
-    accumulator=0;view.dx=view.dy=0;history=[];
-    trail.setAttribute('points','');core.setAttribute('points','');
+    accumulator=0;view.dx=view.dy=0;
+    s.hit=null;blink=0;lastImpact=null;
+    hit.setAttribute('opacity',0);
+    clearTail();
   }
   function visibility(){
     if(document.hidden)pause();
@@ -328,28 +387,32 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     mine.y=me?Math.min(b.y,H/2-GAP-4):Math.max(b.y,H/2+GAP+4);
     target(mine,me,b.tx,b.ty);
   }
-  function coords(e){
-    const r=field.getBoundingClientRect();
+  function coords(e,r=field.getBoundingClientRect()){
     const x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
     return me?[W-x,H-y]:[x,y];
   }
   function drag(e){
     if(!inPlay()||e.pointerId!==state.touch?.id)return;
-    const [x,y]=coords(e);
+    const [x,y]=coords(e,state.touch.rect);
     target(mine,me,x+state.touch.ox,y+state.touch.oy);
   }
   field.onpointerdown=e=>{
     if(!inPlay()||e.isPrimary===false||e.button!==0||state.touch)return;
-    const [x,y]=coords(e);
+    const rect=field.getBoundingClientRect();
+    const [x,y]=coords(e,rect);
+    // Не бросаем биту к центру от случайного касания чужой половины.
+    if((me?H-y:y)<H/2)return;
     const near=Math.hypot(mine.x-x,mine.y-y)<38;
-    const offset=e.pointerType==='touch'?(me?18:-18):0;
-    state.touch={id:e.pointerId,ox:near?mine.x-x:0,oy:near?mine.y-y:offset};
+    const offset=e.pointerType==='touch'?(me?1:-1)*clamp(26*W/rect.width,23,35):0;
+    state.touch={id:e.pointerId,ox:near?mine.x-x:0,oy:near?mine.y-y:offset,rect};
     field.setPointerCapture?.(e.pointerId);drag(e);
   };
   field.onpointermove=drag;
   const release=e=>{if(state.touch?.id===e.pointerId)state.touch=null};
   field.onpointerup=e=>{drag(e);release(e)};
   field.onlostpointercapture=field.onpointercancel=release;
+  function resize(){if(state.touch)state.touch.rect=field.getBoundingClientRect()}
+  if(state.touch)resize();
   field.onkeydown=e=>{
     if(!inPlay())return;
     const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
@@ -377,21 +440,64 @@ export function render({m,ctx,table,aid,hint,send,goal}){
       state.heard=now;
     }
   };
+  function drawImpact(now,h){
+    // Один и тот же удар может прийти и из прогноза, и из обычного кадра.
+    if(lastImpact&&now-blink<90&&Math.hypot(lastImpact.x-h.x,lastImpact.y-h.y)<25)return;
+    lastImpact=h;blink=now;power=h.power;impactTime=165+power*90;
+    const angle=Math.atan2(h.ny,h.nx)*180/Math.PI;
+    hit.setAttribute('transform',`translate(${q(h.x-R*h.nx)} ${q(h.y-R*h.ny)}) rotate(${q(angle)})`);
+    hit.setAttribute('color',h.side===1?mint:h.side===0?red:'#ffe476');
+    if(h.side>=0){
+      get('strike-'+h.side).animate?.([
+        {opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.48)'}
+      ],{duration:235,easing:'ease-out'});
+    }
+  }
+  function drawTail(now,x,y,moving,h){
+    if(view.cut)clearTail();
+    if(!moving&&!history.length)return;
+    if(moving){
+      // Добавляем точку касания между кадрами, чтобы след не срезал угол.
+      if(h&&history.length)history.push([now-1,h.x,h.y]);
+      history.push([now,x,y]);
+    }
+    const span=clamp(100000/(Math.hypot(s.vx,s.vy)+135),75,145);
+    while(history.length&&(history.length>16||now-history[0][0]>span))history.shift();
+    const n=history.length;
+    let left='',right='',mid='',hot='';
+    for(let i=0;i<n;i++){
+      const [,px,py]=history[i],a=history[Math.max(i-1,0)],b=history[Math.min(i+1,n-1)];
+      const dx=b[1]-a[1],dy=b[2]-a[2],f=i/Math.max(1,n-1);
+      const w=f*10/Math.max(1,Math.hypot(dx,dy));
+      left+=(i?'L':'M')+q(px-w*dy)+' '+q(py+w*dx);
+      right='L'+q(px+w*dy)+' '+q(py-w*dx)+right;
+      const pair=q(px)+','+q(py)+' ';
+      if(f>=.18)mid+=pair;
+      if(f>=.48)hot+=pair;
+    }
+    tail.setAttribute('d',n>1?left+right+'Z':'');
+    trail.setAttribute('points',mid);core.setAttribute('points',hot);
+  }
   function draw(now,dt){
     const canPlay=ready(now);
-    const scored=now-state.goalTime<840;
+    const scored=!ctx.stale&&now-state.goalTime<840;
+    const paused=!m.finished&&!canPlay&&(ctx.stale||state.acked>0);
     // Порядок чисел всегда совпадает с табло над полем и с итогами.
     const tally=m.score[0]+' : '+m.score[1];
     let message='';
     if(!m.finished){
-      if(scored&&!ctx.stale)message=(m.last===me?'Ваш гол!  ':'Гол друга  ')+tally;
-      else if(!canPlay)message=ctx.stale||state.acked?'Пауза · ждём связь':'Ждём соперника';
+      if(scored)message=(m.last===me?'Ваш гол!  ':'Гол друга  ')+tally;
+      else if(!canPlay)message=paused?'Пауза':'Ждём соперника';
       else if(s.serve>0)message='Подача · '+Math.ceil(s.serve);
     }else message=(m.winner===ctx.side?'Победа!  ':'Итог  ')+tally;
     if(lastMessage!==message){
       lastMessage=message;
       flash.setAttribute('visibility',scored&&!reduce?'visible':'hidden');
       status.setAttribute('data-scored',scored||m.finished?'yes':'no');
+      field.setAttribute('data-scored',scored||m.finished?'yes':'no');
+      field.setAttribute('data-paused',paused?'yes':'no');
+      field.style.setProperty('--ah-scorer',m.last===1?mint:red);
+      hint.textContent=paused?'Игра продолжится, когда вернётся связь':normalHint;
       status.hidden=!message;
       status.textContent=message;
     }
@@ -408,32 +514,31 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     place(top,s.bats[1].x,s.bats[1].y);
     place(bottom,s.bats[0].x,s.bats[0].y);
     place(puck,x,y);
+    const grabbed=!!state.touch&&canPlay;
+    if(grabbed!==holding){
+      holding=grabbed;
+      grip.setAttribute('visibility',holding?'visible':'hidden');
+    }
+    if(holding)grip.setAttribute('transform',`translate(${q(mine.x)} ${q(mine.y)}) rotate(${me?180:0})`);
     const aiming=!!state.touch&&canPlay&&Math.hypot(mine.x-mine.tx,mine.y-mine.ty)>32;
     if(aiming!==showAim){
       showAim=aiming;
       aim.setAttribute('visibility',showAim?'visible':'hidden');
     }
     if(showAim)place(aim,mine.tx,mine.ty);
+    const h=s.hit;s.hit=null;
     if(!reduce){
-      if(s.batHit!=null){
-        const pad=s.batHit?top:bottom;
-        pad.animate?.([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:165});
-        s.batHit=null;
-      }
-      if(s.hit){blink=now;put(hit,...s.hit);s.hit=null}
-      const frac=(now-blink)/160;
+      if(h&&canPlay)drawImpact(now,h);
       if(blink){
-        hit.setAttribute('opacity',frac<1?1-frac:0);
-        if(frac<1)hit.firstElementChild.setAttribute('r',15+24*frac);
+        const frac=(now-blink)/impactTime;
+        hit.setAttribute('opacity',frac<1?1-frac*frac:0);
+        if(frac<1){
+          hit.firstElementChild.setAttribute('r',q(5+(18+power*12)*frac));
+          sparks.setAttribute('transform',`translate(${q(8*frac)} 0) scale(${q(.46+power*.4+frac*.52)})`);
+        }
         else blink=0;
       }
-      if(!history.length&&(s.serve||!canPlay||m.finished))return;
-      if(view.cut){history=[];view.cut=false}
-      if(!s.serve&&canPlay&&!m.finished)history.push([now,x,y]);
-      history=history.filter(p=>now-p[0]<82);
-      const points=history.map(p=>q(p[1])+','+q(p[2]));
-      trail.setAttribute('points',points.join(' '));
-      core.setAttribute('points',points.slice(-Math.ceil(points.length*.62)).join(' '));
+      drawTail(now,x,y,!s.serve&&canPlay&&!m.finished&&!state.waitingGoal,h);
     }
   }
   function tick(now){
@@ -473,12 +578,13 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     active=false;
     cancelAnimationFrame(frame);
     document.removeEventListener?.('visibilitychange',visibility);
+    globalThis.removeEventListener?.('resize',resize);
     ctx.hockeyReceive=null;
   };
-  hint.textContent=m.finished?'':'Ваша бита снизу · ведите её пальцем';
   draw(performance.now(),0);
   if(!m.finished){
     document.addEventListener?.('visibilitychange',visibility);
+    globalThis.addEventListener?.('resize',resize);
     frame=requestAnimationFrame(tick);
   }
 }

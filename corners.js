@@ -73,14 +73,17 @@ function peg(side,arrived=false,flipped=false){
  return '<g stroke-linecap="round" stroke-linejoin="round">'+
    path('M-16 -5V2a16 16 0 0 0 32 0v-7Z',side?'#108575':'#ce4939',navy,2.4)+
    dot(0,-3,16,paint,navy,2.4)+
-   path('M-11 -7Q-9 -13 -3 -14','none','#fffc',2.4)+
-   path('M2 10Q11 9 13 0','none',side?'#108575':'#ce4939',2.2)+
+   dot(0,-3,12.7,'none',side?'#0c8e838c':'#b644358c',1.25)+
+   path('M-12 -7Q-9 -14 -3 -15','none','#fffe',2.45)+
+   path('M2 10Q11 9 13 0','none','#fff6',1.45)+
+   path('M-7 11v2.5m7-1v2.5m7-4v2.5','none','#fff5',1.8)+
    '<g transform="translate(0 -3) rotate('+(!arrived&&side!==Number(flipped)?180:0)+')">'+
    (arrived?path('M0-11 3-4 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-4Z',yellow,navy,1.65):
     path('M-8 5L1-4H-4V-8H8V4H4V-1L-5 8Z','#fffef7',navy,1.35))+'</g></g>';
 }
 const pegs=[peg(0),peg(1)],arrivals=[peg(0,true),peg(1,true)];
 const reversedPegs=[peg(0,false,true),peg(1,false,true)];
+const swapArrows='<svg class="crn-switch" viewBox="0 0 24 24" fill="none" stroke="'+navy+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>';
 function cover(){
  const sockets=Array.from({length:20},(_,i)=>dot(56+i%5*32,42+(i/5|0)*23,5,'#c7a471','#947446',1.2)).join('');
  const star=path('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',yellow,navy,2.4);
@@ -98,12 +101,87 @@ function cover(){
 }
 export const covers={corners:cover()};
 
+// Подсветка одинакова при наведении мышью, фокусе с клавиатуры и жесте.
+// После быстрого ухода за край доски промежуточный pointermove не гарантирован.
+export function stoneAim(table,selector,show){
+ let active=null;
+ function visit(el){
+   if(active===el)return;
+   active?.classList.remove('st-aim');active=el;
+   active?.classList.add('st-aim');
+   show(active?Number(active.dataset.play):-1);
+ }
+ table.onpointermove=e=>{
+   const el=e.target.closest(selector);
+   if(el&&e.pointerType)el.onpointerleave=()=>{
+     if(active===el&&table.contains(el))visit(null);
+   };
+   visit(el);
+ };
+}
+
+// Стрелки следуют за видимыми клетками, в том числе при игре за мяту
+// на втором устройстве. Tab позволяет выйти из поля одним нажатием.
+function stoneKeys(table,ctx,m,current,redraw,source,destination){
+ const n=Math.sqrt(m.board.length),flipped=table.classList.contains('st-mint-view');
+ const pos=b=>flipped?n*n-1-Number(b.dataset.play):Number(b.dataset.play);
+ const buttons=[...table.querySelectorAll('button[data-play]:enabled')].sort((a,b)=>pos(a)-pos(b));
+ if(!buttons.length)return;
+ const preview=table.onpointermove;
+ const mark=b=>{for(const button of buttons)button.tabIndex=button===b?0:-1};
+ const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+ function key(e){
+   if(!current()||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||table.querySelector('.st-carry'))return;
+   if(e.key==='Escape'&&ctx.sel!=null){
+     e.preventDefault();
+     const from=ctx.sel;
+     ctx.sel=null;ctx.ray=null;redraw();
+     table.querySelector('[data-play="'+from+'"]:enabled')?.focus({preventScroll:true});
+     return;
+   }
+   const dir=directions[e.key];
+   let next=e.key==='Home'?buttons[0]:e.key==='End'?buttons.at(-1):null;
+   if(!dir&&!next)return;
+   e.preventDefault();
+   if(dir){
+     const i=pos(this);let best=Infinity;
+     for(const b of buttons){
+       const j=pos(b),dx=j%n-i%n,dy=Math.floor(j/n)-Math.floor(i/n);
+       const forward=dx*dir[0]+dy*dir[1],across=Math.abs(dx*dir[1]-dy*dir[0]);
+       if(forward<=0)continue;
+       const cost=forward+across*1.6;
+       if(cost<best){best=cost;next=b}
+     }
+   }
+   next?.focus({preventScroll:true});
+ }
+ for(const b of buttons){
+   b.onkeydown=key;
+   b.onfocus=()=>{
+     mark(b);
+     if(preview&&b.matches(':focus-visible'))preview({target:b});
+   };
+   if(preview)b.onblur=()=>{if(current())preview({target:table})};
+ }
+ const active=table.ownerDocument.activeElement;
+ const entry=buttons.includes(active)?active:buttons.find(b=>b.matches(destination))||buttons.find(b=>b.matches(source));
+ if(entry)mark(entry);
+ if(preview&&buttons.includes(active)&&active.matches(':focus-visible'))preview({target:active});
+}
+
 // Доска сохраняет захват, пока выбранная клетка и её соседи перерисовываются.
 // Тап и отпускание над допустимой целью используют один обработчик хода.
 export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
- if(!table.setPointerCapture)return;
  const key=m.round+'/'+m.seq;
  const current=()=>!ctx.closed&&!ctx.stale&&ctx.match===m&&ctx.key===key;
+ // В общей отрисовке шашек и пешек кнопки попадают в DOM после выхода из ветки игры.
+ if(table.querySelectorAll)queueMicrotask(()=>{
+   if(current()&&table.isConnected)stoneKeys(table,ctx,m,current,redraw,source,destination);
+ });
+ if(!table.setPointerCapture)return;
+ const remember=(button,event)=>{
+   ctx.stonePress={time:event.timeStamp,cell:button.dataset.play,seq:m.seq,turn:m.turn,round:m.round};
+ };
  table.onpointerdown=e=>{
    const button=e.target.closest('button[data-play]');
    if(!e.isPrimary||e.button!==0||!current()||!button||button.disabled)return;
@@ -111,19 +189,20 @@ export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
    // целью взятия или новой башней. Второй тап не ходит за соперника.
    if(ctx.local){
      const last=ctx.stonePress;
-     ctx.stonePress={time:e.timeStamp,cell:button.dataset.play,seq:m.seq,turn:m.turn,round:m.round};
      if(last&&last.round===m.round&&last.seq+1===m.seq&&last.turn!==m.turn&&
         last.cell===button.dataset.play&&e.timeStamp-last.time<230){
        button.addEventListener('click',click=>{
          if(click.isTrusted&&click.detail&&click.timeStamp-e.timeStamp<250)click.stopPropagation();
        },{capture:true,once:true});
-     }
+     }else remember(button,e);
    }
    if(!button.matches(source))return;
-   const previous=ctx.sel,from=Number(button.dataset.play),pointer=e.pointerId;
+   const previous=ctx.sel,ray=ctx.ray,from=Number(button.dataset.play),pointer=e.pointerId;
+   const restore=()=>{ctx.sel=previous;ctx.ray=ray;redraw()};
+   if(e.isTrusted)button.setPointerCapture?.(pointer);
    const clear=()=>{table.onpointerup=table.onpointercancel=null;table.onpointermove=hover};
    let hover=table.onpointermove;
-   table.onpointercancel=table.onpointerup=clear;
+   table.onpointercancel=table.onpointerup=ev=>{if(ev.pointerId===pointer)clear()};
    table.onpointermove=ev=>{
      if(ev.pointerId!==pointer||Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<6)return;
      if((ev.pointerType!=='touch'&&!(ev.buttons&1))||!current()){clear();return}
@@ -136,8 +215,9 @@ export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
      let over=null;
      const follow=event=>{
        if(event.pointerId!==pointer)return;
-       const x=event.clientX-box.left-box.width/2,y=event.clientY-box.top-box.height/2;
-       figure.style.transform='translate('+x+'px,'+y+'px) scale(1.05)';
+       const lift=event.pointerType==='touch'?box.height*.38:0;
+       const x=event.clientX-box.left-box.width/2,y=event.clientY-box.top-box.height/2-lift;
+       figure.style.transform='translate('+x+'px,'+y+'px) scale('+(lift?1.13:1.05)+')';
        const hit=table.ownerDocument.elementFromPoint(event.clientX,event.clientY)?.closest('button[data-play]');
        const next=hit&&table.contains(hit)&&!hit.disabled&&hit.matches(destination)?hit:null;
        if(next===over)return;
@@ -151,13 +231,15 @@ export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
        if(!current())return;
        follow(event);
        if(event.type==='pointerup'&&over){
+         // После жеста второй палец попадает на финишную клетку.
+         if(ctx.local)remember(over,event);
          ctx.stoneDrop=true;
          try{over.click()}finally{ctx.stoneDrop=false}
-       }else{ctx.sel=previous;redraw()}
+       }else restore();
      };
      table.addEventListener('lostpointercapture',event=>{
        if(event.target===table&&event.pointerId===pointer&&current()&&table.contains(cell)){
-         clear();ctx.sel=previous;redraw();
+         clear();restore();
        }
      },{once:true});
    };
@@ -250,7 +332,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
      if(jumps)classes.push('crn-jump');
      label.push(jumps?'прыжков '+jumps:'шаг');
      if(swap)label.push('обмен фишками');
-     body+='<span aria-hidden="true" class="crn-mark">'+(swap?'⇄':jumps>1?jumps:'')+'</span>';
+     body+='<span aria-hidden="true" class="crn-mark">'+(swap?swapArrows:jumps>1?jumps:'')+'</span>';
    }
    return '<button type="button" class="'+classes.join(' ')+'" aria-label="'+label.join(', ')+
      '" data-play="'+i+'" '+place+(source||route?'':'disabled')+'>'+body+'</button>';
@@ -260,18 +342,18 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  aid.innerHTML='';
  hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?ctx.training?'Ход бота':'Ход соперника':prompt(m,selected,options,flipped);
  if(fresh&&m.route.length)animateRoute(table,m,ctx.stoneDrop);
- let hover=-1;
- table.onpointermove=selected===null?null:e=>{
-   const el=e.target.closest('button.crn-dest');
-   const i=el?Number(el.dataset.play):-1;
-   if(hover===i)return;
-   hover=i;
-   const line=table.querySelector('.crn-road');
-   line.innerHTML=roadFor(options.get(i)||[]);
-   if(el&&e.pointerType)el.onpointerleave=()=>{
-     if(hover===i){hover=-1;line.innerHTML=''}
-   };
- };
+ table.onpointermove=null;
+ if(selected!==null){
+   const message=hint.textContent,line=table.querySelector('.crn-road');
+   stoneAim(table,'button.crn-dest',i=>{
+     const route=options.get(i);
+     line.innerHTML=roadFor(route||[]);
+     if(!route){hint.textContent=message;return}
+     const jumps=jumpCount(route),end=goal[i]===m.turn;
+     const step=jumps>1?jumps+(jumps<5?' прыжка':' прыжков'):jumps?'Прыжок':'Шаг';
+     hint.textContent=step+(b[i]>=0?' · обмен':end&&goal[selected]!==m.turn?' · на финиш':'');
+   });
+ }
  if(!lock)stoneDrag(table,ctx,m,redraw,'.crn-source','.crn-dest','.crn-peg');
  table.onclick=e=>{
    const el=e.target.closest('button[data-play]');

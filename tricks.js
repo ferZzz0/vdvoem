@@ -1,9 +1,9 @@
-import {cardArt} from './durak.js';
+import {cardArt,cardBack,fan,cardControls} from './durak.js';
 // Девять взяток. Код хода — сама сыгранная карта (0–35).
 export const info={tricks:[
   'Взятки','Карты','3–5 мин','Заберите больше взяток из девяти. В каждой взятке по две карты.',
   'Из колоды в 36 карт каждому раздают по девять. Следующая карта определяет козырную масть. Остальные карты откладывают до конца раунда. Сила карт растёт от шестёрки до туза.',
-  'Начните с любой карты. В ответ обязательно сыграйте карту той же масти. Перебивать старшей не обязательно. Если нужной масти нет, положите козырь. Если нет и козыря, сбросьте любую карту. Доступные карты выделены золотым краем.',
+  'Начните с любой карты. Коснитесь её или перетащите на стол. В ответ обязательно сыграйте карту той же масти. Перебивать старшей не обязательно. Если нужной масти нет, положите козырь. Если нет и козыря, сбросьте любую карту. Доступные карты выделены золотым краем.',
   'Старший козырь забирает взятку. Если козырей нет, выигрывает старшая карта той масти, с которой начали взятку. Победитель ходит первым в следующей взятке. Цветные точки отмечают победителей по порядку. Нажмите на счётчик сыгранных взяток, чтобы посмотреть карты каждой пары.'
 ]};
 export const statNames={tricks:'Взяток'};
@@ -90,7 +90,7 @@ export const covers={tricks:illustration()};
 const seat=p=>p?'Мята':'Коралл';
 const color=s=>s%2?' tr-red':'';
 function face(c,trump){
-  return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${cardArt(rank(c)+6,suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
+  return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><span class="fc-index"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}</span>${cardArt(rank(c)+6,suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
 function cardsOnTable(m,viewer,{local,training},legal){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
@@ -106,7 +106,7 @@ function cardsOnTable(m,viewer,{local,training},legal){
     const last=!!previous?p!==leader:!!m.board.length&&p===leader;
     const figure=c===undefined?`<span class="tr-slot" aria-hidden="true">${symbolForReply||'<i>?</i>'}</span>`:face(c,m.trump);
     const title=label(p)+(c===undefined?'':', '+name(c))+(won?', взятка':'')+(last?', последний ход':'');
-    return `<div class="tr-place tr-seat${p}${won?' tr-won':''}${last?' tr-last':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
+    return `<div class="tr-place tr-seat${p}${won?' tr-won':''}${last?' tr-last':''}${p===m.turn&&!m.finished?' tr-current':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
   };
   let caption=!m.board.length?'Первый ход':local?'Ответ':m.turn===viewer?'Ваш ответ':training?'Ответ бота':'Ответ друга';
   if(previous){
@@ -136,7 +136,7 @@ function history(m,viewer,ctx){
   return `<div class="tr-history"><div class="tr-line tr-key"><span>№</span><span>${label(0)}</span><span></span><span>${label(1)}</span></div>${rows}</div>`;
 }
 function hintFor(m,legal){
-  if(!m.board.length)return 'Начните взятку любой картой';
+  if(!m.board.length)return 'Коснитесь карты или тяните её на стол';
   const s=suit(m.board[0]);
   if(suit(legal[0])===s)return 'Ответьте в масть · '+suits[s];
   if(trumped(legal[0],m.trump))return 'Нет нужной масти. Играйте козырем';
@@ -168,19 +168,20 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     lower=`<div class="tr-final">${progress(m,viewer,ctx)}<strong>${m.score[0]} ∶ ${m.score[1]}</strong>Все взятки разыграны</div>`;
     hint.textContent='';
   }else if(hidden){
-    lower=`<div class="tr-show"><span class="tr-back" aria-hidden="true">${crownIcon}</span>${seat(viewer)}, ваш ход</div>`;
+    lower=`<div class="tr-show"><span class="tr-back" aria-hidden="true">${cardBack}</span>${seat(viewer)}, ваш ход</div>`;
     aid.innerHTML='<button data-show type="button" class="btn primary">Показать карты</button>';
     hint.textContent=m.seq?'Передайте телефон следующему игроку':'Покажите карты только себе';
   }else{
     const weight=c=>c+(trumped(c,m.trump)?36:0);
     const cards=[...m.hands[viewer]].sort((a,b)=>weight(a)-weight(b));
-    const buttons=cards.map(c=>`<button type="button" class="tr-play" data-play="${c}" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" ${legal.includes(c)?'':'disabled'}>${face(c,m.trump)}</button>`).join('');
+    const buttons=cards.map((c,i)=>`<button type="button" class="tr-play" data-play="${c}" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" style="${cards.length<=5?fan(i,cards.length):''}" ${legal.includes(c)?'':'disabled'}>${face(c,m.trump)}</button>`).join('');
     lower=`<div class="tr-bar"><span class="tr-player tr-seat${viewer}">${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m,viewer,ctx)}</div><div class="tr-hand${cards.length>5?' tr-two':''}${ui.reveal||!old?' tr-deal':''}">${buttons}</div>`;
     ui.reveal=false;
     hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(ctx.training?'Бот':'Друг')+(m.board.length?' выбирает ответ':' начинает взятку'):hintFor(m,legal);
   }
   table.className='table tricks'+(fresh?' tr-new':'')+(review?' tr-review':'');
   table.innerHTML=head+(review?'':cardsOnTable(m,viewer,ctx,legal))+lower;
+  const submit=cardControls({ctx,m,table,viewer,legal,play});
   table.onclick=aid.onclick=e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled||ctx.closed||key!==m.round+'/'+m.seq)return;
@@ -200,6 +201,6 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
       return;
     }
     const c=Number(button.dataset.play);
-    if(legal.includes(c))play(c);
+    if(legal.includes(c)&&(!e.detail||!ctx.cardDragged))submit(button,c);
   };
 }

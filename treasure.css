@@ -1,9 +1,10 @@
 #game[data-title=treasure] #playing{line-height:1.13;text-wrap:balance}
+#game[data-title=treasure] #move-info{display:grid;place-content:center;min-height:2.56em}
 #arena #board.table.treasure{
  --n:5;--ink:#162653;--rim:clamp(4px,min(2cqw,2cqh),10px);
  --tr-edge:clamp(1.5px,min(.65cqw,.65cqh),3px);
  --tr-small:clamp(10px,min(3.55cqw,3.55cqh),16px);
- padding:var(--rim);gap:0;overflow:hidden;border-radius:6.5%;border:2.5px solid var(--ink);
+ padding:var(--rim);gap:0;overflow:hidden;border-radius:6.5%;border:2.5px solid var(--ink);touch-action:none;
  box-shadow:0 4px var(--ink),inset 0 3px #fff6,inset 0 0 0 6px #b1faff30;
  background:
   radial-gradient(ellipse at 98% 20%,#2c76be88,transparent 58%),
@@ -25,7 +26,7 @@
  color:var(--ink);opacity:1;overflow:visible;appearance:none;-webkit-appearance:none;
 }
 #board.treasure .tr-tile>*{pointer-events:none}
-#board.treasure .tr-course{visibility:hidden}
+#board.treasure .tr-course{visibility:hidden;z-index:3}
 #board.treasure .tr-course.tr-show{visibility:visible}
 #board.treasure .tr-tile:before{
  content:'';position:absolute;inset:7% 7% 10%;border-radius:31% 25% 28% 22%;
@@ -64,8 +65,7 @@
 #board.treasure .tr-open b{background:#142451;color:white;box-shadow:0 0 0 1px white}
 #board.treasure .tr-tile:is(.tr-risk,.tr-pirate) b.tr-loss,#board.treasure .tr-risk b{color:#fff;background:#9b1239}
 #board.treasure .tr-open:focus-visible{outline-offset:-1px;outline:3px dashed #142451;z-index:3}
-#board.treasure .tr-open:active{transform:translateY(2px)}
-#board.treasure .tr-open:active:before{background:#fff}
+#board.treasure .tr-open.tr-dock:active{transform:translateY(2px)}
 #board.treasure .tr-stop{
  position:absolute;display:grid;place-items:center;top:0;left:1%;width:1.28em;height:1.28em;
  border-radius:50%;line-height:1;background:#832043;color:#fff;box-shadow:0 0 0 1.5px white;
@@ -91,9 +91,12 @@
 #board.treasure .tr-land{z-index:2}
 #board.treasure .tr-active{pointer-events:none}
 #board.treasure .tr-moving{z-index:4}
-#board.treasure .tr-moving svg{transform:translate(var(--tr-x),var(--tr-y)) scale(1.13);filter:drop-shadow(0 3px 1.5px #14275166)}
+#board.treasure .tr-moving svg{transform:translate(var(--tr-x),var(--tr-y)) scale(1.09);filter:drop-shadow(0 3px 1.5px #14275199)}
+#board.treasure .tr-active.tr-moving:before{
+ background:radial-gradient(circle,#fff 0 9%,var(--tr-team) 10% 27%,#fff 29% 33%,var(--tr-shadow) 36% 41%,var(--tr-team) 45%);
+}
 #board.treasure .tr-moving .tr-jump{animation:none!important}
-#board.treasure .tr-moving .tr-gain,#board.treasure .tr-moving:after{visibility:hidden}
+#board.treasure .tr-moving .tr-gain,#board.treasure .tr-moving:after,#board.treasure .tr-moving .tr-float{visibility:hidden}
 #board.treasure .tr-open.tr-dock:before{border-color:#ffea63;box-shadow:0 0 0 2px var(--ink),0 0 0 4px #fff}
 #board.treasure .tr-jump{display:grid;place-items:center;position:absolute;inset:0}
 #board.treasure .tr-float{display:none}
@@ -112,7 +115,8 @@
  }
  html:not(.still) #board.treasure.tr-played .tr-trap .tr-float{animation-name:tr-snare}
  html:not(.still) #board.treasure :is(.tr-chest,.tr-gem).tr-open:after{animation:tr-shine .68s .12s ease-out}
- html:not(.still) #board.treasure .tr-course.tr-show{animation:tr-sail .52s linear infinite}
+ html:not(.still) #board.treasure .tr-course.tr-show .tr-guide{animation:tr-sail .52s linear infinite}
+ html:not(.still) #board.treasure .tr-dock:before{animation:tr-pier .19s ease-out}
  html:not(.still) #board.treasure .tr-active:after{animation:tr-switch .43s ease-out}
  html:not(.still) #board.treasure .tr-open svg{transition:transform .15s ease-out}
  html:not(.still) #board.treasure.tr-played:not(.tr-dropped) .tr-jump{animation:tr-hop .33s ease-in-out}
@@ -120,9 +124,10 @@
  html:not(.still) #board.treasure.tr-played .tr-land:before{animation:tr-spray .38s ease-out}
 }
 @keyframes tr-sail{to{stroke-dashoffset:-7}}
+@keyframes tr-pier{from{transform:scale(.94)}60%{transform:scale(1.025)}}
 @keyframes tr-hop{
  from{transform:translate(calc(100% * var(--dx)),calc(100% * var(--dy)))}
- 52%{transform:translate(calc(44% * var(--dx)),calc(44% * var(--dy) - 13%)) scale(1.16)}
+ 52%{transform:translate(calc(46% * var(--dx) + 33% * var(--ax)),calc(46% * var(--dy) + 33% * var(--ay))) scale(1.15)}
  85%{transform:translateY(3%) scale(.96)}
 }
 @keyframes tr-collect{

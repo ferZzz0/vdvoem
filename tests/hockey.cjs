@@ -19,6 +19,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    assert.equal(stepRink(bounce),-1);assert.ok(side?bounce.vy<0:bounce.vy>0);
    const save=world({x:180,y:side?342:114,vy:side?700:-700});assert.equal(stepRink(save),-1);
    assert.ok(side?save.vy<0:save.vy>0);
+   assert.equal(save.hit.side,1-side);
+   assert.equal(save.hit.ny,side?-1:1);
+   assert.ok(save.hit.power>0&&save.hit.power<=1);
    const ownGoal=world({x:180,y:side?435:21,vy:side?500:-500});
    Object.assign(ownGoal.bats[1-side],{y:side?402:54,ty:side?412:44});
    assert.equal(stepRink(ownGoal),side);
@@ -36,6 +39,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  stepRink(kick);assert.ok(kick.vy < -800);
  const rebound=world({x:25,y:250,vx:-901});
  stepRink(rebound);assert.ok(rebound.vx>0);
+ assert.deepEqual([rebound.hit.nx,rebound.hit.ny,rebound.hit.side],[1,0,-1]);
  const post=world({x:117,y:34,vy:-800});
  assert.equal(stepRink(post),-1);assert.ok(post.vx>0);
  const pressed=world({x:180,y:228,vy:175});
@@ -89,9 +93,38 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  class El{
    constructor(){this.sub=new Map();this.style={setProperty(){}};this.isConnected=true;this.firstElementChild={setAttribute(){}};this.attrs={}}
    querySelector(k){if(!this.sub.has(k))this.sub.set(k,new El());return this.sub.get(k)}
+   setPointerCapture(id){this.pointer=id}
+   hasPointerCapture(id){return this.pointer===id}
    setAttribute(k,v){this.attrs[k]=v}
    getBoundingClientRect(){return {left:0,top:0,width:360,height:456}}
  }
+ // События в интервале сетевого прогноза и последний кадр перед подтверждением.
+ for(const side of [0,1]){
+   const ctx={host:false,side,kind:'net',rtt:100},table=new El();
+   render({ctx,m:match(),table,aid:new El(),hint:new El(),send(){},goal(){throw Error('Гость не ведёт счёт')}});
+   const field=table.querySelector('.ah-field');
+   step();
+   const key=ctx.hockeyState.seq;
+   const snapshot=(n,x,y,vx,vy)=>ctx.hockeyReceive({r:0,n:0,s:n,ack:key,a:[x,y,vx,vy,180,378,180,78,0]});
+   snapshot(1,32,220,-570,120);
+   step();
+   assert.ok(field.querySelector('.ah-hit').attrs.opacity>0);
+   assert.ok(!field.querySelector('.ah-tail').attrs.d.includes('NaN'));
+   const mine=ctx.hockeyState.world.bats[side];
+   field.onpointerdown({button:0,pointerId:4,clientX:87,clientY:75,pointerType:'touch'});
+   assert.equal(ctx.hockeyState.touch,null);
+   field.onpointerdown({button:0,pointerId:4,clientX:87,clientY:370,pointerType:'touch'});
+   assert.equal(mine.tx,side?273:87);
+   assert.equal(side?456-mine.ty:mine.ty,344);
+   field.onpointerup({pointerId:4,clientX:87,clientY:370});
+   Object.assign(ctx.hockeyState.world,{x:180,y:52,serve:0});
+   snapshot(2,180,14,0,-730);
+   step();
+   assert.equal(field.querySelector('.ah-puck').attrs.transform,'translate(180.00 14.00)');
+   assert.equal(ctx.hockeyState.waitingGoal,true);
+   ctx.hockeyStop();
+ }
+ console.log('PASS guest prediction, confirmed goal position and touch from both ends');
  for(const kind of ['net','near'])for(const round of [0,1]){
    reduced=!!round;
    const clients=[0,1].map(side=>({ctx:{host:!side,side,kind,rtt:kind==='net'?125:10},
@@ -140,7 +173,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    Object.assign(s,{x:180,y:19,vy:-801,vx:0,serve:0});
    advance(1);assert.ok(a.hockeyState.waitingGoal);
    const lateAck={r:round,n:0,s:b.hockeyState.seq+1,ack:a.hockeyState.seq,a:[180,90]};
-   hide(true);clock+=3000;hide(false);
+   hide(true);assert.equal(a.hockeyState.touch,null);clock+=3000;hide(false);
    a.hockeyReceive(lateAck);
    advance(1);assert.equal(count,0);
    assert.equal(s.serve,2.4);assert.equal(a.hockeyState.heard,-Infinity);
@@ -151,8 +184,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    advance(36);assert.ok(s.serve<held);
    for(const direction of [0,1]){
      s.serve=2.4;
+     const field=clients[0].table.querySelector('.ah-field');
+     const press={button:0,pointerId:22,clientX:95,clientY:345};
+     field.onpointerdown(press);
      blocked=direction;
      advance(150);
+     assert.equal(a.hockeyState.touch?.id,22,'Временный обрыв не отменяет удержание пальцем');
+     field.onpointerup(press);assert.equal(a.hockeyState.touch,null);
      for(const c of clients)assert.match(c.table.querySelector('.ah-field').querySelector('.ah-status').textContent,/Пауза/);
      const frozen=s.serve;
      advance(25);

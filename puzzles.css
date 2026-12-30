@@ -26,8 +26,9 @@
 }
 #arena #board.table.pz-garden {
   --n:6;
+  --pz-lane:.35cqmin;
   background:radial-gradient(ellipse at 34% 10%,#86db96,transparent 65%),linear-gradient(155deg,#4cb190,#288671);
-  gap:.35cqmin
+  gap:var(--pz-lane)
 }
 #arena #board.table.pz-vaults {
   grid-template: minmax(0,1fr) 14% / 100%;
@@ -96,10 +97,14 @@
 #board.pz .pz-lone {background:#c0e8ba;border-color:#509982;box-shadow:none}
 #board.pz .pz-picked {--pz-bed:#ffdc55;box-shadow:inset 0 0 0 .72cqmin #e59131;border-color:#6a4316}
 .pz-right:after,.pz-down:before {content:"";position:absolute;background:var(--pz-bed);z-index:1;pointer-events:none}
-.pz-right:after {height:68%;width:33%;right:-22%}
-.pz-down:before {width:68%;height:33%;bottom:-22%}
+.pz-right:after {height:69%;width:33%;right:-22%}
+.pz-down:before {width:69%;height:33%;bottom:-22%}
 #board.pz .pz-gone {background:#1453462e;box-shadow:inset 0 2px #1630401c;border:1px solid #ffffff36}
 .pz-fruit {position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2}
+.pz-falling {
+  --pz-x:calc(var(--pz-dx) * (100% + var(--pz-lane) + 2px));
+  --pz-y:calc(var(--pz-dy) * (100% + var(--pz-lane) + 2px))
+}
 #board.pz .pz-fruit svg {width:87%;height:87%;filter:drop-shadow(0 1.5px #50245c3d)}
 #board.pz .pz-lone svg {width:70%;height:70%;filter:saturate(.83)}
 #board.pz .pz-picked svg {transform:rotate(-9deg)}
@@ -150,7 +155,7 @@
 .pz-bank {
   display:grid;
   min-height:0;
-  grid-template:repeat(var(--pz-rows),minmax(0,1fr))/repeat(3,minmax(0,1fr));
+  grid-template:repeat(var(--pz-rows),minmax(0,1fr))/7% repeat(3,minmax(0,1fr));
   gap:calc(.9 * var(--pz-unit));
   padding:calc(1.2 * var(--pz-unit));
   background:linear-gradient(140deg,#784937,#412738);
@@ -173,14 +178,14 @@
 #board.pz .pz-foot .pz-confirm {width:67%;background:#f1ece7}
 #board.pz .pz-foot .pz-confirm:enabled {background:linear-gradient(#fffceb,#ffe073)}
 .pz-progress {display:grid;place-items:center;position:relative;width:96%;height:82%;background:#fffbe8;border:var(--pz-stroke) solid var(--ink);border-radius:calc(2 * var(--pz-unit));overflow:hidden}
-.pz-progress i {position:absolute;inset:0;transform-origin:left;background:#76efbe;animation:pz-tick 3s linear both}
+.pz-progress i {position:absolute;inset:0;transform-origin:left;background:#76efbe;transform:scaleX(var(--pz-remaining));animation:pz-tick 3s linear both}
 .pz-progress b {position:relative}
-@keyframes pz-tick {to{transform:scaleX(0)}}
+@keyframes pz-tick {from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes pz-pop {from{transform:scale(.7);opacity:.2}70%{transform:scale(1.07)}}
 @keyframes pz-drop {
   from{transform:translate(var(--pz-x),var(--pz-y))}
-  60%{transform:translate(var(--pz-x),3%)}
-  80%{transform:translateY(-4%)}
+  54%{transform:translate(var(--pz-x),3%) scaleY(.93)}
+  81%{transform:translateY(-4%) scaleY(1.03)}
 }
 /* Переворачиваем только видимую крышку, область касания кнопки всегда
    остаётся на месте, даже пока соседние клетки открываются волной. */
@@ -197,14 +202,14 @@
   }
   html:not(.still) .pz-fresh .pz-bomb.pz-last svg {animation:pz-pop .36s .13s ease-out backwards}
   html:not(.still) .pz-fresh .pz-new b,html:not(.still) .pz .pz-clicked,html:not(.still) .pz .pz-price,html:not(.still) .pz .pz-picked svg,html:not(.still) .pz .pz-added svg {animation:pz-pop .21s ease-out}
-  html:not(.still) .pz .pz-closing svg,html:not(.still) .pz-fresh .pz-open.pz-chosen {animation:pz-chime .27s ease-out}
-  html:not(.still) .pz-fresh .pz-falling {animation:pz-drop .34s .09s ease-in-out backwards}
-  html:not(.still) .pz-fresh .pz-picked-up {display:block;animation:pz-harvest .26s ease-in forwards}
+  html:not(.still) .pz .pz-closing svg,html:not(.still) .pz-fresh .pz-open.pz-chosen {animation:pz-chime .26s var(--pz-row-lag,0ms) ease-out backwards}
+  html:not(.still) .pz-fresh .pz-falling {animation:pz-drop var(--pz-drop) .1s ease-in-out backwards}
+  html:not(.still) .pz-fresh .pz-picked-up {display:grid;place-items:center;animation:pz-harvest .26s var(--pz-lag) ease-in both}
   html:not(.still) #board.pz-fresh .pz-gain {display:block;bottom:15%;animation:pz-fly .82s ease-out forwards}
 }
 @media (hover:hover) {
   #board.pz button:enabled:hover {filter:brightness(1.12)}
-  #board.pz .pz-crop:enabled:hover,#board.pz .pz-safe:enabled:hover {background:#ffea90}
+  #board.pz .pz-crop[aria-pressed]:enabled:hover,#board.pz .pz-safe:enabled:hover {background:#ffea90}
 }
 :root[data-theme=night] #arena #board.table.pz {
   --ink:#162653;

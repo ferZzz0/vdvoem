@@ -55,6 +55,22 @@ for(const [dice,values] of [
   [[6,6,6,6,6],[30,0,20,0,40]],
   [[1,2,2,4,5],[14,0,0,0,0]]
 ]){
+  const picture=make();step(picture,0);picture.dice=dice.slice();
+  const tray=ui(picture).table.innerHTML;
+  const samples=[...tray.matchAll(/<em class="fd-combo"[^>]*>(.*?)<\/em>/g)].map(m=>Array.from(m[1].matchAll(/<i>(\d)<\/i>/g),n=>Number(n[1])));
+  assert.equal(samples.length,values.slice(1).filter(Boolean).length);
+  const pips=Array.from(tray.matchAll(/class="fd-die[^"]*"[^>]*>(.*?)<\/button>/gs),a=>(a[1].match(/<circle /g)||[]).length);
+  assert.deepEqual(pips,dice);
+  for(const sample of samples){
+    const remaining=dice.slice();
+    for(const face of sample){
+      assert.ok(remaining.includes(face),'Подсказка включает отсутствующий кубик');
+      remaining.splice(remaining.indexOf(face),1);
+    }
+  }
+  if(dice.join('')==='11666')assert.deepEqual(samples,[[1,1,6,6],[6,6,6]]);
+  if(dice.join('')==='66666')assert.deepEqual(samples,[[6,6,6],[6,6,6,6,6]]);
+  if(dice.join('')==='12345')assert.deepEqual(samples,[[1,2,3,4]]);
   values.forEach((v,i)=>{
     const m=make();
     step(m,0);m.dice=[...dice];step(m,32+i);

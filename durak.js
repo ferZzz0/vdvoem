@@ -3,6 +3,7 @@ export const info=['Дурак','Карты','5–10 мин','Первым из�
  'Колода из 36 карт от шестёрки до туза. У каждого по шесть. В нашей версии первым атакует Коралл. В реванше игроки меняются цветами. Открытая нижняя карта задаёт козырь и уходит из колоды последней. Козыри на руке отмечены короной, доступные карты выделены золотым краем.',
  'Начните атаку любой картой. Сразу или после ответа можно подкинуть карты тех же достоинств, что уже есть на столе, включая карты защиты. Всего за атаку можно выложить до шести карт, но не больше, чем было у соперника в начале атаки. Нажмите «Передать ход», чтобы дать ему отбиться.',
  'В защите золотая рамка отмечает выбранную цель. Коснитесь карты в пунктирной рамке, чтобы сменить цель. Побейте её старшей картой той же масти или козырем. Козырь бьётся только старшим козырем. Если берёте карты, соперник ещё может подкинуть.',
+ 'Коснитесь своей карты или перетащите её на стол. Чтобы отменить перенос, отпустите карту за пределами стола. Листайте длинную руку вбок или стрелками.',
  'После отбоя атакует бывший защитник. Если он забрал карты, снова атакует прежний игрок. Первым добирает до шести тот, кто атаковал. Если в конце оба остались без карт, это ничья.'];
 
 const ranks=['6','7','8','9','10','В','Д','К','Т'];
@@ -99,7 +100,7 @@ export const rule={
 const red=c=>suit(c)%2===1;
 const name=c=>ranks[rank(c)]+' '+suitName[suit(c)];
 const short=c=>ranks[rank(c)]+suits[suit(c)];
-const crown='<svg class="dk-crown" aria-hidden="true" viewBox="0 0 24 20"><path d="M2 4l5 4 5-6 5 6 5-4-3 13H5Z"/></svg>';
+const crown='<svg class="dk-crown" aria-hidden="true" viewBox="0 0 24 20"><path d="M2 4l5 4 5-6 5 6 5-4-3 13H5Z"/><path d="M6 14H18" stroke="#fff3a7" stroke-width="1.8"/><circle cx="12" cy="9" r="2" fill="#ed7144" stroke="none"/></svg>';
 const suitShapes=[
  'M16 1C13 6 1 11 1 19C1 26 10 29 14 23L10 31H22L18 23C22 29 31 26 31 19C31 11 19 6 16 1Z',
  'M16 30C13 25 1 18 1 11A8 8 0 0 1 16 7A8 8 0 0 1 31 11C31 18 19 25 16 30Z',
@@ -107,33 +108,58 @@ const suitShapes=[
  'M16 0L29 16L16 32L3 16Z'
 ];
 const marks=suitShapes.map(d=>`<svg viewBox="0 0 32 32" class="dk-mark" aria-hidden="true"><path d="${d}"/></svg>`);
+export const cardBack=`<svg aria-hidden="true" class="fc-ornament" viewBox="0 0 84 120" stroke-width="2.3" stroke-linejoin="round" fill="none" stroke="#ffe190">
+  <rect x="4" y="4" width="76" height="112" rx="6"/>
+  <path d="M42 8 76 60 42 112 8 60Z" stroke="#cddaff"/>
+  <path d="M10 24V10H29M74 24V10H55M10 96V110H29M74 96V110H55" stroke-linecap="round"/>
+  <g transform="translate(42 60)">
+    ${Array.from({length:8},(_,i)=>`<path transform="rotate(${i*45})" d="M-6-21 0-31 6-21 0-15Z" fill="${i%2?'#b9cbff':'#ffdd82'}" stroke="none"/>`).join('')}
+    <circle r="20" fill="#2c3178"/><path d="${suitShapes[0]}" transform="translate(-13 -13) scale(.81)" fill="#ffdf8a" stroke="none"/>
+  </g></svg>`;
+// Слегка разворачиваем всю руку веером. Кнопки сохраняют прямоугольную область касания.
+export const fan=(i,n)=>{
+  const d=i-(n-1)/2;
+  return `--fc-tilt:${d*1.35}deg;--fc-lift:${Math.round(d*d-2)}px`;
+};
+const artwork=new Map();
 // Один рисунок для всех трёх колод. Ранг от 2 до 14, масти ♠ ♥ ♣ ♦.
 export function cardArt(n,s){
+  const key=n*4+s;
+  if(artwork.has(key))return artwork.get(key);
   const pip=(x,y,k,flip=false)=>`<path fill="currentColor" stroke="none" transform="translate(${x} ${y}) scale(${k} ${flip?-k:k}) translate(-16 -16)" d="${suitShapes[s]}"/>`;
   let face='';
   if(n<=10){
     const rows=n<4?[13,67]:n<6?[11,69]:n<9?[11,40,69]:[9,30,50,71];
-    for(const y of rows)for(const x of n<4?[32]:[14,50])face+=pip(x,y,n<6?.67:n<9?.59:.53,y>40);
+    for(const y of rows)for(const x of n<4?[32]:[12,52])face+=pip(x,y,n<6?.69:n<9?.61:.55,y>40);
     for(const y of n===7?[25]:n===8||n===10?[24,56]:n%2?[40]:[])face+=pip(32,y,.59,y>40);
   }else if(n===14){
-    face=`<path d="M32 2L62 40 32 78 2 40Z" stroke="#cf9540" fill="#ffdfa1" fill-opacity=".29" stroke-width="2.6"/>
-      <path d="M32 8L36 14 32 19 28 14ZM32 61L36 66 32 72 28 66Z" fill="#cf9540"/>${pip(32,40,1.28)}`;
+    face=`<g stroke="#c58222" stroke-width="1.9" fill="#ffdc8d" stroke-linejoin="round">
+      <path d="M32 1 43 14 31 27 21 14ZM32 79 43 66 32 53 21 66Z"/>
+      <circle cx="32" cy="40" r="29" fill="#ffe5a0"/><circle cx="32" cy="40" r="24" fill="#fffcf3"/>
+      <path d="M32 7 37 15 32 23 27 15ZM32 57 37 65 32 73 27 65Z" fill="#ffca55"/>
+      </g>${pip(32,40,1.2)}`;
   }else{
     const queen=n===12,king=n===13;
-    const hat=n===11?'<path d="M10 26Q3 14 17 10Q41-3 54 16L48 25Z" fill="currentColor"/><path d="M37 20Q38 3 61 3Q56 19 37 20Z" fill="#ffd464"/>':
-      '<path d="M13 24L9 6L23 14L32 2L41 14L55 6L51 24Z" fill="#ffd464"/><path d="M32 10L37 16L32 21L27 16Z" fill="currentColor" stroke="none"/>';
-    face=`<g stroke="#162653" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M7 56L13 28Q16 10 32 12Q50 11 52 28L57 56Z" fill="${queen?'#ffbf57':'#87493a'}"/>
-      <path d="M5 74Q5 53 32 50Q59 53 59 74Z" fill="currentColor"/>
-      <path d="M17 53L32 75L47 53L32 48Z" fill="#fff5c3"/>
-      <path d="M15 27Q16 54 32 55Q48 54 49 27L27 17Z" fill="#ffd7a3"/>
-      <path d="M25 34v2m14-2v2" stroke-width="4"/>
-      ${king?'<path d="M16 40Q26 46 32 40Q38 46 48 40Q43 60 32 62Q21 60 16 40Z" fill="#87493a"/>':'<path d="M28 43q4 4 8 0" fill="none"/>'}
-      ${hat}<path d="M14 23H50" stroke="#ffda62" stroke-width="4"/></g>`;
+    const jewel=['#6ae3d2','#ee445e','#66ceff','#f47842'][s];
+    const hair=queen?'#ffb749':king?'#874535':'#4c374d';
+    const hat=n===11?'<path d="M10 27Q1 14 18 10Q44-3 54 17L46 25Z" fill="currentColor"/><path d="M35 21Q37 3 61 3Q55 21 35 21Z" fill="#ffd464"/>':
+      `<path d="M12 24 7 5 22 14 32 2 42 14 57 5 52 24Z" fill="#ffd464"/><path d="M32 9 37 16 32 22 27 16Z" fill="${jewel}" stroke-width="1.6"/>`;
+    face=`<g stroke="#162653" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M10 51Q2 43 11 30Q17 10 32 12Q53 12 55 33Q63 43 54 52Z" fill="${hair}"/>
+      <path d="M3 76Q3 51 32 49Q61 51 61 76Z" fill="currentColor"/>
+      <path d="M11 56 24 76H40L53 56 45 52 32 66 19 52Z" fill="#fff3d4"/>
+      <path d="M15 26Q14 53 32 55Q50 53 49 26L27 17Z" fill="#ffd6a2"/>
+      <path d="M23 33v3m17-3v3" stroke-width="4"/>
+      ${king?`<path d="M15 39Q24 47 32 40Q40 47 49 39Q44 59 32 62Q20 59 15 39Z" fill="${hair}"/><path d="M28 48H36"/>`:'<path d="M28 44q4 4 8 0" fill="none"/>'}
+      ${queen?'<circle cx="12" cy="44" r="4" fill="#fff4b1"/><circle cx="52" cy="44" r="4" fill="#fff4b1"/>':''}
+      ${hat}<path d="M13 23H51" stroke="#ffda62" stroke-width="4"/>
+      <circle cx="32" cy="68" r="6" fill="${jewel}" stroke="#f8c451" stroke-width="3"/>
+      <path d="M12 70L15 73M52 70L49 73" stroke="#ffda62" stroke-width="3"/></g>`;
   }
-  return `<svg class="fc-print" viewBox="0 0 64 80" aria-hidden="true">${face}</svg>`;
+  const art=`<svg class="fc-print" viewBox="0 0 64 80" aria-hidden="true">${face}</svg>`;
+  artwork.set(key,art);return art;
 }
-const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${marks[suit(c)]}</i>${cardArt(rank(c)+6,suit(c))}${suit(c)===trump?crown:''}</span>`;
+const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><span class="fc-index"><b>${ranks[rank(c)]}</b><i>${marks[suit(c)]}</i></span>${cardArt(rank(c)+6,suit(c))}${suit(c)===trump?crown:''}</span>`;
 const seat=p=>p?'Мята':'Коралл';
 const countCards=board=>board.reduce((sum,[,d])=>sum+(d<0?1:2),0);
 // Один и тот же козырь может подходить к нескольким целям.
@@ -156,7 +182,141 @@ function canCoverAll(open,legal){
 const howMany=n=>n+' '+(n===1?'карту':n>=2&&n<=4?'карты':'карт');
 const btn=(action,text)=>`<button type="button" class="btn primary" data-play="${action}">${text}</button>`;
 const opening=`<div class="dk-empty"><span aria-hidden="true">${marks.map(s=>'<i>'+s+'</i>').join('')}</span>Начало атаки</div>`;
-const backs=`<div class="dk-pack" aria-hidden="true"><span class="dk-back"></span><span class="dk-back"></span><span class="dk-back">${marks[0]}</span></div>`;
+const backs=`<div class="dk-pack" aria-hidden="true">${[0,1,2].map(()=>`<span class="dk-back">${cardBack}</span>`).join('')}</div>`;
+
+const cardID=code=>code<100?code:(code-100)%36;
+const inside=(r,x,y)=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+const middle=(r,axis)=>axis==='x'?r.left+r.width/2:r.top+r.height/2;
+function slide(el,from,to,ms){
+  const dx=middle(from,'x')-middle(to,'x'),dy=middle(from,'y')-middle(to,'y');
+  if(Math.abs(dx)+Math.abs(dy)<2||!to.width||!to.height)return;
+  const lift=el.parentElement.style.getPropertyValue('--fc-lift')||'0px';
+  el.animate([
+    {translate:`${dx}px ${dy}px`,scale:`${from.width/to.width} ${from.height/to.height}`},
+    {translate:'0px '+lift,scale:'1 1'}
+  ],{duration:ms,easing:'cubic-bezier(.15,.7,.25,1)'});
+}
+// В памяти остаются только координаты карт, видимых самому игроку.
+// Двигаем иллюстрацию, а область кнопки сразу доступна на новом месте.
+function moveCards(ctx,m,table,hand,viewer,motion){
+  const old=ctx.handRects,played=ctx.playedCard;
+  ctx.handRects=ctx.playedCard=null;
+  if(!motion)return;
+  if(played&&played.round===m.round&&played.seq+1===m.seq&&played.code===m.last){
+    const arrival=table.querySelector('.dk-placed .dk-card:last-child,.tr-last .tr-card');
+    if(arrival){
+      arrival.classList.add('fc-landing');
+      slide(arrival,played.rect,arrival.getBoundingClientRect(),240);
+    }
+  }
+  if(!hand)return;
+  const same=old?.viewer===viewer&&old.round===m.round&&old.seq+1===m.seq;
+  const rects=new Map();
+  for(const button of hand.querySelectorAll('button')){
+    const id=cardID(Number(button.dataset.play)),rect=button.getBoundingClientRect();
+    rects.set(id,rect);
+    if(same&&old.rects.has(id))slide(button.firstElementChild,old.rects.get(id),rect,190);
+    else if(same)button.firstElementChild.classList.add('fc-drawn');
+  }
+  ctx.handRects={viewer,round:m.round,seq:m.seq,rects};
+}
+
+// Одинаковые жесты для «Дурака» и «Взяток». Касание по-прежнему работает
+// без перетаскивания. Вне стола отпускание всегда отменяет перенос.
+export function cardControls({ctx,m,table,viewer,legal,play,pageBy,defend=false}){
+  if(!table.ownerDocument)return (_,code)=>play(code);
+  const hand=table.querySelector('.dk-hand,.tr-hand');
+  const desk=table.querySelector('.dk-desk,.tr-duel');
+  const doc=table.ownerDocument;
+  const motion=!doc.documentElement.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!!table.animate;
+  moveCards(ctx,m,table,hand,viewer,motion);
+  const seq=m.seq,round=m.round;
+  const valid=()=>!ctx.closed&&round===m.round&&seq===m.seq&&hand?.isConnected;
+  const submit=(el,code,rect)=>{
+    if(!valid()||ctx.stale||!legal.includes(code))return;
+    if(motion&&el.closest('.dk-hand,.tr-hand'))ctx.playedCard={seq,round,code,rect:rect||el.getBoundingClientRect()};
+    play(code);
+  };
+  if(!hand||!desk)return submit;
+  if(ctx.cardPage&&motion)hand.animate([{translate:ctx.cardPage*20+'% 0',opacity:.25},{translate:'0 0',opacity:1}],{duration:180,easing:'ease-out'});
+  ctx.cardPage=0;
+  let grab=null;
+  table.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    ctx.cardDragged=false;
+    if(!valid()||!hand.contains(e.target))return;
+    const button=e.target.closest('button:enabled');
+    if(!button&&!pageBy)return;
+    grab={pointer:e.pointerId,x:e.clientX,y:e.clientY,button,art:button?.firstElementChild};
+  };
+  const move=e=>{
+    if(!grab||e.pointerId!==grab.pointer||!valid())return;
+    const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+    if(!grab.mode){
+      if(Math.hypot(dx,dy)<10)return;
+      grab.mode=pageBy&&Math.abs(dx)>Math.abs(dy)*1.45?'page':grab.button&&dy<0?'card':'cancel';
+      if(e.type==='pointermove'&&e.buttons&&table.hasPointerCapture&&!table.hasPointerCapture(e.pointerId))table.setPointerCapture(e.pointerId);
+      if(grab.mode==='card'){
+        grab.art.getAnimations?.().forEach(animation=>animation.cancel());
+        grab.start=grab.button.getBoundingClientRect();
+        grab.area=desk.getBoundingClientRect();
+        grab.zones=defend?[...desk.querySelectorAll('[data-target]')].map(el=>({el,box:el.getBoundingClientRect()})):[];
+        grab.button.classList.add('fc-lift');
+      }
+    }
+    if(grab.mode==='page'){
+      if(motion)hand.style.translate=Math.max(-36,Math.min(36,dx*.32))+'px 0';
+      return;
+    }
+    if(grab.mode!=='card')return;
+    const {button,art,area,zones,start}=grab;
+    const zone=zones.find(z=>inside(z.box,e.clientX,e.clientY)),target=zone?.el;
+    const code=Number(button.dataset.play);
+    const option=target?cover(+target.dataset.target,cardID(code)):code;
+    const over=dy<-20&&inside(area,e.clientX,e.clientY);
+    grab.drop=over&&legal.includes(option)?option:null;
+    button.classList.toggle('fc-cover',!!zone&&over);
+    // Когда отпускают над целью, оставляем видимым её угол с рангом и мастью.
+    let x=dx,y=dy-12;
+    if(zone&&over){
+      x=middle(zone.box,'x')+.11*zone.box.width-middle(start,'x');
+      y=middle(zone.box,'y')+.13*zone.box.height-middle(start,'y');
+    }
+    x=Math.min(area.right-start.right,Math.max(area.left-start.left,x));
+    if(over)y=Math.min(area.bottom-start.bottom,Math.max(area.top-start.top,y));
+    art.style.translate=x+'px '+y+'px';
+    desk.classList.toggle('fc-ready',grab.drop!==null);
+    for(const z of zones){
+      z.el.classList.toggle('fc-target',grab.drop!==null&&+z.el.dataset.target===Math.floor((option-100)/36));
+      z.el.classList.toggle('fc-blocked',!!over&&target===z.el&&grab.drop===null);
+    }
+  };
+  table.onpointermove=move;
+  table.onpointerup=table.onpointercancel=e=>{
+    if(!grab||e.pointerId!==grab.pointer)return;
+    if(e.type==='pointerup')move(e);
+    const g=grab;grab=null;
+    if(!g.mode)return;
+    if(e.cancelable)e.preventDefault();
+    ctx.cardDragged=true;
+    const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    const release=e.type==='pointerup'&&valid();
+    if(g.mode==='page'){
+      hand.style.translate='';
+      if(release&&Math.abs(dx)>=38&&Math.abs(dx)>Math.abs(dy)*1.45)pageBy(dx<0?1:-1);
+    }else if(g.mode==='card'){
+      const rect=g.art.getBoundingClientRect();
+      g.art.style.translate='';
+      g.button.classList.remove('fc-lift','fc-cover');
+      desk.classList.remove('fc-ready');
+      g.zones.forEach(z=>z.el.classList.remove('fc-target','fc-blocked'));
+      if(release&&g.drop!=null)submit(g.button,g.drop,rect);
+      else if(motion)slide(g.art,rect,g.button.getBoundingClientRect(),175);
+    }
+  };
+  return submit;
+}
+
 export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
   const rival=ctx.training?'Бот':'Друг';
@@ -178,7 +338,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const targets=isDefence?open.filter(validTarget):[];
   if(isDefence&&!targets.includes(ui.target))ui.target=targets[0]??-1;
   const suitMark=m.deck.length?short(m.deck[0]):suits[m.trump];
-  const status=`<div class="dk-status"><span class="dk-meter" style="--pct:${m.deck.length/24*100}%">Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span class="dk-meter" style="--pct:${m.discard.length/36*100}%">Бито <b>${m.discard.length}</b></span></div>`;
+  const status=`<div class="dk-status"><span class="dk-meter" style="--pct:${m.deck.length/24*100}%"><i class="dk-stock${m.deck.length?'':' dk-out'}" aria-hidden="true">${m.deck.length?cardBack:''}</i>Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span class="dk-meter" style="--pct:${m.discard.length/36*100}%">Бито <b>${m.discard.length}</b></span></div>`;
   const previous=!m.board.length&&m.previous.length>0;
   const label=p=>ctx.local?seat(p):p===viewer?'Вы':rival;
   let caption='',marked=-1;
@@ -219,7 +379,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const pages=Math.ceil(cards.length/6);
   const firstPageHasMove=ui.page>0&&cards.some(playable)&&!cards.slice(ui.page*6,ui.page*6+6).some(playable);
   const pager=pages>1?`<div class="dk-pages"><button type="button" data-page="-1" aria-label="Предыдущие карты">‹</button><span aria-live="polite">${ui.page+1} / ${pages}</span><button type="button" data-page="1" aria-label="Следующие карты">›</button></div>`:'';
-  const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
+  const face=cards.slice(ui.page*6,ui.page*6+6).map((c,i,row)=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" style="${fan(i,row.length)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
   const back=`<div class="dk-handoff">${backs}${seat(viewer)}, ваш ход</div>`;
   const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака · до '+m.limit):open.length>1?'Защита · '+open.length:'Защита';
   const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
@@ -227,7 +387,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const end=m.winner===null?'У обоих закончились карты':ctx.local?'Без карт · '+seat(m.winner^m.x):m.winner===ctx.side?'Вы вышли без карт':rival+' вышел без карт';
   table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff dk-end">${crown}${end}</div>`:hidden?back:hand);
   ui.reveal=false;
-  if(fresh)table.classList.add('dk-deal');
+  if(fresh&&m.last!==PASS)table.classList.add('dk-deal');
   aid.innerHTML='';
   if(m.finished)hint.textContent='';
   else if(hidden){
@@ -238,8 +398,8 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     if(m.board.length){
       aid.innerHTML=legal.includes(PASS)?btn(PASS,'Передать ход'):btn(DONE,m.taking?'Завершить подкидку':'Бито');
       const options=[...new Set(legal.filter(c=>c<36).map(rank))].sort((a,b)=>a-b).map(i=>ranks[i]);
-      hint.textContent=(m.taking?rival+' берёт. ':'')+'Можно подкинуть '+options.join(', ');
-    }else hint.textContent='Начните атаку любой картой';
+      hint.textContent=(m.taking?label(1-m.lead)+' берёт. ':'')+'Можно подкинуть '+options.join(', ');
+    }else hint.textContent='Коснитесь карты или тяните её на стол';
   }else{
     aid.innerHTML=btn(TAKE,'Взять '+howMany(countCards(m.board)));
     const chosen=ui.target<0?'':short(m.board[ui.target][0]);
@@ -250,27 +410,11 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   if(firstPageHasMove)hint.textContent='Подходящие карты на первой странице';
   function pageBy(delta){
     ctx.durakTap=null;
+    ctx.cardPage=delta;
     ui.page=(ui.page+delta+pages)%pages;
     redraw();
   }
-  // Листание длинной руки жестом дублирует стрелки. После смахивания
-  // браузер иногда отправляет ещё и click в ту же точку.
-  if(pages>1){
-    let start;
-    table.onpointerdown=e=>{
-      // Новое касание после смахивания — уже самостоятельный выбор.
-      ui.swiped=0;
-      start=e.isPrimary&&e.target.closest('.dk-hand')?e:null;
-    };
-    table.onpointerup=e=>{
-      if(!start||start.pointerId!==e.pointerId||ctx.closed||ctx.durak!==ui)return;
-      const dx=e.clientX-start.clientX,dy=e.clientY-start.clientY;
-      start=null;
-      if(Math.abs(dx)<38||Math.abs(dx)<Math.abs(dy)*1.6)return;
-      e.preventDefault();ui.swiped=Date.now();pageBy(dx<0?1:-1);
-    };
-    table.onpointercancel=()=>{start=null};
-  }
+  const submit=cardControls({ctx,m,table,viewer,legal,play,pageBy:pages>1?pageBy:null,defend:isDefence});
   function click(e){
     const el=e.target.closest('button');
     if(!el||el.disabled||ctx.closed||key!==m.round+'/'+m.seq||m.finished)return;
@@ -284,9 +428,9 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     }
     if(data.show!==undefined&&hidden&&!(e.detail>1)){ui.handoff=false;ui.reveal=true;redraw();return}
     if(hidden)return;
-    if(e.detail&&Date.now()-ui.swiped<250)return;
+    if(e.detail&&ctx.cardDragged&&table.contains(el))return;
     if(data.target!==undefined&&targets.includes(Number(data.target))){ctx.durakTap=null;ui.target=Number(data.target);ui.page=0;redraw();return}
-    if(data.play!==undefined&&legal.includes(Number(data.play)))play(Number(data.play));
+    if(data.play!==undefined&&legal.includes(Number(data.play)))submit(el,Number(data.play));
   }
   table.onclick=aid.onclick=click;
 }

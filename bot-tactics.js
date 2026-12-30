@@ -126,6 +126,37 @@ function amazonReply(b,us,them){
   }
   return worst;
 }
+// К концу партии клетки часто разделены на островки. Высокая подвижность
+// не гарантирует, что хватит ходов. Ищем доказанный выигрыш, пока свободно
+// до восьми клеток. На сложной позиции сохраняем обычную оценку за два хода.
+function amazonEnding(board,turn,order){
+  const cells=range(36).filter(i=>board[i]!==2);
+  if(cells.length>12)return null;
+  const cache=new Map();
+  let remaining=512;
+  function solve(p,list){
+    let key=p;
+    const mine=[];
+    for(const i of cells){
+      key=4*key+board[i]+1;
+      if(board[i]===p)mine.push(i);
+    }
+    if(cache.has(key))return cache.get(key);
+    if(!remaining)return null;
+    remaining--;
+    for(const code of list??tactics.amazons.legal({board,turn:p})){
+      const a=mine[code>=1296?1:0],j=Math.floor(code/36)%36,t=code%36;
+      board[a]=-1;board[j]=p;board[t]=2;
+      const reply=solve(1-p);
+      board[t]=-1;board[j]=-1;board[a]=p;
+      if(reply===null)return null;
+      if(reply===-1){cache.set(key,code);return code}
+    }
+    cache.set(key,-1);
+    return -1;
+  }
+  return solve(turn,order.map(v=>v.code));
+}
 function amazons(m,legal,hard){
   const b=m.board.slice(),us=locate(b,m.turn),them=locate(b,1-m.turn);
   const own=new Uint8Array(36),other=new Uint8Array(36),queue=new Uint8Array(36);
@@ -149,6 +180,10 @@ function amazons(m,legal,hard){
   }
   if(!hard)return pick;
   choices.sort((x,y)=>y.score-x.score);
+  if(choices.length>1){
+    const win=amazonEnding(b,m.turn,choices);
+    if(win!==null&&win>=0)return win;
+  }
   best=-Infinity;
   for(const {code,score,k,a,j,t} of choices.slice(0,legal.length<45?20:7)){
     b[a]=-1;b[j]=0;us[k]=j;b[t]=2;

@@ -7,7 +7,8 @@
   display:grid;grid-template-columns:100%;grid-template-rows:auto minmax(0,4fr) auto minmax(0,5fr);
   gap:clamp(4px,1.7cqh,10px);padding:clamp(7px,2.4cqw,12px);border:3px solid var(--ink);border-radius:24px;
   background:
-    radial-gradient(#ece1ff13 1px,transparent 1.1px) center/10px 10px,
+    repeating-linear-gradient(45deg,#d9cbff09 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-45deg,#35204413 0 1px,transparent 1px 5px),
     radial-gradient(ellipse at 42% 33%,var(--tr-light),var(--tr-dark) 92%);
   box-shadow:inset 0 0 0 3px #f7deff27,0 5px var(--ink);
   color:#fff;font-size:clamp(11px,3.8cqw,16px);font-weight:800;line-height:1.2;
@@ -98,6 +99,10 @@
 .tricks .tr-slot .tr-suit{width:53%;height:43%;color:#f3ebffad}
 .tricks .tr-slot i{font:800 1.3em/1 var(--display);color:#e6dcff61}
 .tricks .tr-slot{box-shadow:inset 0 0 0 4px #d7cdff0e}
+.tricks .tr-current .tr-slot{border-color:var(--tr-gold);background:#130a324d}
+.tricks .tr-current .tr-slot i{color:#ffebacc4}
+.tricks .tr-current .tr-slot .tr-suit{color:#fff2c8}
+.tricks .tr-duel.fc-ready .tr-current .tr-slot{border-color:#b5ffc4;background:#b5ffc428}
 .tricks .tr-place.tr-won .tr-card{outline:2px solid var(--tr-gold);outline-offset:2px}
 .tricks .tr-back .tr-crown{width:70%;height:60%;transform:rotate(8deg);filter:drop-shadow(0 2px var(--ink))}
 .tricks .tr-head .tr-toggle{
@@ -132,14 +137,6 @@
   box-shadow:inset 0 0 0 3px #4756c5,0 2px var(--ink),5px 4px #fff,6px 6px var(--ink);
 }
 .tricks .tr-final strong{font:800 clamp(22px,8cqh,46px)/1.2 var(--display);color:white}
-@container (height >= 350px){
-  .tricks .tr-card b{position:absolute;left:8%;top:6%}
-  .tricks .tr-card .tr-suit{margin-top:24%;height:44%}
-  .tricks .tr-place .tr-card .tr-suit,.tricks .tr-hand:not(.tr-two) .tr-card .tr-suit{margin:0;height:39%}
-  .tricks .tr-place .tr-card:after,.tricks .tr-hand:not(.tr-two) .tr-card:after{
-    content:attr(data-rank);position:absolute;bottom:6%;right:8%;font-size:.85em;transform:rotate(180deg);
-  }
-}
 @container (height < 270px){
   #arena #board.table.tricks{font-size:11px;padding:5px;gap:4px}
   .tricks .tr-card{font-size:clamp(12px,5.6cqh,15px)}

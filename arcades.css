@@ -1,6 +1,7 @@
 /* Аркады. SVG занимает весь квадрат, панель управления — одну строку. */
 #arena #board.table.arc-board{
   --ink:#162653;
+  position:relative;
   display:block;
   width:min(100%,var(--limit,100%));
   aspect-ratio:1;
@@ -14,9 +15,18 @@
 }
 #arena #board.table.arc-board.arc-touch{cursor:crosshair}
 .arc-board .arc-field{width:100%;height:100%;pointer-events:none}
+#arena #board.arc-board .arc-watch{
+  position:absolute;right:1%;top:0;width:54%;height:12%;
+  margin:0;padding:0;min-height:0;border:0;border-radius:12px;
+  background:transparent;box-shadow:none;touch-action:manipulation;cursor:pointer;
+}
+#arena #board.arc-board .arc-watch:focus-visible{outline:2.5px solid #ffc649;outline-offset:-2px}
+#arena #board.arc-board .arc-watch:active{background:#fff3}
 .arc-board .arc-field text{font-family:Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .arc-board .arc-numbers text{paint-order:stroke fill;stroke:var(--ink);stroke-width:3px}
 .arc-board :is(.arc-skate,.arc-ball,.arc-pin,.arc-ring,.arc-flare,.arc-shadow,.arc-trail,.arc-lights){opacity:0}
+.arc-board :is(.arc-takeoff,.arc-swish,.arc-contact,.arc-burst,.arc-spent,.arc-power,.arc-court-glow){opacity:0}
+.arc-board :is(.arc-glide,.arc-end-rocks,.arc-roll-shadow,.arc-roll-wake){opacity:0}
 .arc-board :is(.arc-skate,.arc-ball,.arc-shadow,.arc-net,.arc-flare,.arc-ring,.arc-dart){transform-origin:0 0}
 .arc-board .arc-dart{filter:drop-shadow(1px 3px 1px #0f173950)}
 .arc-board .arc-sweep{
@@ -48,7 +58,7 @@
   line-height:1;
   color:var(--ink);
 }
-#actions .arc-throw{
+#actions .arc-throw,#actions .arc-back{
   flex:1 1 auto;
   background:linear-gradient(180deg,#596af7,#3444ce);
   color:white;
@@ -58,6 +68,8 @@
 #actions .arc-key:enabled:active{transform:translateY(2px);box-shadow:0 1px var(--ink)}
 #actions .arc-key svg{width:22px;height:22px;max-width:100%}
 #actions .arc-key:disabled{opacity:.52}
+#actions .arc-keys.arc-watching>:not(.arc-back,.arc-repeat){display:none}
+#actions .arc-keys.arc-watching :is(.arc-back,.arc-repeat){flex:1;min-width:0;font-size:16px}
 #actions .arc-range{
   appearance:none;-webkit-appearance:none;width:0;flex:1 1 36%;height:var(--control);
   color:var(--ink);border:0;background:transparent;margin:0;padding:0 3px;
@@ -84,7 +96,7 @@
 #actions .arc-range+.arc-key{flex:1 0 auto}
 :root[data-theme=night] #arena #board.table.arc-board{--ink:#162653;border-color:#06112b;box-shadow:0 4px #06112b}
 :root[data-theme=night] #actions .arc-key{border-color:#06112b;box-shadow:0 3px #06112b}
-:root[data-theme=night] #actions .arc-throw{background:linear-gradient(#596af7,#3846ce)}
+:root[data-theme=night] #actions :is(.arc-throw,.arc-back){background:linear-gradient(#596af7,#3846ce)}
 :root[data-theme=night] #actions .arc-range{color:#081638;--track:linear-gradient(#91a6f1,#758dd8)}
 html.still .arc-board .arc-sweep{animation:none}
 @media (max-height:365px),(max-width:350px){

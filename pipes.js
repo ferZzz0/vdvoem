@@ -81,11 +81,12 @@ const port=linked=>`<path d="M50 50H${linked?100:91}" stroke="${ink}" stroke-wid
   ${linked?'<g class="pipes-bubble" fill="#f3ffff"><circle cx="80" cy="50" r="3.2"/><circle cx="88" cy="48" r="1.8"/></g>':
    '<rect x="80" y="33" width="11" height="34" rx="3" fill="#eaf7ff" stroke="#162653" stroke-width="3.6"/><path d="M85 46V61" stroke="#8da7c4" stroke-width="3"/>'}`;
 const ports=[port(false),port(true)];
-const valve=`<circle cx="50" cy="53" r="21" fill="${ink}"/>
-  <circle cx="50" cy="50" r="21" stroke="${ink}" stroke-width="4" fill="var(--valve)"/>
-  <path d="M36 44Q39 35 50 35" fill="none" stroke="#fff9" stroke-width="3" stroke-linecap="round"/>
-  <path d="M41 54a10 10 0 1 1 12 6" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="4"/>
-  <path d="M46 60l11-6v12Z" fill="${ink}"/>`;
+const valve=`<circle cx="50" cy="53" r="23" fill="${ink}"/>
+  <circle cx="50" cy="49" r="21" stroke="${ink}" stroke-width="4" fill="var(--valve)"/>
+  <path d="M32 54Q48 70 68 54Q62 69 50 68Q37 68 32 54Z" fill="#ab60154d"/>
+  <path d="M35 42Q40 32 52 33" fill="none" stroke="#ffffffe0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M58 56a10 10 0 1 1 1-12" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="4"/>
+  <path d="M51 47l12 3-1-13Z" fill="${ink}"/>`;
 function tee(b,i){
   const adjacent=[i-n,i%n===n-1?-1:i+1,i+n,i%n===0?-1:i-1];
   let arms='';
@@ -108,7 +109,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   table.className='table pipes';
   const html=cells.map(i=>{
     const last=i===m.last;
-    return `<button type="button" class="pipes-tile${last?' pipes-last':''}${last&&fresh?' pipes-turn':''}"
+    return `<button type="button" class="pipes-tile${last?' pipes-last':''}${last&&fresh&&ctx.pipeShown!==i?' pipes-turn':''}"
       data-play="${i}" aria-label="Ряд ${1+Math.floor(i/n)}, труба ${1+i%n}, закрыта ${sides[m.board[i]]}. Повернуть по часовой стрелке" ${lock?'disabled':''}>
       ${tee(m.board,i)}</button>`;
   });
@@ -116,9 +117,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   aid.replaceChildren();
   const result=m.changed.length?(m.drops[m.changed[0]]?'Мята +1':'Коралл +1'):'';
   const turn='Ход '+(m.seq+1)+' из '+turns;
+  const prompt=m.seq===turns-1?'Последний поворот':m.seq<2?'Коснитесь трубы ↻':m.seq<6?'Удержите для просмотра':'Замкните квадрат';
   hint.textContent=m.finished?'Капли · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
-    [result,wait?'Ход соперника':result?'':m.seq<2?'Нажмите на трубу ↻':m.seq<6?'Удержите для просмотра':'Замкните квадрат',turn].filter(Boolean).join(' · ');
-  let press=null,cancelled=false;
+    [result,wait?'Ход соперника':result?'':prompt,turn].filter(Boolean).join(' · ');
+  let press=null,cancelled=false,shown=null;
   const release=()=>{
     if(!press)return;
     clearTimeout(press.timer);
@@ -135,7 +137,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     table.onpointerdown=e=>{
       const cell=e.target.closest('button[data-play]');
       if(!e.isPrimary||e.button!==0||!cell)return;
-      release();cancelled=false;
+      release();cancelled=false;shown=null;
       const i=Number(cell.dataset.play);
       press={id:e.pointerId,cell,i,rect:cell.getBoundingClientRect(),message:hint.textContent};
       cell.setPointerCapture?.(e.pointerId);
@@ -143,6 +145,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
         if(!cell.isConnected||ctx.closed||ctx.stale)return;
         const after=m.board.slice();after[i]=(after[i]+1)%4;
         const j=corners.findIndex((a,k)=>m.drops[k]<0&&closed(after,a));
+        // Перерисовка соседних стыков не должна снова крутить предыдущий вентиль.
+        table.querySelector('.pipes-turn')?.classList.remove('pipes-turn');
         press.preview=true;cell.classList.add('pipes-preview');table.classList.add('pipes-looking');
         // У соседей также меняется стык. До подтверждения сохраняем прежний вид.
         press.original=[];
@@ -159,6 +163,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
       if(!press||e.pointerId!==press.id)return;
       const {top,right,bottom,left}=press.rect;
       cancelled=e.type==='pointercancel'||e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom;
+      if(!cancelled&&e.type==='pointerup'&&press.preview)shown=press.i;
       if(cancelled||e.type==='pointerup')release();
     };
   }
@@ -175,7 +180,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
       ctx.pipeTap={round:m.round,seq:m.seq,time:e.timeStamp};
     }
     const keyboard=cell.matches?.(':focus-visible')&&!e.detail;
-    play(i);
+    // Удержание уже показало результат поворота. При отпускании достаточно
+    // закрепить его и подсветить каплю, без второго вращения той же детали.
+    ctx.pipeShown=e.detail?shown:null;
+    try{play(i)}finally{ctx.pipeShown=null}
     if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]')){
       table.querySelector('[data-play="'+i+'"]:enabled')?.focus({preventScroll:true});
     }

@@ -41,7 +41,7 @@ for(let seed=10;seed<=99;seed++)for(const round of [0,1,2,7]){
   assert.ok(a.apply(msg,player));assert.ok(b.apply(msg,player));
   assert.equal(b.apply(msg,player),false);
   assert.deepEqual(a,b);assert.equal(a.score[point],prev+1);assert.equal(a.next,1-player);
-  if(fail){assert.equal(a.echoResult.expected,seq[i]);assert.equal(a.echoResult.actual,(seq[i]+1)%4)}
+  if(fail){assert.equal(a.echoResult.step,i+1);assert.equal(a.echoResult.expected,seq[i]);assert.equal(a.echoResult.actual,(seq[i]+1)%4)}
   if(!a.finished){
    if(fail||n===6)assert.equal(a.series.length,3);
    else assert.deepEqual(a.series,seq.concat(extra));

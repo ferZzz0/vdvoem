@@ -1,13 +1,14 @@
 /* Игровой стол и карты «Дурака» */
 #arena #board.table.durak{
-  --ink:#162653;--dk-cloth:#20816e;--dk-edge:#0b574c;--dk-paper:#fff;--dk-base:#fff9e8;
+  --ink:#162653;--dk-cloth:#16876b;--dk-edge:#074846;--dk-paper:#fff;--dk-base:#fff9e8;
   --dk-muted:#d4e5e2;--dk-mid:#bbd3d1;
   width:100%;height:calc(100% - 8px);max-height:490px;aspect-ratio:auto;
   display:grid;grid-template-columns:100%;grid-template-rows:auto minmax(0,1.3fr) auto minmax(0,1fr);
   align-items:stretch;gap:clamp(4px,1.8cqh,10px);padding:clamp(7px,2.2cqw,14px);
   border:3px solid #162653;border-radius:23px;background:
-   radial-gradient(#d3fff610 .8px,transparent 1px) center/8px 8px,
-   radial-gradient(ellipse at 50% 30%,var(--dk-cloth),var(--dk-edge) 85%);
+   repeating-linear-gradient(45deg,#c1ffdb07 0 1px,transparent 1px 5px),
+   repeating-linear-gradient(-45deg,#03193709 0 1px,transparent 1px 5px),
+   radial-gradient(ellipse at 44% 34%,var(--dk-cloth),var(--dk-edge) 93%);
   box-shadow:inset 0 0 0 3px #abffe22b,0 5px #162653;
   color:#fff;isolation:isolate;
 }
@@ -25,7 +26,9 @@
   color:#e7fff7;font-weight:800;font-size:clamp(11px,3.55cqw,15px);
   line-height:1.2;justify-content:space-between;font-variant-numeric:tabular-nums;
 }
-.durak .dk-status{padding:1px 3px}
+.durak .dk-status{padding:1px 3px;display:grid;grid-template-columns:1fr auto 1fr}
+.durak .dk-meter{justify-self:start}
+.durak .dk-meter:last-child{justify-self:end}
 .durak .dk-status b{color:#fff;font-size:1.12em}
 .durak .dk-trump{border-radius:9px;display:inline-flex;align-items:center;gap:5px}
 .durak .dk-trump b{color:#162653;background:var(--dk-base);border-radius:6px;padding:4px 7px;box-shadow:0 2px #162653;font-size:1.25em}
@@ -49,7 +52,13 @@
 .durak .dk-card b{font-weight:800;letter-spacing:-.04em}
 .durak .dk-card i{display:grid;place-items:center;font-size:1.15em;line-height:1}
 .durak .dk-mark{width:1em;height:1em;fill:currentColor;stroke:none}
-.durak .dk-meter{position:relative;padding-bottom:5px}
+.durak .dk-meter{position:relative;padding-bottom:5px;display:flex;align-items:center;gap:.32em}
+.durak .dk-stock{
+  width:1.04em;height:1.45em;background:#4743a9;transform:rotate(-8deg);
+  box-shadow:1.5px 1.5px #fffbee,3px 3px #101e3b82;border:1px solid #fff9d8;
+  border-radius:3px;margin-inline:1px 3px;
+}
+.durak .dk-stock.dk-out{background:none;box-shadow:none;border-style:dashed;opacity:.65}
 .durak .dk-meter:after{content:"";position:absolute;inset:auto 0 0;height:3px;border-radius:4px;
   background:linear-gradient(to right,#93f8dc var(--pct),#092c3785 var(--pct))}
 .durak .dk-meter:last-child:after{background:linear-gradient(to right,#ffda76 var(--pct),#092c3785 var(--pct))}
@@ -72,11 +81,11 @@
 .durak .dk-previous .dk-card{background:var(--dk-muted)}
 .durak .dk-caption{position:absolute;bottom:2px;z-index:1;font-size:clamp(11px,3.8cqw,16px);font-weight:800;border-radius:20px;padding:3px 12px;background:#13264be8;color:#fff4c2;pointer-events:none;line-height:1.25}
 .durak .dk-empty{font-weight:800;font-size:clamp(13px,4cqw,18px);color:#d5fbee;text-align:center}
-.durak .dk-empty span{display:flex;justify-content:center;margin:0 auto .8em;font:normal clamp(17px,6.1cqh,32px)/1 Georgia,serif;color:#b1ebd9}
+.durak .dk-empty span{display:flex;justify-content:center;margin:0 auto .88em;font:normal clamp(18px,7cqh,36px)/1 Georgia,serif;color:#c1fae5}
 .durak .dk-empty i{
   display:grid;place-items:center;width:1.36em;height:1.92em;margin:0 -.08em;
-  background:linear-gradient(140deg,#1a6865,#13474a);border:1.5px solid #8fcdbc;border-radius:.25em;
-  font-style:normal;transform:rotate(-18deg) translateY(.18em);box-shadow:0 3px #072f364d,inset 0 0 0 3px #fff1;
+  background:linear-gradient(140deg,#176863,#103c46);border:1.5px solid #ead097;border-radius:.25em;
+  font-style:normal;transform:rotate(-18deg) translateY(.18em);box-shadow:0 3px #072f3699,inset 0 0 0 3px #ffefbf20;
 }
 .durak .dk-empty i:nth-child(2){transform:rotate(-6deg)}
 .durak .dk-empty i:nth-child(3){transform:rotate(6deg)}
@@ -88,7 +97,7 @@
 .durak .dk-duo.dk-focus .dk-card{outline:2.5px solid #ffe16b;outline-offset:1px;box-shadow:0 0 14px #ffee7e7d,inset 0 -3px #ffdf7955}
 .durak .dk-duo.dk-focus:before{content:"";position:absolute;top:0;width:16px;height:9px;clip-path:polygon(0 0,100% 0,50% 100%);background:#ffe16b}
 .durak .dk-done .dk-card{position:absolute;height:59%;width:92%;font-size:clamp(12px,min(5.25cqw,5.25cqh),23px)}
-.durak .dk-done .dk-card:first-child{top:0;left:0;justify-content:center;padding-top:5%;opacity:.94}
+.durak .dk-done .dk-card:first-child{top:0;left:0;justify-content:center;opacity:.94}
 .durak .dk-done .dk-card:last-child{bottom:0;right:0;transform:rotate(5deg)}
 .durak .dk-done .dk-card:first-child{flex-direction:row;align-items:flex-start;gap:0}
 .durak .dk-done .dk-card:first-child i{font-size:.92em}
@@ -120,13 +129,6 @@
   .durak .dk-play:not(:disabled):hover{transform:translateY(-7%)}
   .durak .dk-duo:not(:disabled):hover .dk-card{outline:2px solid #fff}
 }
-@container (height >= 285px) and (width >= 280px){
-  .durak .dk-play .dk-card{font-size:clamp(14px,min(5.2cqw,5.6cqh),22px)}
-  .durak .dk-play .dk-card b,.durak .dk-play .dk-card:after{position:absolute;letter-spacing:-.06em;line-height:1}
-  .durak .dk-play .dk-card b{top:5%;left:10%}
-  .durak .dk-play .dk-card:after{content:attr(data-rank);bottom:6%;right:10%;transform:rotate(180deg)}
-  .durak .dk-play .dk-card i{font-size:1.65em}
-}
 @container (height < 230px){
   #arena #board.table.durak{padding:5px;gap:3px}
   .durak .dk-desk{padding-block:3px}
@@ -140,7 +142,7 @@
   .durak .dk-empty span{display:none}
 }
 @container (height < 285px) or (width < 280px){
-  .durak .dk-play .dk-crown{top:-3px;right:-2px;background:#fff4bf;border-radius:3px}
+.durak .dk-play .dk-crown{background:#fff4bf;border-radius:3px}
 }
 html.still #board.durak *{animation:none;transition:none}
 @media(prefers-reduced-motion:reduce){

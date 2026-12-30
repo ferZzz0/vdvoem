@@ -2,7 +2,7 @@
 // вычисляют отскоки по одному и тому же коду удара без привязки к кадрам.
 export const info={golf:['Мини-гольф','Аркады','2–4 мин',
   'Закатите мяч в лунку за меньшее число ударов.',
-  'Коснитесь поля в точке, куда хотите отправить мяч. Чем дальше точка, тем сильнее удар. Двигайте палец для прицеливания. Стрелками можно уточнить угол, а ползунком выбрать силу. Нажмите «Удар».',
+  'Коснитесь поля в точке, куда хотите отправить мяч. Чем дальше точка, тем сильнее удар. Двигайте палец для прицеливания. Для точной настройки угла нажмите стрелку или удерживайте её. Выберите силу ползунком и нажмите «Удар».',
   'Пунктир показывает начало пути, жёлтые точки — отскоки. На коротком ударе кольцо показывает место остановки. Мячи проходят друг сквозь друга.',
   'По очереди сделайте до восьми ударов каждым мячом. Если первый игрок попал в лунку, у второго есть ответный удар для ничьей. Если оба промахнулись восемь раз, побеждает ближайший к лунке. При равном расстоянии — ничья.']};
 export const statNames={golf:'Ударов'};
@@ -78,7 +78,8 @@ const flag=line('M0 0V-45',ink,5)+line('M0 0V-45','#fff',1.8)+
   circle(0,-48,3.8,gold,ink,2);
 const star=line('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',ink,2.4,gold);
 const ball=color=>circle(0,3,R,'#18395547','none')+circle(0,0,R,color,ink,2.4)+
-  line('M-6-2Q-4-7 1-6','#fff',2.8)+line('M6 2Q5 5 1 6','#17294d38',2.6);
+  line('M-6-2Q-4-7 1-6','#fff',2.8)+line('M6 2Q5 5 1 6','#17294d38',2.6)+
+  '<g class="gf-dimples" stroke="none" fill="#16265355"><circle cx="4" cy="-2" r="1.15"/><circle cx="1" cy="1" r="1.2"/><circle cx="5" cy="2" r="1.1"/></g>';
 export const covers={golf:
   '<ellipse cx="124" cy="127" rx="83" ry="11" fill="#22376b25"/>'+
   line('M29 91Q26 71 87 70Q100 43 159 50Q226 60 205 91Q201 115 148 119Q127 143 57 124Q24 116 29 91',ink,3.5,'#29ac84')+
@@ -97,7 +98,7 @@ function obstacle([x,y,u,v,r]){
   const width=u-x+2*r,height=v-y+2*r;
   const block=(dy,c)=>`<rect x="${x-r}" y="${y-r+dy}" width="${width}" height="${height}" rx="${r}" fill="${c}" stroke="${ink}" stroke-width="2.7"/>`;
   const stripe=line('M-16 5l6-10M-5 5l6-10M6 5l6-10','#a85532',4);
-  return block(4,'#d67539')+block(0,'#ffbe5e')+
+  return line(`M${x+1} ${y+7}L${u+1} ${v+7}`,'#12575b4f',2*r+2)+block(4,'#d67539')+block(0,'#ffbe5e')+
     `<g transform="translate(${(x+u)/2} ${(y+v)/2}) rotate(${x===u?90:0})">${stripe}</g>`+
     line(`M${x-4} ${y-4}L${u-4} ${v-4}`,'#fff2b0',3.4)+
     [[x,y],[u,v]].map(([a,b])=>circle(a,b,3.3,'#ffedb9',ink,1.8)).join('');
@@ -107,8 +108,12 @@ function grass(){
   const daisy=line('M-3-3C-4-10 4-10 3-3C10-4 10 4 3 3C4 10-4 10-3 3C-10 4-10-4-3-3Z','#479467',1.25,'#fffef2')+circle(0,0,2.7,gold,'#e99534',1);
   const leaves=line('M0 0Q-16 0-17-12Q-2-12 0 0Q-3-17 7-20Q12-8 0 0Q10-13 18-8Q14 2 0 0Z','#3d9d65',1.4,'#6bc674');
   return `<defs>
+    <clipPath id="gf-lawn"><rect x="16" y="16" width="328" height="368" rx="12"/></clipPath>
     <linearGradient id="gf-light" x1="0" x2=".22" y1="0" y2="1">
-      <stop stop-color="#f6ff93" stop-opacity=".42"/><stop offset="1" stop-color="#00865c" stop-opacity=".16"/>
+      <stop stop-color="#f6ff93" stop-opacity=".48"/><stop offset="1" stop-color="#00865c" stop-opacity=".23"/>
+    </linearGradient>
+    <linearGradient id="gf-edge" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#50bf8b"/><stop offset=".48" stop-color="#22745e"/><stop offset="1" stop-color="#115661"/>
     </linearGradient>
     <radialGradient id="gf-bumper" cx=".35" cy=".2" r=".75">
       <stop stop-color="#e4dcff"/><stop offset="1" stop-color="#9484ff"/>
@@ -117,18 +122,25 @@ function grass(){
       <path d="M0 0H28V56H0Z" fill="#fff" opacity=".105"/>
       ${circle(13,13,1.35,'#31774522','none')+circle(26,39,1,'#fff6','none')+circle(50,27,1.1,'#31774530','none')}
     </pattern></defs>
-    <rect x="2" y="2" width="356" height="396" rx="24" fill="#22745e" stroke="${ink}" stroke-width="4"/>
+    <rect x="2" y="2" width="356" height="396" rx="24" fill="url(#gf-edge)" stroke="${ink}" stroke-width="4"/>
     <rect x="5" y="5" width="350" height="389" rx="21" fill="none" stroke="#78e6a8" stroke-width="3"/>
     ${[64,180,296].map(x=>line(`M${x} 3v11M${x} 386v11`,'#123b4e',3)).join('')}
     ${[100,200,300].map(y=>line(`M3 ${y}h11M346 ${y}h11`,'#123b4e',3)).join('')}
     <rect class="gf-turf" x="15" y="15" width="330" height="370" rx="13" fill="#92df89" stroke="${ink}" stroke-width="3"/>
     <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-light)"/>
     <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-grass)"/>
+    <path d="M17 105V32Q17 17 32 17H328Q343 17 343 32V105" stroke="#15496944" stroke-width="6" clip-path="url(#gf-lawn)"/>
+    <path d="M18 367Q18 382 33 382H327Q342 382 342 367" stroke="#e9ffa577" stroke-width="3"/>
     ${[0,1].map(n=>`<g transform="translate(${n*360} ${n*400}) rotate(${n*180})">
       ${put(44,51,leaves)+put(51,37,daisy)+put(37,44,daisy,.75)+put(303,43,tuft)+put(320,56,tuft,.7)+put(39,180,tuft,.8)}
+      ${put(326,122,tuft,.74)+put(45,305,tuft,.72)}
+      ${circle(13,13,3.8,'#a4edd0',ink,1.8)+circle(347,13,3.8,'#a4edd0',ink,1.8)}
+      ${line('M12 14l2-2M346 14l2-2',ink,1.2)}
       ${line('M36 13H97M8 147V119','#b6ffba',2)}
     </g>`).join('')}
-    ${circle(180,76,45,'#f1ff8a66','#437e494d',2)+circle(180,76,41,'none','#fffac2be',2)}
+    ${circle(180,76,47,'#eaff7869','#437e494d',2)+circle(180,76,43,'none','#fffac2be',2)}
+    <path d="M180 110v8M146 76h-8M214 76h8" stroke="#fffde1" stroke-width="3.5"/>
+    <path d="M181 76l22 10 14-2 17 6-16 3 4 5-19-8-22-12Z" stroke="none" fill="#326b5a40"/>
     ${circle(180,78,15,'#22584b','none')+circle(180,76,14,ink,'#fffbd9',3)}
     <g class="gf-flag">${put(...cup,flag)}</g>
     ${line('M139 340H221','#126c527d',36)+line('M139 340H221','#e5ffbd8c',31)}
@@ -146,12 +158,27 @@ function cupAim(from){
   if(distance(a.power)<Math.sqrt(dist2(from))-12)a.power=Math.min(16,a.power+1);
   return a;
 }
-function preview(course,from,code){
+// Клюшка стоит позади мяча. Рукоять направляем в свободную сторону.
+function club(from,code,side){
+  const [u,v]=angles[code&255],back=26+(code>>8)*.55;
+  const x=from[0]-back*u,y=from[1]-back*v;
+  const fits=(x,y)=>x>=20&&x<=340&&y>=20&&y<=380;
+  if(!fits(x,y))return '';
+  const sign=[side?1:-1,side?-1:1].find(s=>fits(x-u*8-v*s*52,y-v*8+u*s*52));
+  const handle=sign?line('M-1 8L-8 51',ink,5.4)+line('M-1 8L-8 51','#eaf5ff',2.1)+
+    line('M-6 34L-8 51',ink,7)+line('M-6 34L-8 51',side?mint:coral,3.4):'';
+  return `<g class="gf-club" transform="translate(${round(x)} ${round(y)}) rotate(${(code&255)*360/256}) scale(1 ${sign||1})">
+    ${handle}<rect x="-4" y="-13" width="8" height="26" rx="3.4" fill="#b9cff1" stroke="${ink}" stroke-width="2.3"/>
+    ${line('M1 -9V9','#fff',2)+line('M-3 0H2',ink,1.9)}
+  </g>`;
+}
+function preview(course,from,code,side){
   const {path,sunk}=takeShot(course,from,code);
-  let left=148,x=from[0],y=from[1],d='M'+x+' '+y,dir=0,markers='';
+  let left=148,x=from[0],y=from[1],d='M'+x+' '+y,dir=0,markers='',ended=false;
   for(let i=1;i<path.length;i++){
     const [u,v]=path[i];
     const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+    ended=i===path.length-1&&len<=left;
     if(!len)continue;
     dir=Math.atan2(dy,dx)*180/Math.PI;
     const f=Math.min(1,left/len);
@@ -159,12 +186,12 @@ function preview(course,from,code){
     d+='L'+x+' '+y;
     if(f===1&&i<path.length-1)markers+=circle(x,y,4.7,gold,ink,2);
     left-=len;
-    if(left<=0)break;
+    if(left<0)break;
   }
   const level=(code>>8)+1;
-  const end=left>=0?`<g class="gf-stop">${circle(x,y,sunk?16:9,'#fffa8a42',ink,4.7)+circle(x,y,sunk?16:9,'none',sunk?gold:'#fff',2.2)}</g>`:
+  const end=ended?`<g class="gf-stop">${circle(x,y,sunk?16:9,'#fffa8a42',ink,4.7)+circle(x,y,sunk?16:9,'none',sunk?gold:'#fff',2.2)}</g>`:
     `<g transform="translate(${x} ${y}) rotate(${dir})">${line('M-9-7L5 0L-9 7L-6 0Z',ink,2,gold)}</g>`;
-  return line(d,'#fffceaab',5)+`<path class="gf-guide" d="${d}" stroke="${ink}" stroke-width="2.9" stroke-dasharray="3 7"/>`+markers+end+
+  return '<g clip-path="url(#gf-lawn)">'+club(from,code,side)+line(d,'#fffceaab',5)+`<path class="gf-guide" d="${d}" stroke="${ink}" stroke-width="2.9" stroke-dasharray="3 7"/>`+markers+end+'</g>'+
     `<circle cx="${from[0]}" cy="${from[1]}" r="21.4" fill="none" stroke="#25376996" stroke-width="4.3"/>
      <circle transform="translate(${from}) rotate(-90)" r="21.4" fill="none" stroke="${gold}" stroke-width="3.3" stroke-dasharray="${level*8.404} 135"/>`;
 }
@@ -181,6 +208,9 @@ function animateBall(table,{p,path,sunk},cupX){
   if(sunk)frames.push({transform:`translate(${cupX}px,76px) scale(.43)`,offset:1});
   const duration=clamp(200+travel*1.6,280,860),easing='cubic-bezier(.15,.43,.42,1)';
   table.querySelector('.gf-ball-'+p).animate?.(frames,{duration,easing});
+  table.querySelector('.gf-ball-'+p+' .gf-dimples').animate?.([
+    {transform:'rotate(0)'},{transform:'rotate('+Math.round(travel*4)+'deg)'}
+  ],{duration,easing});
   // Момент вспышки совпадает с отскоком даже на замедляющемся участке.
   path.slice(1,-1).forEach((_,n)=>{
     const t=frames[n+1].offset;
@@ -201,19 +231,21 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   const current=()=>!ctx.closed&&!ctx.stale&&!lock&&!m.finished&&key===m.round+'/'+m.seq;
   const previous=m.shot;
   const bothIn=m.finished&&m.board.every(pos=>dist2(pos)===0);
+  const stacked=!bothIn&&Math.hypot(m.board[0][0]-m.board[1][0],m.board[0][1]-m.board[1][1])<R;
   const measured=m.finished&&m.board.every(pos=>dist2(pos)>0);
   const measure=measured?m.board.map(([x,y],i)=>`<path d="M180 76L${x} ${y}" stroke="${ink}" stroke-width="5" opacity=".8"/><path d="M180 76L${x} ${y}" stroke="${i?mint:coral}" stroke-width="3" stroke-dasharray="6 4"/>`).join(''):'';
   const cupX=i=>cup[0]+(bothIn?(i?5:-5):0);
   const pieces=[1-p,p].map(i=>{
     const [x,y]=m.board[i],sunk=!dist2(m.board[i]);
     return `<g class="gf-ball-${i}" transform="translate(${sunk?cupX(i):x} ${y}) scale(${sunk?.43:1})">
+        ${p===i&&stacked?circle(0,0,14,i?coral:mint,ink,1.8):''}
         ${p===i&&!m.finished?circle(0,0,16,'none','#fff',3)+circle(0,0,18,'none',ink,1.4):''}
         ${ball(i?mint:coral)}
       </g>`;
   }).join('');
   table.className='table golf';
   table.innerHTML=`<svg class="gf-field" viewBox="0 0 360 400" stroke-linecap="round" stroke-linejoin="round" fill="none"
-     role="img" aria-label="Мини-гольф. Лунка вверху, поле ${m.course+1}. Выберите точку для удара.">
+     role="img" aria-label="Мини-гольф. Лунка вверху, поле ${m.course+1}.${stacked?' Мячи перекрываются.':''}${lock||m.finished?'':' Выберите точку для удара.'}">
      ${grass()}${course.map(obstacle).join('')}
      ${measure}
      ${previous?`<polyline points="${previous.path.join(' ')}" stroke="#2147736e" stroke-dasharray="1 7" stroke-width="3" opacity="${measured?0:1}"/>
@@ -233,7 +265,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   aid.innerHTML='';
   table.onclick=aid.onclick=null;
   if(lock||m.finished)return;
-  const arrow=right=>`<svg viewBox="0 0 28 28" aria-hidden="true"><path transform="${right?'translate(28 0) scale(-1 1)':''}" d="M5 12h10q7 0 7 8v1M10 6l-6 6 6 6"/></svg>`;
+  const arrow=right=>`<svg viewBox="0 0 28 28" aria-hidden="true"><path transform="${right?'translate(28 0) scale(-1 1)':''}" d="M22 18A12 12 0 0 0 6 9M6 4v7h7"/><circle cx="14" cy="21" r="2.6" fill="currentColor" stroke="none"/></svg>`;
   aid.innerHTML=`<div class="gf-controls">
     <button type="button" data-play="left" aria-label="Повернуть влево">${arrow(false)}</button>
     <button type="button" data-play="right" aria-label="Повернуть вправо">${arrow(true)}</button>
@@ -257,9 +289,32 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     slider.style.setProperty('--gf-value',(trial.power-1)*100/15+'%');
     label.textContent='Сила '+trial.power+'/16';
     hit.dataset.play=String(code);
-    aim.innerHTML=preview(course,from,code);
+    aim.innerHTML=preview(course,from,code,p);
   }
   slider.oninput=()=>{trial.power=Number(slider.value);update()};
+  // Короткое касание меняет угол на одно деление. При удержании не нужен
+  // повторный клик в момент отпускания пальца.
+  let repeating=null;
+  const nudge=button=>{
+    trial.angle=(trial.angle+(button.dataset.play==='left'?-1:1))&255;update();
+  };
+  for(const button of aid.querySelectorAll?.('button:not(.gf-hit)')||[]){
+    let timer=0,held=null;
+    const release=e=>{
+      if(e.pointerId===held){clearTimeout(timer);held=null}
+    };
+    button.onpointerdown=e=>{
+      if(!current()||e.isPrimary===false||e.button!==0||held!==null)return;
+      repeating=null;held=e.pointerId;
+      button.setPointerCapture?.(held);
+      function turn(){
+        if(!current()||!button.isConnected||document.hidden||held===null){held=null;return}
+        repeating=button;nudge(button);timer=setTimeout(turn,66);
+      }
+      timer=setTimeout(turn,335);
+    };
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=release;
+  }
   hit.onkeydown=e=>{
     if(!current())return;
     if(e.key==='ArrowRight'||e.key==='ArrowLeft')trial.angle=(trial.angle+(e.key==='ArrowLeft'?-1:1))&255;
@@ -271,9 +326,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     const button=e.target.closest('button[data-play]');
     if(!button||button.disabled||!current())return;
     if(button===hit){play(Number(hit.dataset.play));return}
-    trial.angle=(trial.angle+(button.dataset.play==='left'?-1:1))&255;update();
+    if(repeating===button&&e.detail){repeating=null;return}
+    nudge(button);
   };
-  let drag=null;
+  let drag=null,original;
   function point(e){
     if(drag!==e.pointerId||!current())return;
     const r=table.getBoundingClientRect();
@@ -285,10 +341,15 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   }
   table.onpointerdown=e=>{
     if(!current()||e.button!==0||e.isPrimary===false)return;
+    original={angle:trial.angle,power:trial.power};
     drag=e.pointerId;table.setPointerCapture?.(drag);point(e);
   };
   table.onpointermove=point;
   table.onpointerup=e=>{if(e.pointerId===drag){point(e);drag=null}};
-  table.onpointercancel=e=>{if(e.pointerId===drag)drag=null};
+  table.onpointercancel=e=>{
+    if(e.pointerId!==drag)return;
+    drag=null;
+    if(current()){Object.assign(trial,original);update()}
+  };
   update();
 }

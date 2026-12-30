@@ -1,25 +1,91 @@
 /* Открытые руки и две дуэли. Размеры задаёт игровая область между счётом и кнопками. */
-#board .fc-print{display:none;pointer-events:none;stroke:none;fill:currentColor}
-/* В паре под побившей картой должны оставаться видны и масть, и ранг. */
-@container (height >= 285px) and (width >= 280px){
-  #board :is(.tr-card,.dk-play .dk-card,.dk-duo:not(.dk-done) .dk-card,.hand:not(.fc-packed) .facecard) .fc-print{
-    position:absolute;display:block;right:5%;top:26%;width:63%;height:66%;
+/* Размеры индекса и рисунка зависят от самой карты, а не от экрана. */
+#board :is(.tr-card,.dk-card,.hand .facecard){container:fc-card / size}
+#board .fc-index{
+  display:flex;align-items:center;justify-content:center;gap:.07em;
+  font:800 clamp(12px,min(33cqw,22cqh),25px)/1 Manrope,sans-serif;
+  letter-spacing:-.04em;white-space:nowrap;pointer-events:none;
+}
+#board .fc-index :is(i,b,em){position:static;font:inherit;letter-spacing:inherit}
+#board .fc-index em{font:normal 1.08em/1 Georgia,serif}
+#board .fc-index :is(.tr-suit,.dk-mark){
+  display:block;margin:0;width:.82em;height:.82em;max-height:none;fill:currentColor;
+}
+#board .fc-print{display:none;position:absolute;pointer-events:none;stroke:none;fill:currentColor}
+#board .fc-ornament{display:block;width:100%;height:100%;pointer-events:none}
+#board:is(.tricks,.durak,.twenty):before{
+  content:"";position:absolute;inset:4px;pointer-events:none;
+  border:1px solid #ffe7b82e;border-radius:18px;box-shadow:inset 0 0 13px #0015313b;
+}
+#board :is(.tr-duel,.dk-desk){
+  position:relative;isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 40%,#0000 40%,#0911272e),
+    linear-gradient(#080e3325,#06122c13);
+  box-shadow:inset 0 2px 6px #0e112452,inset 0 -1px #fff3;
+}
+#board :is(.tr-duel,.dk-desk):before,#board :is(.tr-duel,.dk-desk):after{
+  content:"";pointer-events:none;position:absolute;inset:7px;z-index:-1;
+  border-radius:11px;border:1px solid #ffe4a653;
+  -webkit-mask:radial-gradient(circle at top left,#000 22px,transparent 23px),
+    radial-gradient(circle at bottom right,#000 22px,transparent 23px);
+  mask:radial-gradient(circle at top left,#000 22px,transparent 23px),
+    radial-gradient(circle at bottom right,#000 22px,transparent 23px);
+}
+#board :is(.tr-duel,.dk-desk):after{transform:scaleX(-1)}
+#board :is(.dk-back,.tr-back){
+  background:radial-gradient(ellipse at 25% 12%,#766af3,#3a358a 80%);box-shadow:0 3px #162653;
+}
+#board .tr-back{box-shadow:0 2px #162653,4px 4px #fff7db,5px 6px #162653}
+#board :is(.dk-play,.tr-play) :is(.dk-card,.tr-card){
+  rotate:var(--fc-tilt,0deg);translate:0 var(--fc-lift,0px);
+}
+#board :is(.tr-card,.dk-card) :is(.dk-crown,.tr-crown){
+  position:absolute;top:3%;right:3%;width:24%;height:18%;max-width:19px;
+}
+#board :is(.tr-card,.dk-card).dk-red,#board .tr-card.tr-red{color:#b82840}
+#board :is(.tr-play,.dk-play).fc-lift{z-index:8;position:relative;cursor:grabbing;transition:none}
+#board .fc-lift :is(.tr-card,.dk-card){
+  scale:1.08;rotate:0deg;filter:drop-shadow(0 9px 5px #0618326b);
+  animation:none;transition:none;
+}
+#board .fc-lift.fc-cover .dk-card{scale:.8}
+#board :is(.tr-duel,.dk-desk).fc-ready{box-shadow:inset 0 0 0 2px #d4ffad,inset 0 0 24px #98ffd35c}
+#board .fc-ready .dk-duo.fc-target .dk-card{outline:3px solid #b5ffc4;box-shadow:0 0 14px #b5ffc477}
+#board .dk-duo.fc-blocked .dk-card{outline:2px solid #ff897c;outline-offset:1px}
+html:not(.still) #board :is(.dk-placed,.tr-last) .fc-landing{animation:none}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #board .fc-drawn{animation:fc-drawn .28s ease-out backwards}
+}
+@keyframes fc-drawn{from{transform:translateY(-24%) rotateY(44deg);opacity:.2}}
+#board :is(.dk-card,.tr-card,.facecard):before{
+  content:"";position:absolute;inset:1px;pointer-events:none;border-radius:inherit;
+  border:1px solid #fff9;border-bottom-color:#b8843916;
+  background:linear-gradient(115deg,#fff3,transparent 45%,#daac5813);
+}
+@container fc-card (min-height:50px) and (min-width:32px){
+  #board .fc-index{position:absolute;top:4%;left:6%}
+  #board .fc-print{display:block;width:79%;height:63%;left:10.5%;top:29%}
+  #board.twenty .facecard .fc-print{width:76%;left:12%;height:51%;top:26%}
+  #board .dk-done .dk-card:first-child .fc-print{opacity:.55}
+}
+@container fc-card (max-width:46px){
+  #board :is(.tr-card,.dk-card) :is(.dk-crown,.tr-crown){right:2%;width:21%;top:3%}
+}
+@container fc-card (min-height:65px) and (max-aspect-ratio:3/5){
+  #board .fc-index{top:5%;font-size:clamp(12px,36cqw,24px)}
+  #board .fc-print{width:88%;left:6%;top:24%;height:55%}
+  #board :is(.tr-card,.dk-card):after{
+    content:attr(data-rank);position:absolute;right:8%;bottom:4%;transform:rotate(180deg);
+    font:800 clamp(10px,27cqw,17px)/1 Manrope,sans-serif;letter-spacing:-.05em;
   }
-  #board :is(.tr-card,.dk-play .dk-card,.dk-duo:not(.dk-done) .dk-card) b,
-  #board.twenty .hand:not(.fc-packed) .facecard i{
-    position:absolute;top:5%;left:5%;width:37%;text-align:center;line-height:1;
-    font:800 clamp(14px,min(5.1cqw,5.2cqh),23px)/1 Manrope,sans-serif;
-  }
-  #board :is(.tr-card,.dk-play .dk-card):after{display:none}
-  #board .tr-card .tr-suit,#board :is(.dk-play,.dk-duo:not(.dk-done)) .dk-card i{
-    position:absolute;top:31%;left:6%;width:28%;height:21%;margin:0;
-  }
-  #board :is(.dk-play,.dk-duo:not(.dk-done)) .dk-card i .dk-mark{width:100%;height:100%}
-  #board.twenty .hand:not(.fc-packed) .facecard .fc-print{top:8%;height:68%;width:59%}
-  #board.twenty .hand:not(.fc-packed) .facecard span{
-    position:absolute;left:4%;top:30%;width:31%;text-align:center;font-size:1.04em;
-  }
-  #board.twenty .hand:not(.fc-packed) .facecard small{bottom:4%;right:7%}
+}
+#board [data-rank="10"] .fc-index{font-size:clamp(11px,min(29cqw,21cqh),23px)}
+@container fc-card (max-height:49.99px) or (max-width:31.99px){
+  #board .fc-index{position:static;line-height:1}
+  #board .dk-done .dk-card:first-child .fc-index{position:absolute;top:2%}
+  #board.twenty .fc-index{position:absolute;top:5%;flex-direction:column;gap:0}
+  #board.twenty .fc-index em{font-size:1.35em}
 }
 #arena #board.table.more.panel:is(.twenty,.rps,.penalty){
   --ink:#162653;--fc-white:#fffef8;--fc-gold:#ffda62;--fc-paper:#fff7e2;
@@ -37,11 +103,12 @@
 #arena #board.table.more.panel.twenty{
   grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);
   gap:2px;color:white;
-  background:radial-gradient(#9affed11 1px,transparent 1.2px) center/8px 8px,
+  background:repeating-linear-gradient(45deg,#c1ffdb07 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-45deg,#03193709 0 1px,transparent 1px 5px),
     radial-gradient(ellipse at 38% 30%,#137667,#0c5251 70%,#0a3841);
 }
 [data-theme=night] #arena #board.table.more.panel.twenty{
-  background:radial-gradient(#9affed0c 1px,transparent 1.2px) center/8px 8px,
+  background:repeating-linear-gradient(45deg,#c1ffdb07 0 1px,transparent 1px 5px),
     radial-gradient(ellipse at 38% 30%,#175957,#0a313b);
 }
 .twenty .fc-seat{
@@ -64,7 +131,7 @@
 .twenty .fc-over .fc-label span{color:#ffb8a8}
 .twenty .fc-exact .fc-label span{color:var(--fc-gold)}
 .twenty .fc-track{height:100%;border-radius:10px;background:#0823387a}
-.twenty .fc-track i{height:100%;background:var(--tone);display:block;border-radius:inherit}
+.twenty .fc-track i{height:100%;background:var(--tone);display:block;border-radius:inherit;transform-origin:left}
 .twenty .fc-over .fc-track i{background:#ff825f}
 .twenty .fc-exact .fc-track i{background:var(--fc-gold)}
 .twenty .fc-divider{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe485}
@@ -93,13 +160,18 @@
 #board.twenty .hand.fc-packed{gap:1px}
 #board.twenty .hand.fc-packed .facecard{font-size:clamp(12px,min(4cqw,5cqh),16px)}
 #board.twenty .hand .facecard.scarlet{color:#bf2e46}
-.twenty .facecard i,.twenty .facecard small{position:absolute;font-style:normal}
-.twenty .facecard i{top:5%;left:10%;letter-spacing:-.05em}
-.twenty .facecard small{right:9%;bottom:6%;font-size:.68em}
-.twenty .facecard span{font:normal 1.77em/.95 Georgia,serif}
+.twenty .facecard small{
+  position:absolute;right:7%;bottom:4%;font:800 clamp(10px,min(24cqw,15cqh),17px)/1 Manrope,sans-serif;
+  color:var(--ink);border-radius:4px;background:#eddab1a6;padding:.08em .23em;
+}
 #board.twenty .hand.dealt .facecard:last-child{border-color:#f8cd5d;box-shadow:0 3px #e6a439,inset 0 0 0 1px #ffdf79}
 #game #actions .fc-take{display:flex;align-items:center;gap:6px;color:white}
-#actions .fc-take i{font:800 1.15em/1 Manrope,sans-serif}
+#board.twenty .facecard .fc-repriced{background:#ffde75;box-shadow:0 0 0 1px #e4a344}
+#actions .fc-take i{
+  display:block;position:relative;width:1em;height:1.38em;transform:rotate(-9deg);
+  border:1px solid #fff9d8;background:#403a96;border-radius:3px;box-shadow:2px 2px #fff;margin-right:3px;
+}
+#actions .fc-take i .fc-ornament{display:block;width:100%;height:100%}
 #game #actions :is(.fc-take,.fc-stay,.fc-choice){min-height:var(--control);transition:transform .12s}
 #game #actions :is(.fc-take,.fc-stay,.fc-choice):enabled:active{transform:translateY(2px);box-shadow:0 1px var(--ink)}
 
@@ -144,8 +216,14 @@
   border-radius:14px;font:800 clamp(13px,min(4.4cqw,4.9cqh),21px)/1.2 var(--display);
 }
 .fc-pitch{width:100%;height:100%;min-height:0;align-self:center;justify-self:center;max-width:440px}
+.fc-pitch,.fc-pitch *,#actions .gesture.fc-choice,#actions .gesture.fc-choice *{-webkit-tap-highlight-color:transparent}
+.fc-pitch .fc-zone,.fc-pitch .fc-spot{cursor:pointer;pointer-events:all}
+.fc-pitch .fc-spot{cursor:grab}
+.fc-pitch .fc-aim{fill:#fff6a137;stroke:#ffdf75;stroke-width:4}
 .fc-pitch .fc-goalie{transform:rotate(var(--angle))}
 .fc-pitch .fc-burst{transform-box:fill-box;transform-origin:center}
+.fc-pitch .fc-ball{transform-origin:0 0}
+.penalty.resolved .fc-ball{transform:scale(.88)}
 .fc-ring{position:relative;align-self:center;justify-content:space-around;min-height:0;gap:2%;isolation:isolate}
 .fc-token{flex:1;min-width:0;font:800 1em/1.2 Manrope,sans-serif}
 .fc-token>div{
@@ -161,6 +239,9 @@
   content:"";position:absolute;inset:8%;border-radius:50%;border:2px dashed #fff6;
   pointer-events:none;transform:rotate(12deg);
 }
+.fc-token>div .fc-pose,.fc-token>div .fc-locked{z-index:1}
+.fc-token>div{background:radial-gradient(ellipse at 38% 18%,#fff6,transparent 58%),linear-gradient(145deg,#fff1,transparent 62%,#25225020),var(--tone)}
+.fc-token>div .fc-locked{filter:drop-shadow(0 3px 0 #15245145)}
 .fc-token.fc-won>div{box-shadow:0 0 0 4px var(--fc-gold),0 4px 0 4px var(--ink),inset 0 5px #fff7,inset 0 -7px #15245126,0 0 32px #ffda6288}
 .fc-token.fc-won>div:after{
   content:"";position:absolute;top:-8%;right:-6%;width:32%;aspect-ratio:1;background:#ffed93;
@@ -173,6 +254,9 @@
 .fc-ring .fc-locked{width:43%;height:48%}
 .fc-vs{width:9%;height:min(16cqw,14cqh);margin-top:-7%}
 #actions .gesture.fc-choice{gap:3px;font-size:clamp(12px,3.6vw,15px);padding:5px 2px;border-radius:15px}
+#actions .gesture.fc-sign small{font-weight:700;font-size:clamp(10px,2.9vw,13px);line-height:1.15;opacity:.8}
+#actions .gesture.fc-sign:disabled small{display:none}
+@media(max-height:540px){#actions .gesture.fc-sign small{display:none}}
 #actions .gesture.fc-choice svg{width:clamp(28px,4.8dvh,38px);height:clamp(28px,4.8dvh,38px);pointer-events:none}
 #actions .gesture.fc-choice .fc-pose{fill:#ffd675;stroke:#162653;stroke-width:4}
 #actions .gesture.fc-choice:not(:has(.fc-pose)) svg{color:#4250c6}
@@ -193,7 +277,8 @@
   .twenty .facecard span{font-size:1.4em}
   .fc-match{font-size:11px}
   .fc-token>div{width:min(29cqw,24cqh);font-size:24px}
-  .fc-foot{flex-direction:row;gap:8px}
+  .fc-foot:not(:has(.fc-recap)){flex-direction:row;gap:8px}
+  .fc-foot:has(.fc-recap){flex-direction:column;gap:4px}
   .fc-outcome{font-size:11px;padding:.3em .6em}
 }
 @media(max-height:490px){
@@ -201,7 +286,12 @@
 }
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) #board.twenty.played .dealt .facecard:last-child{animation:fc-deal .28s cubic-bezier(.16,.76,.35,1)}
+  html:not(.still) #board.twenty.played .fc-dealt .fc-track i{animation:fc-meter .28s ease-out}
+  html:not(.still) #board.twenty.played .fc-dealt .fc-label strong,
+  html:not(.still) #board.twenty.played .fc-repriced{animation:fc-reveal .23s ease-out}
+  html:not(.still) #board.rps.played .fc-locked{animation:fc-lock .23s ease-out}
   html:not(.still) #board.played.resolved .fc-ball{animation:fc-kick .38s cubic-bezier(.3,.02,.58,1)}
+  html:not(.still) #board.played.resolved .fc-ground{animation:fc-shadow .38s cubic-bezier(.3,.02,.58,1)}
   html:not(.still) #board.played.resolved .fc-goalie{animation:fc-dive .35s ease-out}
   html:not(.still) #board.played.resolved .fc-outcome{animation:fc-reveal .23s .25s backwards ease-out}
   html:not(.still) #board.played.resolved .fc-token>div{animation:fc-duel .32s ease-out}
@@ -215,10 +305,14 @@
 @keyframes fc-light{0%{opacity:0}65%{opacity:1;scale:1.13}}
 @keyframes fc-flight{from{stroke-dashoffset:40;opacity:0}}
 @keyframes fc-deal{from{transform:translate(25%,-25%) rotate(9deg) scale(.8);opacity:.28}}
+@keyframes fc-meter{from{transform:scaleX(var(--old))}}
+@keyframes fc-lock{from{transform:translateY(-13%) scale(.75);opacity:.4}65%{transform:translateY(6%) scale(1.05)}}
 @keyframes fc-kick{
-  from{transform:translate(var(--dx),var(--dy)) rotate(-130deg)}
-  75%{transform:translate(calc(var(--dx) * .14),-6px) scale(.8)}
+  from{transform:translate(var(--dx),var(--dy)) rotate(-165deg)}
+  50%{transform:translate(calc(var(--dx) * .5),calc(var(--dy) * .25 - 6px)) rotate(-83deg) scale(.93)}
+  90%{transform:translate(calc(var(--dx) * .1),-1px) rotate(-17deg) scale(.84)}
 }
+@keyframes fc-shadow{from{transform:translate(var(--dx),var(--dy))}}
 @keyframes fc-dive{from{transform:translateX(var(--dx))}60%{transform:translateY(-8px) rotate(var(--angle))}}
 @keyframes fc-reveal{from{opacity:.2;transform:translateY(5px) scale(.88)}60%{transform:scale(1.05)}}
 @keyframes fc-duel{0%{transform:translateX(calc(-14% * var(--fc-side,1))) rotate(-5deg)}65%{transform:translateX(calc(9% * var(--fc-side,1))) scale(1.04)}}
@@ -233,8 +327,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  box-shadow:inset 0 1px #ffffff57,inset 0 -2px #0e2048,0 4px #0e1e3c,0 10px 18px -8px #1324534a;
  border-radius:13px;
 }
-#arena #board.chess .tile.ivory{background:linear-gradient(140deg,#fff9e6,#faedce)}
-#arena #board.chess .tile.ebony{background:linear-gradient(140deg,#93c9b9,#78b0a7)}
+#arena #board.chess .tile.ivory{background:repeating-linear-gradient(-12deg,#6c420509 0 1px,transparent 1.8px 7px),linear-gradient(140deg,#fffbe9,#f9edcf)}
+#arena #board.chess .tile.ebony{background:repeating-linear-gradient(12deg,#22544a09 0 1px,transparent 1.8px 7px),linear-gradient(140deg,#95cdbc,#70aba2)}
 #arena #board.chess .tile.moved{background:#e2ee9c}
 #arena #board.chess .tile.moved.new-piece{background:#c9e76e}
 #arena #board.chess .tile:is(.picked,.pending,.landing){background:linear-gradient(145deg,#fff2a1,#ffca46)}
@@ -245,6 +339,22 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  content:"";position:absolute;inset:23%;border-radius:50%;border:clamp(1.5px,.65cqw,3px) solid #566b2f7d;
 }
 #board.chess .royal{transform-origin:50% 65%;z-index:1}
+#board.chess .tile .ch-axis{color:#fff18a;background:#d0ad403b;text-shadow:0 1px #061539}
+#board.chess .tile .ch-ray{
+ position:absolute;height:7%;background:repeating-linear-gradient(to right,#ba2436 0 5px,transparent 5px 8px);
+ pointer-events:none;filter:drop-shadow(0 1px #ffffff9e)
+}
+#board.chess .tile .ch-sight{
+ position:absolute;pointer-events:none;inset:2%;border:clamp(2px,min(.9cqh,.9cqw),4px) solid #c02635;
+ clip-path:polygon(0 0,31% 0,31% 35%,69% 35%,69% 0,100% 0,100% 31%,65% 31%,65% 69%,100% 69%,100% 100%,69% 100%,69% 65%,31% 65%,31% 100%,0 100%,0 69%,35% 69%,35% 31%,0 31%);
+ border-radius:12%;z-index:2
+}
+#board.chess .tile .ch-sight.ch-rook{border-color:#05675f}
+#board.chess .tile:is(.victim,.ch-source,.picked) .ch-ray,#board.chess .tile.victim .ch-sight{display:none}
+#board.chess .tile:focus-visible,#board:is(.mill,.sim) .joint:focus-visible{
+ outline:3px solid #3048df;outline-offset:-3px;z-index:5
+}
+#board.sim .joint:focus-visible{outline-color:#ffe558;outline-offset:0}
 #board.chess .tile.picked:not(.carrying)>.royal{transform:translateY(-5%) scale(1.02)}
 #board.chess .ch-taken{display:none;pointer-events:none}
 #board.chess .tile:after{z-index:2}
@@ -291,7 +401,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.mill .mill-wheel{fill:#b36d37;stroke:#91502a;stroke-width:.35;opacity:.76;transform-origin:0 0}
 #board.mill .mill-wheel circle{fill:#ffeab2}
 #board.mill .mill-row{stroke:var(--tone);stroke-width:2.1;stroke-linecap:round;filter:drop-shadow(0 .35px #172550)}
-#board.mill .mill-row.mill-made{stroke:#fffc8e;filter:drop-shadow(0 .3px #7f441a) drop-shadow(0 0 1px #f49b28)}
+#board.mill .mill-lit{stroke-width:4.1;stroke:#fff699;stroke-linecap:round;filter:drop-shadow(0 .35px .38px #a65712)}
+#board.mill .mill-path{stroke:#fff9aa;stroke-width:1.35;stroke-linecap:round;filter:drop-shadow(0 .4px .3px #a65712)}
 #board.mill .joint.mill-hole{width:13.3%;border:0;background:none;display:grid;place-items:center;grid-template:100% / 100%}
 #board.mill .mill-hole:before{
  inset:30%;width:40%;height:40%;border-radius:50%;border:1.5px solid #805632;
@@ -311,8 +422,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.mill .mill-hole.mill-free .coin{outline:2.5px solid white;outline-offset:0}
 #board.mill .mill-hole.picked{box-shadow:inset 0 0 0 3px #7c470c;background:#ffdd50;z-index:4}
 #board.mill .mill-hole.picked .coin{outline:none;transform:translateY(-5%) scale(.91)}
-#board.mill .mill-hole.new-piece .coin:after{content:"";position:absolute;width:22%;height:22%;border-radius:50%;background:#fffad8}
-#board.mill .mill-hole.mill-origin:before{background:#ffde59;border-color:#855423}
+#board.mill .mill-hole.mill-arrived .coin:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#fffad8;box-shadow:0 0 0 1.2px #582d19aa,0 0 4px #ffea76}
+#board.mill .mill-hole.mill-origin:before{background:#ffde59;border-color:#855423;box-shadow:0 0 0 2px #fffbcb,inset 0 2px 3px #a14d19b3}
 #board.mill .mill-hole.target{box-shadow:none}
 #board.mill .mill-hole.target:not(.mill-take):after{
  inset:21%;background:#fff9b8;box-shadow:0 0 0 2px #67462f,inset 0 0 0 3px #ffcc32
@@ -328,6 +439,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.mill .mill-move{z-index:3}
 #actions .mill-stocks{gap:9px}
 #actions .mill-stock{display:flex;align-items:center;gap:2px}
+#actions .mill-stock b{padding-inline:2px;font-variant-numeric:tabular-nums}
 #actions .mill-stock:last-child{flex-direction:row-reverse}
 #actions .mill-stock i{box-sizing:border-box;width:clamp(7px,2.7vw,12px);aspect-ratio:1;border:1px solid #8494b99e;border-radius:50%}
 #actions .mill-stock .full{background:#ff785c;border:1.35px solid #182850;box-shadow:inset 0 -2px #15245130,0 1px #182850}
@@ -345,10 +457,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.sim .sim-orbit{fill:none;stroke-width:.47;stroke:#dbe5ff64;stroke-dasharray:1.3 1.5}
 #board.sim .sim-orbit.inner{stroke-width:.3;stroke:#e5f1ff26;stroke-dasharray:none}
-#board.sim .net-lines .sim-possible{stroke:#e7f2ff86;stroke-width:.8;stroke-dasharray:1.1 2.3}
+#board.sim .net-lines .sim-possible{stroke:#e7faff;stroke-width:.86;stroke-dasharray:1.1 2.3;filter:drop-shadow(0 .4px .6px #213765)}
+#board.sim .net-lines .sim-glow{stroke:var(--tone);stroke-width:5;opacity:.26}
+#board.sim .net-lines .sim-muted{opacity:.49}
+#board.sim .net-lines .sim-spark{stroke:#ffffef;stroke-width:1.1;stroke-dasharray:10 110;stroke-linecap:round;fill:none;opacity:0;pointer-events:none}
+#board.sim.played .sim-link.new-piece{animation:none}
 #board.sim .net-lines .sim-under{stroke-width:3.3;stroke:#102345}
 #board.sim .net-lines .sim-link{stroke:var(--tone);stroke-width:2.1}
-#board.sim .net-lines .sim-link.t1{stroke-dasharray:3.2 1.8}
+#board.sim .net-lines .sim-link.t1{stroke-dasharray:3.3 3.15}
 #board.sim .net-lines .sim-under.golden{stroke:#ffde65;stroke-width:4}
 #board.sim .net-lines .sim-link.golden{stroke-width:1.7}
 #board.sim .sim-area{fill:var(--tone);fill-opacity:.27}
@@ -362,7 +478,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  background:linear-gradient(145deg,#fff,#d5e0ff);border-radius:50%;color:#243770;
  box-shadow:inset 0 -3px #adbee8,0 2px #0c1935,0 0 0 2px #dceaff42
 }
-#board.sim .joint.big.sim-end span{box-shadow:inset 0 -3px #adbce0,0 2px #0c1935,0 0 0 2px #ffdf71}
+#board.sim .joint.big.sim-end span{box-shadow:inset 0 -3px #adbce0,0 2px #0c1935,0 0 0 2px #ffdf71,0 0 10px #ffe77788}
 #board.sim .joint.big.target span{background:#fff;color:#2d47a3;box-shadow:inset 0 -3px #bbcdf6,0 0 0 2px #bcd4ff}
 #board.sim .joint.big.picked span,#board.sim .joint.big.sim-loss span{
  background:#ffdf72;color:#172447;box-shadow:inset 0 -3px #e6a824,0 0 0 2px #fff8cc,0 0 12px #fbc355;transform:scale(1.07)
@@ -401,24 +517,28 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  }
  html:not(.still) #board.chess.played .ch-taken .royal{animation:none}
  html:not(.still) #board.chess.played .tile.danger{animation:ch-alert .56s ease-out}
+ html:not(.still) #board.chess.played .ch-ray{animation:ch-show-ray .25s .09s ease-out both}
+ html:not(.still) #board.chess.played .ch-threat{animation:ch-show-ray .2s .06s ease-out both}
  html:not(.still) #board.mill.played .new-piece:not(.mill-move) .coin:not(.mill-fade){animation:mill-drop .22s ease-out}
  html:not(.still) #board.mill.played .mill-move .coin{animation:mill-shift .24s cubic-bezier(.15,.83,.3,1)}
  html:not(.still) #board.mill.played .mill-fade{animation:mill-remove .26s ease-in both}
  html:not(.still) #board.mill.played .mill-made{animation:mill-glow .52s ease-out}
  html:not(.still) #board.mill.played:has(.mill-made) .mill-wheel{animation:mill-turn .65s ease-out}
- html:not(.still) #board.sim.played .sim-link.new-piece{animation:sim-join .27s ease-out}
+ html:not(.still) #board.sim.played .sim-spark{animation:sim-join .4s ease-out}
+ html:not(.still) #board.mill .mill-path{animation:net-guide .19s ease-out}
  html:not(.still) #board.sim.played .sim-area{animation:sim-form .42s .13s both}
  html:not(.still) #board.sim .joint.big.picked span{animation:mill-drop .19s ease-out}
 }
 @keyframes ch-glide{from{transform:translate(var(--ch-x),var(--ch-y))}}
 @keyframes ch-vanish{0%,44%{opacity:1}to{opacity:0;transform:scale(.62) rotate(12deg)}}
 @keyframes ch-alert{30%{box-shadow:inset 0 0 0 5px #be1935,inset 0 0 12px #a82216}}
+@keyframes ch-show-ray{from{opacity:0}}
 @keyframes mill-drop{from{transform:scale(1.3) translateY(-12%);opacity:.2}70%{transform:scale(.94)}}
 @keyframes mill-shift{from{transform:translate(var(--mill-x),var(--mill-y))}}
 @keyframes mill-remove{from{opacity:1}to{opacity:0;transform:translateY(-30%) scale(.5)}}
 @keyframes mill-glow{0%,40%{stroke-width:4.7;stroke:#ffed44}}
 @keyframes mill-turn{from{transform:rotate(-90deg)}}
-@keyframes sim-join{from{stroke-dasharray:0 105;stroke-dashoffset:0}to{stroke-dasharray:105 105;stroke-dashoffset:0}}
+@keyframes sim-join{0%{stroke-dashoffset:0;opacity:0}12%,75%{opacity:.88}100%{stroke-dashoffset:-100;opacity:0}}
 @keyframes sim-form{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){
  #board:is(.sim,.chess,.mill) *,#board:is(.sim,.chess,.mill) *:after{animation:none!important;transition:none!important}
@@ -473,6 +593,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  outline:3px solid #293bc2;outline-offset:-3px;z-index:5
 }
 #board:is(.four,.flip,.pairs) button:focus-visible{outline-color:#ffdf57}
+#board:is(.four,.five,.flip,.xo,.pairs) button:disabled{cursor:default}
 #board:is(.four,.five,.flip) .stone{
  pointer-events:none;
  background:radial-gradient(ellipse at 29% 19%,#fffc 0%,#fff5 11%,transparent 23%),
@@ -482,6 +603,29 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board:is(.four,.five,.flip) .recent:not(.hot) .stone:after{
  width:26%;background:#fff;border:1.5px solid var(--ink);
  box-shadow:0 1px #fff8,0 0 0 1px #fff4
+}
+/* Одинаковое тиснение на фишках и у имени игрока. Стороны можно различить
+   даже по монохромному изображению доски. */
+#board:is(.four,.five,.flip) .stone,
+#game:is([data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) .player>.stone{
+ --face-edge:#076054b3;--face-fill:#08987930;--face-angle:0deg;--face-radius:50%
+}
+#board:is(.four,.five,.flip) .stone.c0,
+#game:is([data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) .player>.stone.c0{
+ --face-edge:#902419bb;--face-fill:#99272021;--face-angle:45deg;--face-radius:18%
+}
+#board:is(.four,.five,.flip) .stone:after,
+#game:is([data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) .player>.stone:after{
+ rotate:var(--face-angle);border-radius:var(--face-radius)
+}
+#board:is(.four,.five,.flip) :not(.recent)>.stone:after,
+#game:is([data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) .player>.stone:after{
+ width:46%;border:1.4px solid var(--face-edge);background:var(--face-fill);
+ box-shadow:inset 0 1px #13254d20,0 1px #fff7
+}
+#board:is(.four,.five,.flip) :not(.recent)>.stone.c0:after,
+#game:is([data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) .player>.stone.c0:after{
+ width:39%;box-shadow:inset 1px 1px #13254d20,1px 1px #fff7
 }
 #board:is(.xo,.four,.five) .streaks path{
  stroke:#152451;filter:drop-shadow(0 .45px #fff8)
@@ -530,32 +674,59 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  filter:drop-shadow(0 2px 0 #15245130);animation:none
 }
 #board.xo .line-ink{display:none;fill:none;stroke-linecap:round}
-#board.xo .cell:enabled:active{transform:translateY(3px);box-shadow:inset 0 -3px #cbd6f2,0 1px var(--ink)}
+#board.xo .cell:enabled:active{transform:none}
+#board.xo .cell:enabled.line-aim{box-shadow:inset 0 -2px #cbd6f2,0 2px var(--ink)}
 #board.xo .cell:enabled:after{content:"";position:absolute;width:52%;aspect-ratio:1;opacity:0}
 #board.xo.line-x .cell:enabled:after{
  background:linear-gradient(45deg,transparent 41%,#df6247 42% 58%,transparent 59%),
  linear-gradient(-45deg,transparent 41%,#df6247 42% 58%,transparent 59%);border-radius:24%
 }
 #board.xo.line-o .cell:enabled:after{border-radius:50%;box-sizing:border-box;border:clamp(7px,3cqmin,14px) solid #118c70}
-#board.xo .cell:enabled:is(:active,:focus-visible):after{opacity:.55}
+#board.xo .cell:enabled:is(.line-aim,:focus-visible):after{opacity:.65}
+#board.xo.line-x .cell.line-aim{background:#ffdfd3}
+#board.xo.line-o .cell.line-aim{background:#c9ffee}
 :root[data-theme=night] #board.xo .cell:not(.line-piece){
  background:radial-gradient(circle,#596f9d 0 5%,transparent 5.7%),linear-gradient(145deg,#344978,#283966);
  border-color:#6077ad;box-shadow:inset 0 -5px #203461,0 4px #09132d
 }
 :root[data-theme=night] #board.xo .cell:focus-visible{outline-color:#ffdf57}
+:root[data-theme=night] #board.xo.line-o .cell:enabled:after{border-color:#82ffe2}
+:root[data-theme=night] #board.xo.line-x .cell:enabled:after{filter:brightness(1.45)}
+
+/* Оси привязаны к сетке. Две светлые отметки сохраняются до нового хода. */
+#board .line-axis{
+ display:grid;place-items:center;pointer-events:none;border-radius:4px;
+ color:#e7f7ff;font:800 clamp(9px,3.2cqmin,12px)/1 Manrope,Arial,sans-serif;
+ width:13px;height:13px;font-variant-numeric:tabular-nums
+}
+#board .line-axis.line-col{position:absolute;left:calc(50% - 6.5px)}
+#board .line-axis.latest-axis{background:#e8faff;color:#152653;box-shadow:0 1px 0 #15265377}
+#board .line-axis.aimed,#board.line-away .line-axis.latest-axis{background:#ffe168;color:#152653}
+#board:has(.line-aim,:focus-visible) .line-axis.latest-axis:not(.aimed){background:none;color:#edfaff;box-shadow:none}
 
 /* Четыре в ряд. Метка приземления находится именно в свободной лунке. */
 #board.four{
- column-gap:0;padding-inline:7.5px;
+ --rail:17px;--rim:8px;
+ column-gap:0;padding:0 var(--rim) var(--rim) var(--rail);
  --rivet:radial-gradient(circle at 46% 43%,white .7px,#b8d5ff 1px 2px,#28347a 2.5px 3.2px,transparent 3.7px);
  background:var(--rivet) left 4px top 5px/9px 9px no-repeat,var(--rivet) right 4px top 5px/9px 9px no-repeat,
   var(--rivet) left 4px bottom 5px/9px 9px no-repeat,var(--rivet) right 4px bottom 5px/9px 9px no-repeat,
   linear-gradient(145deg,#829aff,#4858dc 47%,#3238a8);
  box-shadow:inset 0 3px #fff7,inset 0 -5px #101c624f,0 4px var(--ink),0 6px 1px #14245124
 }
-#board.four .streaks{inset:7.5px;width:calc(100% - 15px);height:calc(100% - 15px)}
+#board.four .streaks,#board:is(.flip,.five) .streaks{
+ inset:var(--rail) var(--rim) var(--rim) var(--rail);
+ width:calc(100% - var(--rail) - var(--rim));height:calc(100% - var(--rail) - var(--rim))
+}
 /* Визуальный просвет между лунками тоже принимает нажатия. */
-#board.four .column{border-radius:0;padding-inline:1.5px}
+#board.four .column{border-radius:0;padding:var(--rail) 1.5px 0}
+#board.four .four-rows{
+ display:grid;grid-template-rows:repeat(6,1fr);gap:3px;place-items:center;
+ position:absolute;top:var(--rail);bottom:0;left:-15px;pointer-events:none
+}
+#board.four .line-col{top:3px}
+#board.four .line-axis{font-size:clamp(9px,3cqmin,11px);text-shadow:0 1px 1.5px #17205e}
+#board.four .line-axis:is(.latest-axis,.aimed){text-shadow:none}
 #board.four .slot{
  position:relative;background:linear-gradient(#1b296b,#273a8d);
  box-shadow:inset 0 4px 1px #111f5b90,0 1.5px #fff6
@@ -568,7 +739,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  border:solid #eef4ffc9;border-width:0 2px 2px 0;transform:translateY(-15%) rotate(45deg);
  border-radius:1px
 }
-#board.four .column:enabled:is(.line-aim,:focus-visible){background:#fff3}
+#board.four .column:enabled:is(.line-aim,:focus-visible){background:#fff3;border-radius:9px}
 #board.four .column:enabled.line-aim .land{background:var(--bg);outline:2px solid var(--c)}
 #board.four .column:enabled:is(.line-aim,:focus-visible) .land:before{border-color:var(--ink)}
 #board.four .column:enabled:is(.line-aim,:focus-visible) .slot:empty:not(.land):before{
@@ -585,23 +756,26 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 
 /* Пять в ряд. Разметка заканчивается на крайних пересечениях. */
 #board.five{
- padding:13px 6px 6px 13px;
+ --rail:16px;--rim:6px;padding:var(--rail) var(--rim) var(--rim) var(--rail);
  background:repeating-linear-gradient(176deg,transparent 0 9px,#98612a10 10px,transparent 11px 17px),
   repeating-linear-gradient(3deg,transparent 0 21px,#fdf5db55 22px,transparent 23px 42px),
   linear-gradient(115deg,#ffe6af,#f4c078 67%,#ffdf9a);
  box-shadow:inset 0 3px #fff7,inset 0 -4px #91522336,inset 0 0 0 2px #ac6f30,0 4px var(--ink)
 }
-#board.five .streaks{inset:13px 6px 6px 13px;width:calc(100% - 19px);height:calc(100% - 19px)}
-#board.five .five-axis{
- position:absolute;display:grid;place-items:center;pointer-events:none;border-radius:4px;
- color:#64331b;font:800 clamp(9px,3.2cqmin,11px)/1 Manrope,Arial,sans-serif;
- width:12px;height:12px
+#board:is(.five,.flip) .line-row{position:absolute;left:-14px;top:calc(50% - 6.5px)}
+#board:is(.five,.flip) .line-col{top:-14px}
+#board.five .line-axis,#board.five:has(.line-aim,:focus-visible) .line-axis:not(.aimed){color:#5d2f15}
+#board.five .line-axis.latest-axis{background:#fffae6;color:#633419}
+#board.five .line-axis.aimed{color:#fff;background:#1e305f}
+#board.five.line-away .latest-axis{background:#193563;color:#ffe36a}
+#board.five:has(.line-axis.aimed):after{
+ content:"";position:absolute;inset:var(--rail) var(--rim) var(--rim) var(--rail);
+ background:linear-gradient(90deg,transparent,#fff8d9dc 40% 60%,transparent) calc(var(--line-x)*12.5%) center/11.111% 100% no-repeat,
+  linear-gradient(transparent,#fff8d9dc 40% 60%,transparent) center calc(var(--line-y)*12.5%)/100% 11.111% no-repeat;
+ z-index:-1;pointer-events:none
 }
-#board.five .five-col{top:-11px;left:calc(50% - 6px)}
-#board.five .five-row{left:-11px;top:calc(50% - 6px)}
-#board.five .five-axis.aimed{color:#fff;background:#1f3166}
 #board.five .cell:before{
- --grid:#92542e96;
+ --grid:#81421fa8;
  background:linear-gradient(var(--grid),var(--grid)) 50% 50%/1px 100% no-repeat,
   linear-gradient(var(--grid),var(--grid)) 50% 50%/100% 1px no-repeat;
  clip-path:inset(var(--t,0) var(--r,0) var(--b,0) var(--l,0))
@@ -622,12 +796,13 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 
 /* Реверси. Предпросмотр обозначает только те фишки, которые поменяют цвет. */
 #board.flip{
+ --rail:16px;--rim:6px;padding:var(--rail) var(--rim) var(--rim) var(--rail);
  background:linear-gradient(145deg,#164759,#102f47);
  box-shadow:0 4px #101c43,inset 0 2px #ffffff3d,inset 0 -3px #0c193e
 }
 #board.flip .cell{
  border:1px solid #154556;border-radius:9%;
- background:repeating-linear-gradient(45deg,transparent 0 2px,#fffc 2px 2.03px,transparent 2.06px 4px),
+ background:repeating-linear-gradient(45deg,transparent 0 2px,#ffffff08 2px 2.5px,transparent 2.5px 4px),
   linear-gradient(155deg,#2c978e,#167571);
  box-shadow:inset 0 1px #fff4,inset 0 -2px #103d4e4f
 }
@@ -643,8 +818,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.flip .cell.recent{background:#ffe27a}
 #board.flip .stone{width:86%;border-width:1.6px}
 #board.flip .gain{
- width:76%;border:1.5px dashed var(--ink);background:#faffff;color:#203472;
- box-shadow:0 1.5px #38528166;font-size:clamp(10px,3.8cqmin,16px)
+ width:73%;border:1.5px solid #12304d;background:#f3fffacc;color:#123052;
+ box-shadow:0 1.5px #123c47ae;font-size:clamp(11px,3.8cqmin,16px)
 }
 #board.flip .cell:enabled:is(.line-aim,:focus-visible){z-index:2;background:#fff2b7}
 #board.flip .cell:enabled:is(.line-aim,:focus-visible) .gain{background:var(--spot);color:var(--ink);border-style:solid}
@@ -658,8 +833,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  border-radius:50%;box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 1px var(--ink)
 }
 #board.flip .cell:enabled:is(.line-aim,:focus-visible) .flip-target{display:grid}
-#board.flip .turned.c0{--old-face:#49dfbf;--old-shade:#139380}
-#board.flip .turned.c1{--old-face:#ff755d;--old-shade:#ba4428}
+#board.flip .turned.c0{--old-face:#49dfbf;--old-shade:#139380;--old-angle:0deg;--old-radius:50%}
+#board.flip .turned.c1{--old-face:#ff755d;--old-shade:#ba4428;--old-angle:45deg;--old-radius:18%}
 #board.flip.played .turned .stone{animation:line-turn .255s var(--flip-lag) ease-in-out both}
 
 /* Пары. Одинаковая рубашка с месяцем, у открытых карт видны рамки владельцев. */
@@ -669,6 +844,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   linear-gradient(145deg,#5064d9,#392580 95%);
  box-shadow:0 3px #172451,inset 0 2px #fff6,inset 0 -3px #1c246474
 }
+#board.pairs .memory.line-aim .pair-back{
+ border-color:#172553;box-shadow:0 2px #172451,inset 0 0 0 3px #ffe16b;
+ filter:brightness(1.1);transform:translateY(2px)
+}
 #board.pairs .pair-back:before{inset:6%;border-color:#d6e0ffbc;box-shadow:inset 0 0 0 1px #17236c77}
 #board.pairs .pair-back .pair-crest{
  width:73%;height:73%;stroke:none;filter:drop-shadow(0 2px #19225575);pointer-events:none
@@ -677,16 +856,25 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  background:linear-gradient(140deg,#fff,#fff1b7);
  box-shadow:0 3px #172451,inset 0 0 0 4px #ffcd33
 }
-#board.pairs .pair-choice .pair-front:before{
- content:"1";position:absolute;top:-2%;left:-2%;width:26%;aspect-ratio:1;border-radius:50%;
+#board.pairs .pair-choice .pair-front:before{content:"1"}
+#board.pairs .pair-choice .pair-front:before,#board.pairs .pair-order{
+ position:absolute;top:-2%;left:-2%;width:26%;aspect-ratio:1;border-radius:50%;
  display:grid;place-items:center;border:1.5px solid var(--ink);color:var(--ink);background:#ffe072;
  font:800 clamp(10px,3.8cqmin,17px)/1 Manrope,Arial,sans-serif;z-index:1
 }
+#board.pairs .pair-plus{
+ display:none;position:absolute;right:3%;top:-4%;padding:4% 8%;
+ background:#ffe16e;border:1.5px solid var(--ink);border-radius:20px;box-shadow:0 2px var(--ink);
+ color:var(--ink);font:800 clamp(10px,3.8cqmin,17px)/1 Manrope,Arial,sans-serif;pointer-events:none
+}
+#board.pairs .memory.c1 .pair-plus{left:3%;right:auto}
+#board.pairs .memory .pair-front .motif{width:84%;height:84%;filter:drop-shadow(0 1.5px #13265236)}
+#board.pairs .memory.pair-peek .motif{width:74%;height:74%;top:-3%}
 #board.pairs .pair-peek .pair-front:after{height:5%;border-radius:8px;background:#a35b09}
 #board.pairs .pair-peek .pair-front:before{
  content:"";position:absolute;bottom:9%;height:5%;left:15%;width:70%;border-radius:8px;background:#e8cda3
 }
-#board.pairs .owned-card .pair-front .motif{width:65%;height:65%}
+#board.pairs .memory.owned-card .pair-front .motif{width:74%;height:74%;top:3%}
 #board.pairs .pair-won .pair-front{overflow:hidden}
 #board.pairs .pair-won .pair-front:before{
  content:"";position:absolute;width:32%;height:180%;z-index:1;opacity:0;
@@ -732,6 +920,9 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  #board.flip .cell:enabled:hover .flip-target{display:grid}
 }
 @media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.flip.played .cell.turned .stone:after{
+  animation:line-engraving .255s var(--flip-lag) steps(1,end) both
+ }
  html:not(.still) #board.line-away.played:is(.flip,.five,.four) .recent:not(.hot) .stone:after,
  html:not(.still) #board.xo.line-away.played .cell.recent:not(.hot):before{
   animation:line-locate .48s var(--drop-time,.22s) ease-out both
@@ -745,8 +936,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   border-radius:50%;animation:line-ring .26s calc(var(--drop-time,.36s) - .08s) ease-out both
  }
  html:not(.still) #board.flip.played .cell.turned:after{animation-delay:calc(var(--flip-lag) + .12s)}
- html:not(.still) #board.xo.played .recent svg use{display:none}
- html:not(.still) #board.xo.played .line-ink{display:inline}
+ html:not(.still) #board.xo.played .recent .line-print{animation:line-finish .28s steps(1,end) both}
+ html:not(.still) #board.xo.played .line-ink{display:inline;animation:line-ink-end .28s steps(1,end) both}
  html:not(.still) #board.xo.played .line-ink path{
   stroke-dasharray:1 1;animation:line-sign .155s var(--ink-delay) ease-out both
  }
@@ -754,6 +945,16 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  html:not(.still) #board.xo.played .streaks path{animation-delay:.27s}
  html:not(.still) #board.five.played .recent .stone{animation:line-place .24s ease-out}
  html:not(.still) #board.pairs .pair-won .pair-front:before{animation:line-gleam .48s .23s ease-in-out}
+ html:not(.still) #board.pairs .pair-won .pair-plus{display:block;animation:line-point .85s .22s ease-out both}
+ /* После перерисовки полоса продолжает отсчёт с оставшегося времени. */
+ html:not(.still) #board.pairs .pair-peek .pair-front:after{
+  animation-duration:var(--pair-window);
+  animation-delay:calc(var(--pair-left) - var(--pair-window))
+ }
+}
+@keyframes line-engraving{
+ 0%{rotate:var(--old-angle);border-radius:var(--old-radius);border-color:#16265388;background:none}
+ 50%,to{rotate:var(--face-angle);border-radius:var(--face-radius);border-color:var(--face-edge);background:var(--face-fill)}
 }
 @keyframes line-locate{
  0%{transform:scale(.6)}
@@ -770,6 +971,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  0%{stroke-dashoffset:1;opacity:0}
  2%{opacity:1}
  100%{stroke-dashoffset:0}
+}
+@keyframes line-finish{from{visibility:hidden}to{visibility:visible}}
+@keyframes line-ink-end{from{visibility:visible}to{visibility:hidden}}
+@keyframes line-point{
+ from{opacity:0;transform:translateY(50%) scale(.6)}
+ 24%{opacity:1;transform:translateY(0) scale(1.1)}
+ 62%{opacity:1;transform:translateY(0)}
+ to{opacity:0;transform:translateY(-45%)}
 }
 @keyframes line-place{
  from{transform:scale(1.33);opacity:.3}
@@ -812,12 +1021,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   width:100%;height:100%;pointer-events:none;position:absolute;
   stroke:var(--ink);stroke-width:2.1;overflow:visible;
 }
-#board.more:is(.isola,.trail) .tile:enabled:active{filter:brightness(.91)}
+#board.more:is(.isola,.trail):not(.fm-holding) .tile:enabled:active{filter:brightness(.91)}
 #board.more:is(.isola,.trail) .fm-arrow{width:93%;height:93%;color:#0a466e}
 #board.more:is(.isola,.trail) .fm-arrival{z-index:2}
 #board.more:is(.isola,.trail) .tile.fm-won{box-shadow:0 0 0 3px #ffd848,0 0 10px 4px #ffec76}
 #board.more:is(.isola,.trail) .tile:focus-visible{outline:3px solid #ffc62b}
-#board.more:is(.isola,.trail).fm-ready{cursor:grab}
+#board.more:is(.isola,.trail).fm-ready{cursor:grab;touch-action:none}
+#board.more:is(.isola,.trail).fm-holding{cursor:grabbing}
+#board.more:is(.isola,.trail).fm-ready .tile{touch-action:none}
 /* Указатель над своей фигурой обрабатывает поле. Отключённые кнопки
    на некоторых телефонах не передают событие начала перетаскивания. */
 #board.more:is(.isola,.trail).fm-ready .fm-current{pointer-events:none}
@@ -831,6 +1042,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   --gap:clamp(2px,.73cqw,4px);
   background:radial-gradient(ellipse at 68% 28%,#4bbdce,transparent 71%),
     linear-gradient(165deg,#2676ad,#155584 58%,#103660);
+  box-shadow:inset 0 0 0 2px #a4efff6e,inset 0 -12px 23px #09245666,0 4px var(--ink),0 12px 24px #18467824;
 }
 #board.isola .ice{
   --fm-floe:polygon(5% 13%,15% 3%,82% 1%,98% 12%,96% 87%,83% 98%,14% 96%,2% 83%);
@@ -840,8 +1052,11 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.isola .ice:nth-child(3n+1){--fm-floe:polygon(2% 21%,18% 1%,81% 3%,97% 14%,99% 84%,86% 96%,10% 99%,1% 83%)}
 #board.isola .ice:not(.t2):before,#board.isola .fm-splash:before{
   content:"";position:absolute;inset:0;clip-path:var(--fm-floe);
-  background:linear-gradient(135deg,#fff0 24%,#ffffffb0 25% 30%,transparent 31% 39%,#fff7 40% 42%,transparent 43%) left top/55% 60% no-repeat,
-    linear-gradient(170deg,var(--fm-ice-top) 26%,var(--fm-ice-edge) 81%,#80d3f0 82%,#52adcf);
+  background:
+    linear-gradient(135deg,#fff0 24%,#ffffffd6 25% 30%,transparent 31% 39%,#fff9 40% 42%,transparent 43%) left top/57% 63% no-repeat,
+    linear-gradient(132deg,transparent 68%,#5abada3d 69% 81%,transparent 82%),
+    linear-gradient(50deg,#74c6df40 17%,transparent 18% 72%,#ffffff76 73%),
+    linear-gradient(170deg,var(--fm-ice-top) 13%,var(--fm-ice-edge) 79%,#76cbe9 80%,#449cc9);
   box-shadow:inset 0 3px #fff9,inset 0 -2px #45aade;
 }
 #board.isola .ice:not(.t2){filter:drop-shadow(0 1.6px 0 #063b6778)}
@@ -854,9 +1069,18 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.isola .ice.melt:nth-child(3n):after{transform:rotate(90deg)}
 #board.isola .ice.melt:nth-child(4n):after{transform:rotate(180deg)}
-#board.isola .ice.melt:active{--fm-ice-edge:#ffab88;--fm-ice-top:#ffeec9}
+#board.isola:not(.fm-holding) .ice.melt:active{--fm-ice-edge:#ffab88;--fm-ice-top:#ffeec9}
+#board.isola .ice.melt.fm-aim{
+  --fm-ice-edge:#ff9869;--fm-ice-top:#ffed9f;z-index:3;transform:scale(1.09);
+  filter:drop-shadow(0 2px 3px #10245288);
+}
+#board.isola .ice.melt.fm-aim:after{
+  background:#834163;transform:none;
+  clip-path:polygon(25% 2%,48% 24%,40% 40%,72% 54%,53% 71%,60% 96%,42% 69%,59% 55%,28% 42%,38% 25%);
+}
+#board.isola .ice.melt.fm-aim svg{opacity:.13}
 #board.isola .ice .fm-penguin{z-index:1;bottom:6%;width:102%;height:102%}
-#board.isola .ice .fm-water{opacity:.42}
+#board.isola .ice .fm-water{opacity:.55}
 #board.isola .ice .fm-crystal{opacity:.24;transform:rotate(-13deg) scale(.9)}
 #board.isola .ice:nth-child(odd) .fm-crystal{transform:rotate(12deg) scale(.7)}
 #board.isola .ice .fm-fish{opacity:.53;transform:rotate(-12deg) scale(.83)}
@@ -864,9 +1088,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.isola .ice .fm-spray{opacity:0}
 #board.isola .ice.t2:nth-child(odd) .fm-water{transform:scale(.75) translateY(-12%)}
 #board.isola .ice.fm-splash .fm-water{opacity:1}
+#board.isola .ice.fm-splash{background:radial-gradient(ellipse,#83e6ff55,transparent 74%)}
 #board.isola .fm-splash:before{opacity:0}
 #game[data-title=isola] #move-info{font-size:clamp(11px,3.55vw,14px)}
-:root[data-theme=night] #board.isola .ice:not(.target,.fm-current){
+:root[data-theme=night] #board.isola .ice:not(.target,.fm-current,.fm-aim){
   --fm-ice-top:#c3e6fb;--fm-ice-edge:#86d3ed;
 }
 :root[data-theme=night] #arena #board.more.isola{background:linear-gradient(153deg,#0d5982,#11214f)}
@@ -874,17 +1099,22 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 /* Трассы. Каждая клетка хранит оба конца светового следа. */
 #arena #board.more.trail{
   --gap:clamp(1.6px,.55cqw,3px);
-  background:radial-gradient(ellipse at 45% 45%,#344577,#0d1533 72%);
+  background:
+    linear-gradient(90deg,transparent 15%,var(--fm-top,#4de4cf) 26%,transparent 46% 54%,var(--fm-top,#4de4cf) 74%,transparent 85%) top/100% 3px no-repeat,
+    linear-gradient(90deg,transparent 15%,var(--fm-bottom,#ff7b71) 26%,transparent 46% 54%,var(--fm-bottom,#ff7b71) 74%,transparent 85%) bottom/100% 3px no-repeat,
+    radial-gradient(ellipse at 47% 54%,#5365a2,#0d1533 72%);
   border-color:#121b40;
-  box-shadow:inset 0 0 0 2px #53669f,0 4px #0e163c,0 12px 23px #171e4829;
+  box-shadow:inset 0 0 0 1px #53669f,0 4px #0e163c,0 12px 23px #171e4829;
 }
+#board.more.trail.fm-reversed{--fm-top:#ff7b71;--fm-bottom:#4de4cf}
 #board.more.trail .road{
   border-radius:12%;
   background:radial-gradient(circle,#90a9e056 4%,transparent 5%),linear-gradient(145deg,#2c3d6c,#1c274f);
   box-shadow:inset 0 1px 0 #cbd6ff24,inset 0 -2px 0 #060f3029;
 }
-#board.more.trail .road.t2{--tone:var(--coral);background:#582d47}
-#board.more.trail .road.t3{--tone:var(--mint);background:#134a58}
+#board.more.trail .road.t-1:nth-child(odd):not(.target){
+  background:radial-gradient(circle,#86b1ff48 5%,transparent 6%),linear-gradient(155deg,#233260,#151f41);
+}
 #board.more.trail .road:is(.t0,.t1){
   background:radial-gradient(ellipse at center,color-mix(in srgb,var(--tone) 50%,#26365e),#202d58 80%);
 }
@@ -894,16 +1124,20 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.more.trail .road.target .fm-arrow{color:#fff;filter:drop-shadow(0 0 4px var(--fm-side))}
 #board.more.trail .road .fm-beam{z-index:1;overflow:visible}
-#board.more.trail .road .fm-corner{opacity:.48}
+#board.more.trail .road .fm-corner{opacity:.65}
 #board.more.trail .road .fm-pulse{opacity:0}
 #board.more.trail .road .fm-jet{transform-origin:24px 35px}
-#board.more.trail .road.t2{background:linear-gradient(145deg,#714057,#492644)}
-#board.more.trail .road.t3{background:linear-gradient(145deg,#175f64,#12364a)}
+#board.more.trail .road.t2{--tone:var(--coral);background:linear-gradient(145deg,#714057,#492644)}
+#board.more.trail .road.t3{--tone:var(--mint);background:linear-gradient(145deg,#175f64,#12364a)}
 #board.more.trail .road.t-1:not(.target):nth-child(7n+4),
 #board.more.trail .road.t-1:not(.target):nth-child(n+22):nth-child(-n+28){
   background:radial-gradient(circle,#b2b4ff87 4%,transparent 6%),linear-gradient(145deg,#3b4e88,#242e5e);
 }
 #board.more.trail .road .fm-racer{z-index:2;filter:drop-shadow(0 0 4px var(--tone))}
+#board.more.trail .road .fm-ghost{display:none;--tone:var(--fm-side)}
+#board.more.trail .road.fm-aim .fm-arrow{visibility:hidden}
+#board.more.trail .road.fm-aim .fm-ghost{display:block;filter:drop-shadow(0 0 5px var(--fm-side))}
+#board.more.trail.fm-holding:has(.fm-aim) .fm-current .fm-racer{opacity:.42}
 #board.more.trail .road.fm-current{box-shadow:inset 0 0 0 2px #fff}
 #board.more.trail .road.fm-arrival{z-index:3}
 :root[data-theme=night] #arena #board.more.trail{border-color:#445c97}
@@ -915,6 +1149,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   html:not(.still) #board.isola.played .fm-splash:before{animation:fm-sink .35s ease-in both}
   html:not(.still) #board.isola.played .fm-splash .fm-water{animation:fm-swell .48s ease-out both}
   html:not(.still) #board.isola.played .fm-splash .fm-spray{animation:fm-spray .49s ease-out both}
+  html:not(.still) #board.isola .ice.melt.fm-aim{transition:transform .1s}
+  html:not(.still) #board.more.trail .road.fm-aim .fm-ghost{animation:fm-project .15s ease-out both}
   html:not(.still) #board.trail.played .fm-arrival .fm-racer{animation:fm-speed .2s ease-out both}
   html:not(.still) #board.trail.played .fm-arrival .fm-beam{animation:fm-turn-on .22s ease-out both}
   html:not(.still) #board.trail.played .fm-pulse{animation:fm-pulse .33s ease-out both}
@@ -930,13 +1166,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   @keyframes fm-pulse{from{stroke-dasharray:13 68;stroke-dashoffset:19;opacity:1}to{stroke-dasharray:13 68;stroke-dashoffset:-57;opacity:.5}}
   @keyframes fm-boost{from{transform:scaleY(.63)}to{transform:scaleY(1.27)}}
   @keyframes fm-speed{from{transform:translate(var(--fm-x),var(--fm-y))}}
+  @keyframes fm-project{from{opacity:.4;transform:scale(.62)}}
   @keyframes fm-turn-on{from{opacity:0}}
 }
 
 /* Коридор. Тонкие канавки оставляют место для стен. */
 #board.run{
- --run-slot:#a7b3d4;--run-tile:#f5f8ff;--run-top:#ffdacd;--run-bottom:#b8f5e1;
- --run-wall:#263361;--run-knob:#5668cc;
+ --run-slot:#9eacd2;--run-tile:#f5f8ff;--run-top:#ffdacd;--run-bottom:#b8f5e1;
+ --run-wall:#1b2b59;--run-knob:#536cc5;
  background:var(--run-slot);box-shadow:0 5px #142451,inset 0 2px 6px #16265342
 }
 #board.run .square{
@@ -969,39 +1206,81 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.run .square.rival{background-color:#f1f5ff}
 #board.run .figure{height:94%;width:89%;filter:drop-shadow(0 1.5px 0 #16265351)}
+#board.run.run-free .runner{pointer-events:none}
+#board.run.run-free .runner.run-carry{z-index:6;overflow:visible}
+#board.run .run-carry .figure{filter:drop-shadow(0 4px 2px #1626535e)}
+#board.run .square.can.run-drop{outline:2px solid var(--shade);outline-offset:-2px;background-color:var(--bg)}
+#board.run .square.can.run-drop:after{opacity:.15}
 #board.run .can:after{width:24%;background:var(--shade)}
 #board.run .square.can.goal-step,#board.run .square.hot{background-color:#ffdf66;box-shadow:inset 0 0 0 2px #c78413}
 #board.run .square:focus-visible{outline-offset:-3px}
 #board.run .square.departed:empty:not(.can):not(.to-red):not(.to-green):before{
  content:"";width:43%;aspect-ratio:1;border:1.5px dashed #64729688;border-radius:50%
 }
-#board.run .wall{border-color:var(--run-wall);box-shadow:0 1px var(--run-wall),inset 0 1px #fff9}
-#board.run .wall.horiz{height:max(7px,2.4%)}
-#board.run .wall.vert{width:max(7px,2.4%)}
-#board.run .wall:not(.preview).horiz{background-image:radial-gradient(circle at 5% 50%,#263361de 1px,transparent 1.6px),radial-gradient(circle at 95% 50%,#263361de 1px,transparent 1.6px)}
-#board.run .wall:not(.preview).vert{background-image:radial-gradient(circle at 50% 5%,#263361de 1px,transparent 1.6px),radial-gradient(circle at 50% 95%,#263361de 1px,transparent 1.6px)}
+#board.run .wall{
+ --brass:var(--c);border-color:var(--run-wall);border-radius:4px;
+ box-shadow:0 1px var(--run-wall),0 2px 2px #0f173a30;
+ background:radial-gradient(circle at var(--rivet-a),var(--run-wall) .85px,transparent 1.6px),
+ radial-gradient(circle at var(--rivet-b),var(--run-wall) .85px,transparent 1.6px),
+ linear-gradient(var(--bevel),#fffc 0 15%,transparent 23% 64%,#17265836 84%),var(--brass)
+}
+#board.run .wall.horiz{height:max(8px,3.05%);--rivet-a:6% 50%;--rivet-b:94% 50%;--bevel:180deg}
+#board.run .wall.vert{width:max(8px,3.05%);--rivet-a:50% 6%;--rivet-b:50% 94%;--bevel:90deg}
 #board.run .wall.latest:after{
  position:absolute;content:"";left:50%;top:50%;transform:translate(-50%,-50%);
  width:clamp(7px,2.7cqw,11px);aspect-ratio:1;border:1.5px solid var(--run-wall);border-radius:50%;background:#ffdf72
 }
-#board.run .wall-dim{background:#10225e0a}
+#board.run .wall-dim{background:#10225e0c}
+#board.run .anchor.valid{cursor:grab}
+#board.run .anchor.valid:active{cursor:grabbing}
 #board.run .anchor.valid:before{
- width:26%;background:var(--run-knob);border:1.5px solid #fff;box-shadow:0 1px 2px #13214d99
+ width:24%;background:var(--run-knob);border:1.5px solid #fff;box-shadow:0 1px 2px #13214d80
 }
+#board.run .anchor.selected:before{opacity:0}
+#board.run .anchor.valid:is(:focus-visible,:hover):not(.selected):after{
+ position:absolute;content:"";border:1.5px solid #162653;
+ width:86%;height:20%;border-radius:4px;background:#ffdd63;box-shadow:0 1px #13214d88
+}
+#board.run.run-vertical .anchor.valid:after{transform:rotate(90deg)}
 #board.run .wall.preview{
- background:#ffdf59;box-shadow:0 0 0 1px white,0 0 0 4px #17254e47,inset 0 1px #fff9
+ --brass:#ffce40;box-shadow:0 0 0 1px #fff,0 0 0 4px #17254e37,0 3px 4px #16265350
 }
-#board.run .wall.preview.horiz{height:max(9px,3%)}
-#board.run .wall.preview.vert{width:max(9px,3%)}
-#board.run .wall.preview:after{
- position:absolute;content:"";left:50%;top:50%;width:clamp(12px,4cqw,20px);aspect-ratio:1;
- transform:translate(-50%,-50%);border-radius:50%;background:inherit;
- border:2px solid #162653;box-shadow:inset 0 -2px #16265333,0 1px white
+#board.run .wall.preview.horiz{height:max(10px,3.6%)}
+#board.run .wall.preview.vert{width:max(10px,3.6%)}
+#board.run .wall.preview .run-grip{
+ display:grid;place-items:center;position:absolute;left:50%;top:50%;width:clamp(20px,7.8cqw,32px);aspect-ratio:1;
+ transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(#fff098,#ffca37);
+ border:2px solid #162653;box-shadow:0 0 0 1px #fff,inset 0 -2px #c78413a3,0 3px 4px #16265354
 }
-#board.run .wall.preview.blocked:after{background:linear-gradient(45deg,transparent 41%,#fff 42% 58%,transparent 59%),#c82f44}
-#board.run .wall.preview.dragging:after{background-color:white}
+#board.run .run-grip svg,#game[data-title=run] .run-tool{
+ fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
+ display:block;pointer-events:none
+}
+#board.run .run-grip svg{width:93%;height:93%;color:#142451}
+#board.run .wall.preview.dragging .run-grip{background:#fff;box-shadow:0 0 0 3px #ffd660,0 4px 4px #16265350}
+#board.run .wall.preview.blocked{background:#e03a47;outline:1px dashed #fff;outline-offset:-4px}
+#board.run .wall.preview.blocked .run-grip{background:linear-gradient(45deg,transparent 41%,#fff 42% 58%,transparent 59%),#c82f44}
+#board.run .wall.preview.blocked svg{visibility:hidden}
+#board.run .wall.preview.outside{opacity:.3}
+#game[data-title=run] .run-tool{width:1.2em;height:1.2em;flex:none}
+#game[data-title=run] .pick.run-setting button{gap:3px;white-space:nowrap;min-width:0;padding:0}
+#game[data-title=run] .run-cancel{flex:.94}
+#game[data-title=run] .run-pivot{flex:1.23}
+#game[data-title=run] .run-setting .active{color:#152552;background:#fff1b1}
+/* Подсказка и подтверждение занимают один и тот же ряд. Стыки остаются
+   под пальцем и при выборе, и при переносе в запрещённую точку. */
+#game[data-title=run] .game-controls:has(.pick) #move-info{margin:0}
+#game[data-title=run] .wall-ok{gap:6px;min-height:var(--control)}
+#game[data-title=run] .wall-ok:disabled{opacity:1;color:#172552;background:#ffdb65}
+@media(max-height:590px) and (min-aspect-ratio:6/5) and (max-width:620px){
+ #game[data-title=run] .pick.run-setting .run-pivot .run-tool{display:none}
+ #game[data-title=run] .wall-ok:disabled{font-size:12px}
+}
 #game[data-title=run] .pick .active{box-shadow:0 2px 3px #1b2b6042,inset 0 0 0 1px #4757ba50}
 #game[data-title=run] .pick button:active{background:#f5f7ff}
+:root[data-theme=night] #game[data-title=run] .pick{background:#223456;box-shadow:inset 0 0 0 1px #6780a9}
+:root[data-theme=night] #game[data-title=run] .pick button:not(.active){color:#e1ebff}
+:root[data-theme=night] #game[data-title=run] .pick button:not(.active):active{background:#425788}
 :root[data-theme=night] #board.run{
  --run-slot:#15223d;--run-tile:#374c71;--run-top:#714352;--run-bottom:#235b60;--run-wall:#09152f;--run-knob:#93baff;
  border-color:#607393;box-shadow:0 5px #07122a
@@ -1037,11 +1316,20 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.boxes .edge.recent:before{box-shadow:0 0 0 4px #ffcd4488}
 #board.boxes .edge:enabled:is(.tracing,:active,:focus-visible):before{background:var(--c);outline:2px solid var(--shade)}
 #board.boxes .edge:focus-visible{outline:none}
-#board.boxes .edge.scoring .gain{border:1.5px solid #162653;background:#ffdd6a;font-weight:900}
+#board.boxes .edge.scoring .gain{border:1.5px solid #162653;background:linear-gradient(#ffeebe,#ffcb4b);font-weight:900;box-shadow:0 2px #16265355}
+#board.boxes .box-beam{
+ position:absolute;z-index:1;pointer-events:none;height:2.6%;transform-origin:left center;
+ border:1.5px solid #162653;border-radius:20px;
+ background:linear-gradient(#fff9,transparent 58%,#16265344),var(--c)
+}
+#board.boxes .box-beam:after{
+ position:absolute;content:"";right:0;top:50%;width:clamp(7px,3cqw,14px);aspect-ratio:1;
+ transform:translate(50%,-50%);background:var(--c);border:1.5px solid #162653;border-radius:50%
+}
 #board.boxes .pin{
  background:radial-gradient(circle at 34% 26%,#fff 15%,transparent 20%),linear-gradient(170deg,var(--pin) 48%,#647baf38),var(--pin);
  border-color:#243863;box-shadow:0 2px #263968,inset 0 -2px #12284f16;
- pointer-events:auto;touch-action:none
+ z-index:2;pointer-events:auto;touch-action:none
 }
 #board.boxes .pin:before{content:"";position:absolute;inset:-55%;border-radius:50%}
 #board.boxes .pin:is(.starting,.ending){background:#ffde67;box-shadow:0 0 0 4px #f7b04155,0 2px #162653}
@@ -1051,8 +1339,11 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  background:repeating-linear-gradient(130deg,#ffcb4e32 0 4px,transparent 4px 9px),#ffe98632;
  box-shadow:inset 0 0 0 3px #ffcd5350;border-radius:8%
 }
-#board.boxes .owned{background:linear-gradient(140deg,#fff4,transparent 58%),var(--bg)}
-#board.boxes .owned svg{height:48%;width:48%;filter:drop-shadow(0 2px #16265333)}
+#board.boxes .owned{
+ background:radial-gradient(circle,#ffffffa3 0 34%,transparent 35%),
+ repeating-linear-gradient(130deg,#ffffff42 0 3px,transparent 3px 8px),var(--bg)
+}
+#board.boxes .owned svg{height:46%;width:46%;filter:drop-shadow(0 2px #16265333)}
 #board.boxes .owned.captured{box-shadow:inset 0 0 0 5px var(--c)}
 :root[data-theme=night] #board.boxes{--paper:#243354;--grid:#97b9ff19;--guide:#93aed7;--pin:#e2edff}
 :root[data-theme=night] #board.boxes:before{border-color:#738bb1;box-shadow:0 4px #09132e,inset 0 0 0 5px var(--paper)}
@@ -1074,14 +1365,25 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  background:linear-gradient(155deg,#ffffff9c,transparent),var(--ore);box-shadow:0 2px #162653
 }
 #board.nim .pile.depleted .nim-count{background:var(--socket);opacity:.75}
+#board.nim .pile:first-child{--facet:polygon(50% 0,92% 23%,92% 77%,50% 100%,8% 77%,8% 23%)}
+#board.nim .pile:nth-child(2){--facet:polygon(23% 10%,77% 10%,100% 38%,50% 95%,0 38%)}
+#board.nim .pile:nth-child(3){--facet:polygon(28% 5%,72% 5%,90% 23%,90% 77%,72% 95%,28% 95%,10% 77%,10% 23%)}
+#board.nim .pile:nth-child(4){--facet:polygon(50% 0,96% 50%,50% 100%,4% 50%)}
 #board.nim .jewel{width:calc(100% / 7);height:100%;padding-inline:1px;transform:none;filter:none}
 #board.nim .jewel .motif{width:94%;height:92%;filter:drop-shadow(0 3px 0 #24366930)}
 #board.nim .jewel.gone:before{
- width:57%;background:var(--socket);border-radius:5px;transform:rotate(45deg) scale(.8);
- box-shadow:inset 2px 2px #16265318,1px 1px #ffffff75
+ width:64%;background:linear-gradient(160deg,#14245130,transparent 55%,#fff5),var(--socket);
+ clip-path:var(--facet);border-radius:0;transform:none
 }
 #board.nim .jewel.marked .motif{transform:translateY(-8%);filter:drop-shadow(0 4px 0 #293dae4a)}
 #board.nim .jewel.marked:after{bottom:8%;height:4px;width:78%;background:#4455d7}
+#board.nim .jewel.marked:before{
+ content:"";position:absolute;inset:4% 0 8%;border-radius:30%;
+ background:radial-gradient(closest-side,var(--ore),transparent);opacity:.4
+}
+#board.nim .pile.chosen .jewel:first-of-type.marked:after,
+#board.nim .pile.chosen .jewel:not(.marked)+.marked:after{width:88%;background:#4455d7}
+#board.nim.nim-sliding .jewel.marked .motif{transform:translateY(-13%)}
 #board.nim .pile.chosen .jewel:enabled:not(.marked) svg{opacity:.52}
 #board.nim .jewel:focus-visible{outline-offset:-3px;border-radius:7px}
 #board.nim .jewel:enabled:active .motif{transform:scale(.88)}
@@ -1104,53 +1406,94 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 
 /* Калах. Копилки стоят в конце своего ряда, по ходу раскладки. */
 #board.kalah{
- --wood:#ffd7a0;--shade-pit:#a66a42;--rim:#653e34;
- background:repeating-linear-gradient(176deg,transparent 0 9px,#995a3115 10px 11px,transparent 11px 17px),
- linear-gradient(107deg,#ffffff43,transparent 50%,#823a161a),var(--wood);
- box-shadow:inset 0 3px #fff9,inset 0 -5px #8a4d293a,0 4px #162653
+ --wood:#e5a564;--rim:#542e29;--grain:#80402032;--shade-pit:#804527;
+ --floor:#cf8d51;--well:#6b3927;--lip:#ffe7b0;
+ overflow:hidden;border-color:#482d31;
+ background:linear-gradient(112deg,#fff1ce78,transparent 48%,#7d321623),
+ linear-gradient(#fff4,transparent 26%,#6a310c0d 60%,#ffe4b944),var(--wood);
+ box-shadow:inset 0 3px #fff2cc9c,inset 0 -6px #82361340,inset 0 0 0 4px #99522432,0 5px #603421
 }
-#board.kalah .rack{flex-direction:row-reverse;padding:0 12px 0 3px;box-shadow:0 2px #72462e38}
-#board.kalah .rack:nth-child(3){flex-direction:row;padding:0 3px 0 12px}
-#board.kalah .rack strong{font-weight:900}
+#board.kalah .kalah-maple{
+ position:absolute;z-index:-1;inset:0;width:100%;height:100%;
+ fill:none;stroke:var(--grain);stroke-width:1.75;pointer-events:none
+}
+#board.kalah .kalah-maple path:nth-child(even){stroke:#fff1b529;stroke-width:2.5}
 #board.kalah .rack{
- background-image:linear-gradient(#fff7,transparent 60%,#16265312),repeating-linear-gradient(-50deg,transparent 0 8px,#fff3 8px 10px)
+ flex-direction:row-reverse;padding:0 9px 0 0;
+ background:linear-gradient(#ffefbd63,#a5521f21),var(--wood);border-color:#653a27bd;
+ border-width:1.5px;box-shadow:0 1px #fff4bd75,inset 0 2px 3px #4c231b32
+}
+#board.kalah .rack:nth-child(3){flex-direction:row;padding:0 0 0 9px}
+#board.kalah .rack strong{
+ display:inline-flex;align-items:center;justify-content:center;flex:1;min-width:0;
+ font-size:clamp(12px,4cqw,17px);line-height:1;font-weight:900;border-radius:20px;
+ color:#452525;white-space:nowrap;letter-spacing:-.03em
+}
+#board.kalah .rack.kalah-active strong{
+ color:#152552;height:75%;background:linear-gradient(#fff6,#ffffff05),var(--c);
+ box-shadow:0 1px 2px #4c221e50,inset 0 1px #fff8
+}
+#board.kalah .rack .bank{
+ flex-basis:58%;border-color:var(--rim);
+ background:linear-gradient(168deg,var(--well),var(--shade-pit) 48%,var(--floor));
+ padding-inline:4px;box-shadow:inset 0 4px 6px #421e1d88,inset 0 -2px #ffd79a4d,0 1px #fff4bd90
 }
 #board.kalah .rack .bank b{
- display:grid;place-items:center;min-width:1.55em;height:1.55em;border-radius:50%;
- background:var(--c);box-shadow:0 1px #162653,inset 0 2px #ffffff90;
- border:1.5px solid #162653;color:#162653
+ display:grid;place-items:center;min-width:1.65em;height:1.65em;border-radius:50%;
+ background:linear-gradient(140deg,#ffffff87,transparent 58%),var(--c);
+ box-shadow:0 1px #261d28,inset 0 2px #ffffff90;border:1.5px solid #162653;color:#162653
 }
-#board.kalah .pit:not(.bank){background-image:radial-gradient(ellipse at 50% 56%,transparent 52%,#6a33182e)}
-#board.kalah .pit:not(.bank).via b{color:#8c4618}
-#board.kalah .pit{
- border:1.5px solid var(--rim);background-color:#f8dfb2;
- box-shadow:inset 0 4px 4px #6a33182e,inset 0 -3px #fff7,0 2px #fff8;
- color:#162653
+#board.kalah .rack:first-of-type .bank{flex-direction:row-reverse}
+#board.kalah .pit:not(.bank){
+ border:1.5px solid var(--rim);
+ background:radial-gradient(ellipse 96% 95% at 50% 90%,var(--floor) 5%,var(--shade-pit) 74%,var(--well));
+ box-shadow:inset 0 4px 5px #36141672,inset 0 -2px 3px #fff4bd3b,0 2px 1px #fff4bd7d;
+ justify-content:space-evenly
 }
-#board.kalah .pit:enabled{background-color:var(--bg);border-color:var(--shade)}
-#board.kalah .pit.empty:not(.bank){background-color:#d6a26b}
-#board.kalah .pit.bank{background-color:#ffefcd;border-color:#805638}
-#board.kalah .pit b{font-size:clamp(12px,min(4.5cqw,6cqh),18px);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
-#board.kalah .pit .seeds i{
- width:var(--seed-size);border:1px solid #172546;
- background-image:radial-gradient(circle at 30% 26%,#fff 4%,#fff8 14%,transparent 26%),linear-gradient(#fff1,transparent 55%,#161c553f);
- box-shadow:0 1px #162653,inset 0 -1px #16265333
+#board.kalah .pit:not(.bank):enabled{
+ box-shadow:inset 0 0 0 2px var(--c),inset 0 5px 6px #391519aa,0 2px 1px #fff4bd7d
 }
-#board.kalah .pit.recent{outline:2px solid #505ad5;outline-offset:-3px}
+#board.kalah .pit:not(.bank) b{
+ display:grid;place-items:center;flex:none;min-width:1.52em;min-height:1.34em;padding:0 .2em;
+ background:var(--lip);border-radius:1em;color:#3e2525;
+ box-shadow:0 1px 1px #461e1e66,inset 0 1px 1px #fff8
+}
+#board.kalah .pit:not(.bank):enabled b{background:var(--bg);color:#142451}
+#board.kalah .pit.empty:not(.bank) b{
+ color:#ffe7bb;box-shadow:none;background:none;text-shadow:0 -1px #4e2823
+}
+#board.kalah .pit b{font-size:clamp(12px,min(4.5cqw,5.65cqh),18px);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+#board.kalah .pit:not(.bank) .seeds{width:93%}
+#board.kalah .pit .seeds i,#board.kalah .kalah-flight{
+ width:var(--seed-size);border:0;
+ background-image:radial-gradient(ellipse 19% 15% at 31% 27%,#fff 24%,#fff9 50%,transparent 100%),
+ radial-gradient(ellipse at 66% 81%,#fff8,transparent 26%),
+ radial-gradient(circle at 42% 34%,#ffffff50 8%,transparent 37%,#3e112b4d 69%,#2a192b75 85%);
+ box-shadow:0 1px 1px #2e171fd6,inset 0 .7px #ffffff99
+}
+#board.kalah .kalah-flight{
+ --seed-size:4%;position:absolute;top:0;left:0;aspect-ratio:1;border-radius:50%;
+ z-index:4;background-color:#ffeb86;pointer-events:none;filter:drop-shadow(0 3px 2px #461e1e80)
+}
+#board.kalah .pit.recent{outline:2px solid #fff4ba;outline-offset:-3px}
 #board.kalah .extra-turn{top:-3px;right:-3px;line-height:1}
-#board.kalah .extra-turn.harvest{width:auto;min-width:42%;padding:0 3px;height:clamp(16px,5.6cqw,22px);aspect-ratio:auto;background:#fff;border-radius:10px;font-size:clamp(10px,3cqw,14px)}
-#board.kalah .pit.via{background-color:#fff1b7}
-#board.kalah .pit.opposite{outline:2px dashed #a3383e;outline-offset:-3px}
-#board.kalah .pit.destination{outline:3px solid #273396;outline-offset:-3px;background-color:#ffdb58}
-#board.kalah .pit:enabled:is(:active,:focus-visible){background-color:#fff5cb;outline:3px solid #3a4cd3;outline-offset:-3px}
-:root[data-theme=night] #board.kalah{--wood:#815039;--rim:#472b2c;box-shadow:inset 0 3px #ffffff50,inset 0 -4px #50251a,0 4px #0b1429}
-:root[data-theme=night] #board.kalah .pit{box-shadow:inset 0 4px 4px #6a33182e,inset 0 -2px #fff6,0 2px #441e206b}
+#board.kalah .extra-turn.harvest{width:auto;min-width:42%;padding:0 3px;height:clamp(16px,5.6cqw,22px);aspect-ratio:auto;background:white;border-radius:10px;font-size:clamp(10px,3cqw,14px)}
+#board.kalah .pit.via{outline:2px solid #ffdd57;outline-offset:-3px}
+#board.kalah .pit.opposite{outline:3px dashed #ffeed0;outline-offset:-4px}
+#board.kalah .pit.destination{outline:3px solid #fffce9;outline-offset:-4px;background:linear-gradient(#a35315,#f9c545)}
+#board.kalah .pit:enabled:is(.kalah-source,:focus-visible){outline:3px solid #34318e;outline-offset:-3px}
+#board.kalah .pit.kalah-source .seeds{opacity:.55}
+:root[data-theme=night] #board.kalah{
+ --wood:#a66542;--rim:#311a25;--grain:#451e2347;--floor:#955832;--well:#321d24;--shade-pit:#54302b;
+ --lip:#f6cb97;border-color:#321b26;box-shadow:inset 0 3px #ffffff50,inset 0 -4px #50251a,0 4px #0b1429
+}
+:root[data-theme=night] #board.kalah .rack:not(.kalah-active) strong{color:#fff3dc;text-shadow:0 1px #321d24}
 
 @media(hover:hover) and (pointer:fine){
  #board.run .anchor.valid:hover:before{background:#ffdf59}
  #board.boxes .edge:enabled:hover:before{background:var(--c)}
  #board.nim .jewel:enabled:hover svg{transform:translateY(-5%)}
- #board.kalah .pit:enabled:hover{background-color:#fff4af}
+ #board.kalah .pit:enabled:hover:not(.kalah-source){outline:2px solid #fffada;outline-offset:-3px}
 }
 @media(prefers-reduced-motion:no-preference){
  html:not(.still) #board.boxes .pin.reachable{animation:path-reach .19s ease-out}
@@ -1163,9 +1506,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  html:not(.still) #board.boxes.played .edge.recent.vert:before{animation:path-draw-y .19s ease-out}
  html:not(.still) #board.boxes.played .owned.captured{animation:path-fill .26s .12s ease-out backwards}
  html:not(.still) #board.boxes.played .owned.captured svg{animation:path-choice .24s .23s ease-out backwards}
- html:not(.still) #board.nim .jewel.marked svg{animation:path-lift .21s var(--delay) ease-out backwards}
+ html:not(.still) #board.nim:not(.nim-sliding) .jewel.marked svg{animation:path-lift .21s var(--delay) ease-out backwards}
  html:not(.still) #board.nim .jewel.gone .leaving{display:block;animation:take-gem .31s var(--delay) ease-in both}
  html:not(.still) #board.kalah.played .sown b{animation:path-choice .2s var(--seed-delay) ease-out}
+ html:not(.still) #board.kalah .pit:is(.via,.destination) b{animation:path-choice .24s var(--trail-delay) ease-out}
 }
 @keyframes path-choice{0%{transform:scale(.7);opacity:.25}65%{transform:scale(1.09)}}
 @keyframes path-pivot{from{transform:translate(-50%,-50%) rotate(-90deg)}}

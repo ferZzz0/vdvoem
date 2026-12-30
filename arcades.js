@@ -2,16 +2,18 @@
    местного прицела в историю не входят. Для двух координат хватает 6 + 6 бит. */
 export const info={
  darts:['Дартс','Аркады','1–3 мин','Бросайте по очереди. У каждого шесть дротиков, побеждает игрок с большим счётом.',
-  'Сначала остановите вертикальную линию, затем горизонтальную. Дротик попадёт в точку их пересечения. Прицел замирает при касании кнопки. Для отмены отпустите палец за её краем.',
+  'Сначала остановите вертикальную линию, затем горизонтальную. Дротик попадёт в точку их пересечения. Прицел замирает при касании кнопки. Для отмены отпустите палец за её краем. Боковые огни показывают, сколько дротиков осталось.',
   'Число на краю задаёт цену сектора. Узкое внешнее кольцо удваивает её, внутреннее утраивает. Максимум за бросок — 60 за тройную двадцатку. Зелёный центр даёт 25 очков, красное яблочко — 50. За краем мишени очков нет.'],
  hoops:['Баскетбол','Аркады','1–2 мин','Конкурс точности. У каждого по восемь бросков с разных дистанций.',
   'Бросайте, когда бегунок окажется в зелёной зоне. Золотая середина даёт 3 очка за чистый бросок, зелёные края — 2 за попадание с отскоком. Оба игрока бросают с одной позиции, затем она меняется. Треугольник под шкалой показывает силу первого броска с этой позиции.'],
  curling:['Кёрлинг','Аркады','2–4 мин','Подведите свои камни ближе к центру дома.',
   'Ведите пальцем по льду или используйте стрелки, чтобы задать направление. Пунктир показывает путь. Нажмите «Пустить», когда прицел окажется в нужной точке. Чем дальше он от старта, тем сильнее бросок. Можно выбивать и подталкивать другие камни.',
-  'В каждом из двух эндов у вас по три камня. Второй энд начинает Мята. Достаточно коснуться края большого круга, чтобы попасть в дом. Каждый ваш камень в доме ближе к центру, чем лучший камень соперника, приносит очко. Если лучшие камни на равном расстоянии, энд заканчивается без очков. Золотой ободок отмечает зачётные камни.'],
+  'В каждом из двух эндов у вас по три камня. Второй энд начинает Мята. Достаточно коснуться края большого круга, чтобы попасть в дом. Каждый ваш камень в доме ближе к центру, чем лучший камень соперника, приносит очко. Если лучшие камни на равном расстоянии, энд заканчивается без очков. Золотой ободок отмечает зачётные камни.',
+  'После смены энда нажмите «Повтор», чтобы рассмотреть итоговую расстановку. Звёздочка показывает последний камень на льду.'],
  bowling:['Боулинг','Аркады','2–4 мин','Быстрый боулинг. Наберите больше очков за четыре фрейма.',
   'Перетащите шар по дорожке или нажмите стрелку, чтобы сместить его. Направление меняется само. Бросайте, когда пунктир укажет на цель. Для страйка попробуйте попасть между первой кеглей и одной из двух за ней.',
-  'Во фрейме до двух бросков подряд. Каждая кегля стоит одно очко. В этой версии бонусы фиксированные. Все десять первым броском — страйк и 12 очков за фрейм, за два броска — спэр и 11 очков.']
+  'Во фрейме до двух бросков подряд. Каждая кегля стоит одно очко. В этой версии бонусы фиксированные. Все десять первым броском — страйк и 12 очков за фрейм, за два броска — спэр и 11 очков.',
+  'В повторе галочками отмечены кегли, сбитые последним броском, а крестиками — сбитые раньше.']
 };
 export const statNames={darts:'Очки',hoops:'Очки',curling:'Очки',bowling:'Очки'};
 const list=n=>Array.from({length:n},(_,i)=>i);
@@ -160,13 +162,22 @@ const place=(x,y,item,angle=0,k=1)=>`<g transform="translate(${x} ${y}) rotate($
 const text=(x,y,value,size=14,c=ink)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="middle" fill="${c}" stroke="none">${value}</text>`;
 const spark=(x,y,k=1,col=gold)=>place(x,y,line('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12Z',ink,2.4,col),10,k);
 const joint=(name,body)=>`<g class="arc-${name}">${body}</g>`;
-const dart=col=>line('M0 0H44',ink,4)+box(9,-3,20,6,3,gold)+line('M36 0L45-11H59L54 0 59 11H45Z',ink,2,col)+line('M36 0H54')+line('M14-2V2M18-2V2M22-2V2',ink,1.3);
+const dart=col=>line('M0 0H44',ink,4)+line('M3 0H11M28 0H38',paper,1.2)+box(9,-3,20,6,3,gold)+
+ line('M36 0L45-11H59L54 0 59 11H45Z',ink,2,col)+line('M37 0L54 0 58 10 45 10Z','none',0,'#1c255b45')+
+ line('M43-4L47-8H54','#fff9',1.8)+line('M36 0H54')+line('M14-2V2M18-2V2M22-2V2',ink,1.3);
 const basketBall=(fill=orange)=>dot(0,0,20,fill)+line('M-19 0H19M0-19V19M-14-14Q-2 0-14 14M14-14Q2 0 14 14',ink,1.7)+line('M-15-6Q-13-12-7-15',paper,2.8)+line('M16 5Q12 15 3 16','#16265333',3);
 const net=()=>line('M-21 1L-14 31 14 31 21 1M-19 4L5 31M-8 2L15 27M4 1L17 16M19 4L-5 31M8 2L-15 27M-4 1L-17 16',ink,3.8)+line('M-21 1L-14 31 14 31 21 1M-19 4L5 31M-8 2L15 27M4 1L17 16M19 4L-5 31M8 2L-15 27M-4 1L-17 16',paper,2.2);
-const rim=()=>box(-25,-3,50,6,3,teams[0],ink,2.3);
-const stone=col=>dot(0,1.5,12,ink,ink,1.5)+dot(0,0,12,'#bacce4',ink,1.6)+dot(0,0,9.2,col,ink,1.4)+box(-6,-2,12,4,2,paper,ink,1.5)+line('M-8-5L-5-8',paper,1.7);
+const rim=()=>box(-25,-3,50,6,3,teams[0],ink,2.3)+line('M-21-1H-7M-2-1H19','#ffb577',1.5);
+const stone=col=>oval(0,2.4,13.4,12.7,'#16346c4d')+dot(0,1.2,12,paint('steel'),ink,1.5)+
+ dot(0,-.8,11.8,paint('pin'),ink,1.3)+dot(0,-1.2,9.1,col,ink,1.3)+
+ box(-6.5,-1.8,13,4.4,2,'#19265370','none')+box(-6.5,-4,13,4.4,2,paper,ink,1.5)+
+ line('M-8-6Q-6-9-3-10',paper,1.6)+line('M3 5L6 3','#132a6c45',1.7);
 const pin=(col=paper)=>line('M-5 0Q-11-8-6-16Q-2-23-4-29C-9-42 9-42 4-29Q2-23 6-16Q11-8 5 0Z',ink,2,col)+line('M-3-24H3M-3-20H3','#ea4a44',2.4)+line('M4-12Q6-7 3-4','#b9ceee',2);
-const bowlBall=col=>dot(0,0,18,col)+line('M-13-7Q-12-11-7-13',paper,2.3)+line('M14 4Q11 12 3 14','#16265345',3)+dot(-4,-6,2.6,ink,'none')+dot(4,-6,2.6,ink,'none')+dot(0,1,2.6,ink,'none');
+const bowlBall=col=>dot(0,0,18,col)+
+ line('M-16 5Q-10 14 2 7T16-4Q10 10-1 13T-16 5Z','none',0,'#fff5')+
+ line('M-13 9C-1 20 8 3 16 1M-15 4Q-9 10-4 7','#1725594d',1.2)+
+ line('M-13-7Q-12-11-7-13M-4-14L-2-15',paper,2.3)+line('M14 4Q11 12 3 14','#16265345',3)+
+ [[-4,-6],[4,-6],[0,1]].map(([x,y])=>dot(x,y+.9,2.9,'#fffa','none')+dot(x,y,2.75,ink,'none')).join('');
 export const colors={darts:'#ffd89d',hoops:'#b0e5fc',curling:'#b2eeed',bowling:'#d8c6ff'};
 export const covers={
  darts:oval(107,136,68,6)+place(105,79,dot(0,4,57,ink)+dot(0,0,57,paper,ink,3)+dot(0,0,47,teams[0],ink,3)+dot(0,0,34,paper,ink,3)+dot(0,0,23,teams[0],ink,3)+dot(0,0,11,gold,ink,3),-10)+place(105,79,dart(teams[1]),-29,1.75)+spark(34,54,.9,paper)+spark(182,107)+line('M178 68L197 57M185 75L193 71',ink,3),
@@ -195,7 +206,8 @@ const definitions=night=>'<defs><clipPath id="arc-ice-clip"><rect width="300" he
  gradient('house',['#89caff','#5577eb','#3252c4'],true)+'</defs>';
 const teamPaint=p=>paint(p?'mint':'coral');
 const dashed=(body,d='4 6')=>`<g stroke-dasharray="${d}">${body}</g>`;
-const front=(x,y,r,color=gold)=>place(x,y,joint('ring',dot(0,0,r,'none',ink,4)+dot(0,0,r,'none',color,2.4)));
+const front=(x,y,r)=>place(x,y,joint('ring',dot(0,0,r,'none','#3266b1',3)+dot(0,0,r,'none',paper,1.8)+
+ repeat(6,i=>place(0,0,line(i%2?'M-2-22L0-28 2-23Z':'M-1-20L1-24 2-21Z','#4384be',.9,paper),i*60+17))));
 const flare=(x,y,r)=>place(x,y,joint('flare',repeat(8,i=>place(0,0,line(`M0 ${-r}v-7`,ink,4.4)+line(`M0 ${-r}v-7`,gold,2.6),45*i+13))));
 const pt=(i,r)=>[Math.sin(i*Math.PI/10)*r,-Math.cos(i*Math.PI/10)*r].map(x=>x.toFixed(2)).join(' ');
 function winningZone({x,y}){
@@ -210,8 +222,7 @@ function targetFace(){
  body+=repeat(8,i=>place(i*42-4,0,line('M0 0V300','#32192966',2)+line('M2 0V300','#ffdf9a55',1.5)+
    line('M8 65q3 27 0 52t2 43M21 221q-6 28 1 77M36 8q-8 22-4 62','#38172835',1.3)));
  body+=repeat(4,i=>place(i%2?282:18,i<2?49:280,dot(0,0,5,paint('steel'),ink,1.4)+line('M-3 0H3',ink,1.5),i*42+36));
- body+=repeat(2,i=>place(i?290:10,150,box(-6,-32,12,64,6,paint('dark'))+
-   repeat(5,j=>box(-3,-27+j*11.5,6,8,2,paint('gold'),'none'))));
+ body+=repeat(2,i=>place(i?278:22,95,line('M-4-10q10 10 0 20q-9-10 0-20ZM-4-4v7','#4322394a',1.5)));
  let face=dot(0,3,138,'#101735',ink,1.5)+dot(0,0,138,paint('steel'),'#111e3f',2.4)+
   repeat(4,i=>place(0,0,line('M-54-124Q-27-136 0-135',paper,1.6)+line('M9-135Q17-135 26-133',paper,1.6),90*i-12))+
   dot(0,0,132,paint('dark'),'#111e3f',2.4)+dot(0,0,130,'none','#deeeff80',1),numbers='';
@@ -228,6 +239,15 @@ function targetFace(){
  return {wall:body,face,numbers:joint('numbers',numbers)};
 }
 const target=targetFace();
+function dartLamps(m){
+ return repeat(2,p=>place(p?290:10,164,box(-6.5,-47,13,94,6,paint('dark'))+
+  repeat(6,j=>{
+   const used=m.seq>2*j+p;
+   const lens=box(-3.8,-5,7.6,10,3.8,teamPaint(p),'#111b3c',1)+line('M-1-2H1','#fffe',1.5);
+   return place(0,37.5-15*j,dot(0,0,4,'#0e1c3e','#57658a',1)+
+    (used?m.seq===2*j+p+1?joint('spent',lens):'':lens));
+  })));
+}
 const cursor=d=>line(d,ink,4.5)+line(d,gold,2.1);
 function drawDarts(m,aim,active){
  const s=m.shot;
@@ -241,8 +261,10 @@ function drawDarts(m,aim,active){
    return dot(150+axis(v&63),164+axis(v>>6),3.2,ink,teams[i%2],1.6);
   }).join('');
   const x=150+s.x,y=164+s.y,angle=s.x>28?(y<96?144:-144):(y<96?36:-36);
-  body+=place(x,y,joint('dart arc-last',dot(0,0,4.2,paper)+place(0,0,dart(teams[s.p]),angle,1.04)));
-  if(s.x**2+s.y**2<=112**2)body+=flare(x,y,13);
+  const [pts]=dartHit(s.x,s.y);
+  if(pts>=50)body+=place(x,y,joint('burst',repeat(5,i=>place(0,0,spark(0,-29-i%2*5,.57,i%2?paper:gold),i*72+10))));
+  if(pts)body+=flare(x,y,13);
+  body+=place(x,y,joint('dart arc-last',dot(0,0,4.2,paper)+dot(0,0,2.3,ink,'none')+place(0,0,dart(teams[s.p]),angle,1.04)));
  }
  if(active){
   const vertical=cursor('M0 39V289')+line('M-6 36H6L0 44Z',ink,2,gold)+line('M-6 292H6L0 284Z',ink,2,gold);
@@ -251,7 +273,7 @@ function drawDarts(m,aim,active){
    place(x,0,cursor('M0 39V289'))+joint('meter',cursor('M24 0H276')+
     dot(x,0,9,'none',ink,4.8)+dot(x,0,9,'none',gold,2.3)+dot(x,0,3,paper,ink,1.5)));
  }
- return target.wall+place(7.5,8.2,body+place(150,164,target.numbers),0,.95);
+ return target.wall+dartLamps(m)+place(7.5,8.2,body+place(150,164,target.numbers),0,.95);
 }
 function court(night){
  const distant=night?'#252960':'#a65175',near=night?'#131a44':'#673962';
@@ -273,10 +295,14 @@ function court(night){
   repeat(11,i=>line('M'+i*30+' 213l'+(i-5)*7+' 41','#461c522e',1.3))+
   line('M105 214H189M116 217H168M128 225H186M104 228H145M133 237H165',night?'#fceaff44':'#fff3ad73',2.4)+
   line('M0 221H300M0 249H300M117 212Q191 223 160 249M184 212L201 249H300',paper,2)+
-  line('M250 213V249M226 213L239 249M275 213L260 249','#ffffff21',5);
+  line('M250 213V249M226 213L239 249M275 213L260 249','#ffffff21',5)+
+  line('M204 224h10M202 230h12M206 236h11M209 242h9',paper,1.8)+
+  line('M43 235h8m-4-4v8M67 243h5M9 233h7','#ffe9b657',1.5);
  body+=night?repeat(3,i=>spark(50+i*74,68-(i%2)*18,.42,paper)):
   repeat(3,i=>place(46+i*18,53+(i===1?-8:3),line('M-7-2Q-2-2 0 2Q2-2 7-2',near,1.7),-12,i===1?1:.7));
  body+=oval(275,230,20,4)+box(272,92,9,136,3,paint('dark'))+
+  line('M275 142V217','#8b9ccb',1.8)+box(267,200,19,28,4,paint('dark'),ink,1.7)+
+  line('M271 213l5-4 6 4M271 219l5-4 6 4',night?'#77dcff':'#ffce87',2)+
   joint('backstop',box(259,49,26,91,5,paint('steel'),ink,2.5)+box(257,49,20,91,4,'#deeffc')+
   line('M261 67l12-10M261 76l12-10',paper,3)+box(260,80,13,32,1,'none','#ee634c',3)+
   line('M262 115H228',ink,6));
@@ -291,39 +317,63 @@ function lastPath(p,points){
  return joint('current arc-last',dashed(line(path,ink,3.8)+line(path,teams[p],2.2),'1 8'));
 }
 function basketPath(s){
- const goalX=s.x+s.dx;
- return list(17).map(i=>{
-  const t=i/16;
-  // Перелёт отскакивает от щита до плоскости кольца.
-  const x=goalX<=257?s.x+t*s.dx:i<=11?s.x+(242-s.x)*i/11:242-(i-11)*(10+(goalX-257)*.045);
-  return [x,arcY(t)];
- });
+ // Радиус мяча 14,6, передняя грань щита x=257. При дальнем броске
+ // траектория меняется в точке контакта, а не в центре щита.
+ const goal=s.x+s.dx,wall=goal>248,rim=goal>=203&&goal<236;
+ const impact=wall?(s.pts?13:11):rim?15:16;
+ const hit=wall?242:rim?(s.pts?225:211):Math.min(goal,242);
+ const path=list(impact+1).map(i=>[s.x+(hit-s.x)*i/impact,arcY(i/16)]);
+ if(wall){
+  const speed=s.pts?2.3:10+(goal-257)*.045;
+  for(let i=impact+1;i<=16;i++)path.push([242-(i-impact)*speed,arcY(i/16)]);
+ }else if(rim){
+  const y=path[impact][1],dx=s.pts?17:-23;
+  for(let i=1;i<=5;i++){
+   const t=i/5;
+   path.push([hit+t*dx,y+(112-y)*t-82*t*(1-t)]);
+  }
+ }
+ return {path,wall,rim,impact};
 }
 function drawHoops(m,aim,active){
- const s=m.shot,x=origin(m,m.seq>>1),ideal=(242-x-68)/3;
+ const s=m.shot,x=aim.watch||m.finished?s.x:origin(m,m.seq>>1),ideal=(242-x-68)/3;
+ const shot=s&&basketPath(s);
  const mark=v=>24+4*v;
  let body=cities[+aim.night];
- if(s)body+=lastPath(s.p,basketPath(s).slice(3));
- if(!m.finished)body+=joint('guide',oval(x,234,20,4)+place(x,215,basketBall(paint('ball')),-16,.73)+
+ if(s)body+=lastPath(s.p,shot.path.slice(2));
+ if(!m.finished&&!aim.watch)body+=joint('guide',oval(x,234,20,4)+place(x,215,basketBall(paint('ball')),-16,.73)+
   repeat(5,i=>{
    const t=.055+.042*i;
    return dot(x+(242-x)*t,arcY(t),2.6-i*.2,paper,ink,1);
   }));
- if(m.finished)body+=joint('current',oval(238,232,21,4)+place(238,215,basketBall(paint('ball')),31,.73));
+ if(m.finished||aim.watch){
+  const end=shot.path.at(-1);
+  body+=joint('current',oval(x,234,17,3)+place(x,215,basketBall(paint('ball')),31,.73)+
+   dot(end[0],end[1],5,teams[s.p],ink,1.8));
+ }
  if(s){
   body+=joint('shadow',oval(0,235,17,3.8))+
    repeat(3,i=>joint('trail arc-trail-'+i,dot(0,0,9-i*2.2,i?paper:gold,'none')))+
    joint('ball',place(0,0,basketBall(paint('ball')),22,.73));
-  if(s.pts)body+=flare(242,112,31);
+  if(s.pts)body+=flare(242,112,31)+place(242,144,joint('swish',
+   line('M-17-3l1 12M-11 0l1 17M16-3L15 9M10 0l-1 16','#fffbd9',2.2)+
+   spark(-24,10,.5)+spark(22,16,.47,paper)))+
+   joint('court-glow',repeat(6,i=>box(5+i*50,206,35,3.8,1.2,'#fffbd9','none')));
+  if(shot.wall||shot.rim){
+   const [u,v]=shot.path[shot.impact];
+   body+=place(shot.wall?u+14:217,shot.wall?v:110,joint('contact',spark(0,0,.85)));
+  }
  }
  body+=place(242,112,joint('net',net())+joint('hoop',rim()));
  if(!m.finished){
   body+=box(11,255,278,36,13,paint('dark'))+box(24,268,252,11,4,'#c7d7f0',ink,1.5)+
    repeat(17,i=>line('M'+(24+15.75*i)+' 268v'+(i%4?4:8),'#35456e80',1.3))+
-   box(mark(ideal)-22,264,44,19,5,teamPaint(1),ink,1)+box(mark(ideal)-10,264,20,19,4,paint('gold'),ink,1)+
-   text(mark(ideal)-16,277,'2',10)+text(mark(ideal),278,'3',12)+text(mark(ideal)+16,277,'2',10);
+   joint('target',box(mark(ideal)-22,264,44,19,5,teamPaint(1),ink,1)+box(mark(ideal)-10,264,20,19,4,paint('gold'),ink,1)+
+    text(mark(ideal)-16,277,'2',10)+text(mark(ideal),278,'3',12)+text(mark(ideal)+16,277,'2',10));
+  if(s&&!aim.watch)body+=place(mark(m.last),0,joint('power',line('M-6 259H6L0 267Z',ink,1.5,teams[s.p])+
+   line('M0 267V286',ink,5)+line('M0 267V286',teams[s.p],2.6)));
   // На той же дистанции оставляем цветную отметку силы первого игрока.
-  if(m.seq%2)body+=place(mark(m.last),284,joint('current',line('M-5 5L0-2 5 5Z',ink,1.5,teams[s.p])));
+  if(m.seq%2||aim.watch)body+=place(mark(m.last),284,joint('current',line('M-5 5L0-2 5 5Z',ink,1.5,teams[s.p])));
   if(active)body+=joint('guide',joint('meter',line('M-6 259H6L0 267Z',ink,1.5,paper)+line('M0 267V286',ink,5)+line('M0 267V286',paper,2.6)));
  }
  return body;
@@ -343,28 +393,43 @@ const ice=box(0,0,300,300,0,paint('ice'),'none')+
   repeat(6,k=>place(0,0,line('M0 0V-12M-3-8L0-5 3-8','#6fafe0',1.8),k*60))))+
  repeat(2,i=>place(i?296:4,0,box(-4,0,8,300,1,paint('steel'),ink,1.2)+repeat(4,j=>box(-4,51+j*62,8,19,1,'#365291','none'))));
 function drawCurling(m,aim,active){
- const x=iceX(aim.pos,63),n=m.finished?6:m.seq%6;
+ const x=iceX(aim.pos,63),n=m.finished||aim.watch&&m.seq===6?6:m.seq%6;
  let body=ice;
  for(const p of [0,1]){
-  const starter=m.seq>=6?1:0,used=Math.floor((n+(starter===p?1:0))/2);
+  const starter=m.seq>6||m.seq===6&&!aim.watch?1:0,used=Math.floor((n+(starter===p?1:0))/2);
   body+=place(p?272:28,87,box(-12,-38,24,76,11,'#13234bc7','#f2faff',1.4)+repeat(3,j=>
     place(0,23-j*23,j<used?dot(0,0,6,'#283f62','#7895b6',1):stone(teamPaint(p)),0,.72)));
  }
- if(m.shot)body+=lastPath(m.shot.p,m.shot.paths.at(-1).frames);
- if(active)body+=joint('guide',dashed(joint('path',line('M150 263L'+x+' 35',ink,2.5)))+
+ if(m.shot){
+  const trace=lastPath(m.shot.p,m.shot.paths.at(-1).frames);
+  body+=m.seq===6&&!aim.watch?'<g opacity=".32">'+trace+'</g>':trace;
+ }
+ if(active)body+=joint('guide',dashed(joint('path',line('M150 263L'+x+' 35','#fff9',4.8)+line('M150 263L'+x+' 35',ink,2.5)))+
    place(150,263,stone(teamPaint(m.turn))));
  const scores=curlingPoints(m.board),order=[...m.board].sort((a,b)=>dist(a)-dist(b));
  const lead=new Set(order.slice(0,scores[0]+scores[1]));
  const best=lead.size?order[0]:null;
  const measure=best&&dist(best)>19**2?dashed(line('M150 115L'+best.x+' '+best.y,ink,3.5)+
   line('M150 115L'+best.x+' '+best.y,gold,2),'3 3')+dot(150,115,3.2,gold,ink,1.3):'';
+ const halo=joint('halo',dot(0,0,15.2,'none',ink,4.4)+dot(0,0,15.2,'none',gold,2.8)+
+  line('M-10-11Q-6-15-1-15',paper,1.3));
+ const last=m.shot?.paths.at(-1).frames.at(-1);
+ const newest=s=>last&&s.p===m.shot.p&&last[0]===s.x&&last[1]===s.y;
  body+=joint('current',measure+m.board.map(s=>place(s.x,s.y,
-  (lead.has(s)?dot(0,0,15,'none',ink,3.8)+dot(0,0,15,'none',gold,2.6):'')+stone(teamPaint(s.p)))).join(''));
+  (lead.has(s)?halo:'')+stone(teamPaint(s.p))+(aim.watch&&newest(s)?spark(0,-1,.54,paper):''))).join(''));
  if(m.shot){
+  body+=joint('glide',line('M-6 10V23M6 10V23M0 13V32','#6eabd492',3.3)+
+   line('M-6 10V23M6 10V23M0 13V32',paper,1.8));
   body+=m.shot.paths.map(s=>joint('skate',stone(teamPaint(s.p)))).join('');
   for(const s of m.shot.paths.slice(0,-1)){
    const [u,v]=s.frames[0];
-   if(s.frames.some(([a,b])=>a!==u||b!==v))body+=front(u,v,18,paper);
+   if(s.frames.some(([a,b])=>a!==u||b!==v))body+=front(u,v,16);
+  }
+  if(m.seq===6&&!aim.watch){
+   const end=shotPosition(m).board;
+   const scored=new Set([...end].sort((a,b)=>dist(a)-dist(b)).slice(0,m.bank[0]+m.bank[1]));
+   body+=joint('end-rocks',end.map(s=>place(s.x,s.y,
+    (scored.has(s)?halo:'')+stone(teamPaint(s.p)))).join(''));
   }
  }
  if(active)body+=joint('guide',joint('meter',dot(0,0,13,'#ffdb5b66',ink,4)+dot(0,0,13,'none',gold,2.5)+
@@ -384,6 +449,9 @@ const wood=box(0,0,300,300,0,paint('dark'),'none')+
  repeat(12,i=>place(30+i*20,0,box(0,0,20,300,0,i%2?'#a8452817':'#fffad420','#76372f4d',.5)+
    line('M0 '+(60+(47*i)%185)+'h20','#b3613f70',1)+line('M14 15C8 117 18 174 11 267','#ffffff42',1)))+
  line('M30 33H270M30 202H270','#fff7cc3d',9)+
+ repeat(2,i=>place(i?300:0,i?300:0,
+  line('M43 39L52 39 80 258 72 258ZM59 69L64 69 84 219 80 219Z','none',0,'#fffbd832')+
+  line('M43 74L45 92M47 109L52 149M65 241L69 279','#fffbd847',2),i?180:0))+
  repeat(2,i=>place(i?262:38,0,line('M0 0V300','#90332f55',5)+line('M0 0V300','#ffeda566',2)+
   repeat(5,j=>line('M0 '+(43+j*53)+'v24','#fff5c3c4',2.5))))+
  line('M30 232H270',ink,3)+repeat(7,i=>place(60+i*30,184+6*Math.abs(i-3),line('M-4 5L0-4 4 5 0 2Z',ink,1,ink)))+
@@ -391,27 +459,37 @@ const wood=box(0,0,300,300,0,paint('dark'),'none')+
 const onePin=i=>place(pins[i].x,pins[i].y+10,
  line('M-5 2Q-10 9-4 14L-2 19H5L7 14Q14 9 6 2Z','none',0,'#fffae98c')+
  line('M-1 16H5','#d84c4052',2)+oval(1,1,12,4)+pin(paint('pin')),0,.9);
+function emptyPin(m,i){
+ const {x,y}=pins[i];
+ if(m.shot?.falls.some(f=>f.i===i))return place(x,y+5,dot(0,0,7.6,teamPaint(m.shot.p),ink,1.4)+
+  line('M-3.5 0L-1 3 4-3',ink,1.9));
+ return place(x,y+5,dot(0,0,6.6,'#fff6','#98684a',1.1)+line('M-2-2L2 2M2-2L-2 2','#98684a',1.4));
+}
+function lanePoint(a,b,i){
+ const y=267-i*11,x=clamp(laneX(a,b,y),15,285);
+ return [x,y];
+}
 function drawBowling(m,aim,active){
  const start=startX(aim.pos);
  let body=wood;
  if(m.shot){
   const {p,a,b}=m.shot;
-  body+=lastPath(p,list(19).map(i=>{
-   const y=267-i*11;
-   return [clamp(laneX(a,b,y),15,285),y];
-  }));
+  body+=lastPath(p,list(21).map(i=>lanePoint(a,b,i)));
  }
- body+=joint('current',pins.map((p,i)=>m.board.includes(i)?'':dot(p.x,p.y+5,7,'#fff8','#8e603c',1.2)+
-   place(p.x,p.y+5,line('M-3-3L3 3M3-3L-3 3','#8e603c',1.6))).join('')+[...m.board].reverse().map(onePin).join(''));
+ body+=joint('current',pins.map((p,i)=>m.board.includes(i)?'':emptyPin(m,i)).join('')+
+  [...m.board].reverse().map(onePin).join(''));
  if(m.shot){
+  body+=joint('roll-shadow',oval(0,12,19,7,'#59252e50'))+joint('roll-wake',
+   line('M-12 11V31M-7 19V41M7 17V28M12 12V32','#fff4cc',2.2));
   body+=[...m.shot.left].reverse().map(i=>joint('pin arc-pin-'+i,onePin(i))).join('');
   body+=joint('ball',bowlBall(teamPaint(m.shot.p)));
   if(m.shot.falls.length===m.shot.left.length)body+=flare(150,108,58)+
-   joint('lights',repeat(2,i=>place(i?285:15,0,repeat(12,k=>place(0,46+22*k,line('M-4 2L0-2 4 2',gold,3.6))))));
+   repeat(3,n=>joint('lights arc-wave-'+n,repeat(2,i=>place(i?285:15,0,
+    repeat(4,k=>place(0,46+22*(k+4*n),line('M-4 2L0-2 4 2',gold,3.6)))))));
  }
  if(active){
   const path=joint('meter',dashed(line('M0 0V-308',ink,3.2),'5 6')+
-    line('M-6-103L0-117 6-103 0-105Z',ink,2,gold));
+    line('M-6-88L0-102 6-88 0-90Z',ink,2,gold));
   // Перетаскивание и стрелки перемещают вместе шар, тень и пунктир.
   body+=joint('guide',joint('launch',place(start,267,path+oval(0,17,21,5)+bowlBall(teamPaint(m.turn)))));
  }
@@ -429,24 +507,34 @@ function outcome(m){
  if(m.id==='bowling'&&m.shot?.label.startsWith('Спэр'))return 'Спэр · 11 очков';
  return m.shot?.label||prompts[m.id];
 }
-function resultPanel(m){
+function resultPanel(m,canWatch=false){
+ const tag=canWatch?joint('watch-tag',
+  box(231,7,60,23,8,paint('dark'),ink,1.1)+line('M237 18a5.2 5.2 0 1 1 1 4M237 13v5h5',paper,1.7)+
+  text(269,22.4,'Повтор',10.7,paper)):'';
  if(m.id==='curling'&&m.shot){
   // После шестого броска дом уже очищен, результат первого энда сохранён.
   const score=m.seq===6?m.bank:m.score.map((n,p)=>n-m.bank[p]);
-  return box(138,5,155,27,10,paint('dark'))+
-   text(179,23,m.seq%6?'Дом':'Энд '+m.seq/6,14,paper)+
-   joint('result',repeat(2,p=>place(230+37*p,18.5,dot(0,0,11,teamPaint(p),ink,1.3)+text(0,5,score[p],14))));
+  return box(138,5,155,27,10,canWatch?'#ccdfff':paint('dark'))+
+   text(canWatch?160:179,23,m.seq%6?'Дом':'Энд '+m.seq/6,canWatch?12:14,canWatch?ink:paper)+
+   joint('result',repeat(2,p=>place(canWatch?191+26*p:230+37*p,18.5,dot(0,0,11,teamPaint(p),ink,1.3)+text(0,5,score[p],14))))+tag;
  }
- const value=m.id==='bowling'&&m.second?'Осталось '+m.board.length:outcome(m);
- return box(138,5,155,27,10,m.shot?teams[m.shot.p]:paper)+joint('result',text(215,23,value,14));
+ let value=m.id==='bowling'&&m.second?'Осталось '+m.board.length:outcome(m);
+ if(canWatch)value=value.replace(' очков','').replace('!','');
+ return box(138,5,155,27,10,m.shot?teams[m.shot.p]:paper)+joint('result',text(canWatch?185:215,23,value,canWatch?12.4:14))+tag;
 }
-function caption(m){
+function caption(m,canWatch){
  const total=m.id==='bowling'?4:m.id==='hoops'?8:6;
  const current=m.finished?total:m.id==='bowling'?1+(m.frame>>1):1+(m.seq>>1);
  const x=105/total;
- return box(7,5,124,27,10,paint('dark'))+text(69,21,stage(m),14,paper)+
+ let board=box(7,5,124,27,10,paint('dark'))+text(69,21,stage(m),14,paper)+
   repeat(total,i=>box(17+x*i,25,x-3,3,1.4,i<current?gold:'#657ba6','none'))+
-  resultPanel(m);
+  resultPanel(m,canWatch);
+ if(m.shot){
+  const prev={id:m.id,seq:m.seq-1,frame:m.id==='bowling'?m.frame-(m.second?0:1):0};
+  board+=joint('takeoff',box(7,5,124,27,10,paint('dark'))+text(69,23,stage(prev),14,paper)+
+   box(138,5,155,27,10,teams[m.shot.p])+text(215,23,m.shot.p?'Мята':'Коралл',14));
+ }
+ return board;
 }
 const translate=(x,y)=>'translate('+x+'px,'+y+'px)';
 const pos=([x,y])=>({transform:translate(x,y)});
@@ -462,31 +550,71 @@ function getValue(id,aim,t){
  const angle=(1-t)*tilt(aim.pos,0)+t*tilt(aim.pos,63);
  return clamp(Math.round((startX(aim.pos)+120*Math.tan(angle)-24)/4),0,63);
 }
+// Направление и результат задаёт bowl(). Здесь определяем время контакта
+// шара с каждой из уже сбитых кеглей и задержку удара соседней кеглей.
+function pinTimes({a,b,falls}){
+ const t=new Map(),start=startX(a),slope=(aimX(b)-start)/120,norm=1+slope*slope;
+ for(const f of falls){
+  const pin=pins[f.i],dx=pin.x-start,dy=267-pin.y;
+  const side=dx-slope*dy;
+  let at=Infinity;
+  if(Math.abs(side)<=17){
+   const reach=Math.sqrt(Math.max(0,22*22*norm-side*side));
+   at=(dx*slope+dy-reach)/(norm*275);
+  }
+  for(const g of falls){
+   const parent=pins[g.i],dir=(pin.x-parent.x)/20;
+   if(t.has(g.i)&&pin.r===parent.r+1&&Math.abs(dir)===1&&(g.fan||g.side===dir)){
+    at=Math.min(at,t.get(g.i)+.084);
+   }
+  }
+  t.set(f.i,Math.min(.7,at));
+ }
+ return t;
+}
 
 function animateShot(table,m){
  const {id,shot:s}=m;
- const duration={darts:455,curling:1080,hoops:970,bowling:910}[id];
+ const end=id==='curling'&&m.seq===6&&!!table.querySelector?.('.arc-end-rocks');
+ const duration={darts:535,curling:end?1280:1080,hoops:1030,bowling:980}[id];
  const run=(cls,frames)=>table.querySelectorAll('.arc-'+cls).forEach(el=>el.animate(frames,{duration}));
  const fade=[{opacity:0},{opacity:0,offset:.87},{opacity:1}];
  run('guide',fade);run('current',fade);
- const flash=id==='darts'?.52:id==='hoops'?.58:.62;
+ const basket=id==='hoops'&&basketPath(s);
+ const flash=id==='darts'?.52:basket?(basket.path.length-1)/28:id==='curling'?.79:.68;
+ run('takeoff',[{opacity:1},{opacity:1,offset:flash-.04},{opacity:0,offset:flash+.05},{opacity:0}]);
  run('flare',[{opacity:0},{opacity:0,transform:'scale(.64)',offset:flash},{opacity:1,transform:'scale(1)',offset:flash+.09},{opacity:0,transform:'scale(1.34)'}]);
  run('result',[{transform:'none'},{transform:'none',offset:flash},{transform:'translateY(-2px)',offset:flash+.12},{transform:'none'}]);
  if(id==='darts'){
+  run('spent',[{opacity:1},{opacity:1,offset:.46},{opacity:0,offset:.7},{opacity:0}]);
+  run('burst',[{opacity:0},{opacity:0,transform:'scale(.33) rotate(-16deg)',offset:.52},
+   {opacity:1,transform:'scale(.94) rotate(-3deg)',offset:.71},{opacity:0,transform:'scale(1.42) rotate(8deg)'}]);
   run('zone',[{opacity:0},{opacity:0,offset:.49},{opacity:1,offset:.61},{opacity:.4,offset:.76},{opacity:1}]);
-  run('dart',[{transform:translate(-s.x,200-s.y)+' scale(2.4)'},{transform:'scale(1)',offset:.52},{transform:'rotate(12deg)',offset:.62},{transform:'rotate(-5deg)',offset:.78},{transform:'none'}]);
+  const flight=(t,angle,k)=>translate(-s.x*t,(179-s.y)*t-45*t*(1-t))+' rotate('+angle+'deg) scale('+k+')';
+  run('dart',[{transform:flight(1,28,2.4),easing:'cubic-bezier(.15,.24,.68,.85)'},
+   {transform:flight(.37,13,1.38),offset:.25},{transform:flight(0,0,1),offset:.52},
+   {transform:'rotate(9deg)',offset:.61},{transform:'rotate(-5deg)',offset:.73},
+   {transform:'rotate(2deg)',offset:.84},{transform:'none'}]);
  }
- if(id==='hoops'){
-  const goalX=s.x+s.dx,long=goalX>257,shortRim=goalX<227&&goalX>204;
-  const points=basketPath(s);
-  if(long)run('backstop',[{transform:'none'},{transform:'none',offset:.39},{transform:'translateX(3px)',offset:.43},{transform:'none',offset:.52},{transform:'none'}]);
-  // Попадание с отскоком касается дужки, чистый мяч идёт через сетку.
-  for(let i=1;i<=8;i++){
-   const t=i/8;
-   if(s.pts===2)points.push([goalX+(242-goalX)*t,112+103*t*t-103*t*(1-t)]);
-   else if(s.pts)points.push([goalX+(242-goalX)*t,112+103*t]);
-   else if(long||shortRim)points.push([points[16][0]-38*t,112+103*t*t-(shortRim?65*t*(1-t):0)]);
-   else points.push([goalX+31*t,112+103*t]);
+ if(basket){
+  const {path:points,wall,rim,impact}=basket,at=impact/28;
+  // Пока мяч в воздухе, шкала ещё относится к броску из прошлой точки.
+  // Сдвигаем цель только после того, как оба игрока увидели попадание.
+  if(!m.finished&&m.seq%2===0&&!table.classList?.contains('arc-record')){
+   const from=translate((origin(m,m.seq>>1)-s.x)*4/3,0);
+   run('target',[{transform:from},{transform:from,offset:.77,easing:'ease-in-out'},{transform:'none'}]);
+  }
+  run('power',[{opacity:1},{opacity:1,offset:.7},{opacity:0,offset:.82},{opacity:0}]);
+  if(wall||rim){
+   run(wall?'backstop':'hoop',[{transform:'none'},{transform:'none',offset:at},
+    {transform:wall?'translateX(3px)':'translateY(3px)',offset:at+.04},{transform:'none',offset:at+.13},{transform:'none'}]);
+   run('contact',[{opacity:0},{opacity:0,transform:'scale(.5)',offset:at},
+    {opacity:1,transform:'scale(1.1)',offset:at+.03},{opacity:0,transform:'scale(1.6)',offset:at+.13},{opacity:0}]);
+  }
+  const landing=points.at(-1),fall=25-points.length;
+  for(let i=1;i<=fall;i++){
+   const t=i/fall,dx=s.pts?242-landing[0]:wall||rim?-38:31;
+   points.push([landing[0]+dx*t,112+103*t*(.83+.17*t)]);
   }
   const last=points.at(-1);
   for(let i=1;i<=4;i++)points.push([last[0]+(s.pts?-3:5)*i,215-4*i*(4-i)]);
@@ -496,38 +624,98 @@ function animateShot(table,m){
   })));
   run('ball',points.map((p,i)=>({transform:pos(p).transform+' rotate('+(i*14)+'deg)',opacity:i===28?0:1})));
   if(s.pts){
-   run('hoop',[{transform:'none'},{transform:'none',offset:.56},{transform:'translateY(4px)',offset:.63},{transform:'none'}]);
-   run('net',[{transform:'none'},{transform:'none',offset:.59},{transform:'scale(.81,1.42)',offset:.7},{transform:'scale(1.04,.94)',offset:.84},{transform:'none'}]);
+   run('court-glow',[{opacity:0},{opacity:0,offset:flash},{opacity:1,offset:flash+.09},{opacity:0}]);
+   run('net',[{transform:'none'},{transform:'none',offset:flash},
+    {transform:'scale(.86,1.39)',offset:flash+.08},{transform:'scale(1.04,.94)',offset:flash+.17},{transform:'none'}]);
+   run('swish',[{opacity:0},{opacity:0,transform:'translateY(-8px)',offset:flash+.04},
+    {opacity:1,transform:'translateY(1px)',offset:flash+.12},{opacity:0,transform:'translateY(17px)'}]);
   }
  }
  if(id==='curling'){
-  table.querySelectorAll('.arc-skate').forEach((el,k)=>el.animate(s.paths[k].frames.map((p,i)=>({
-   transform:pos(p).transform+' rotate('+(k===s.paths.length-1?i*(48-i)/3:0)+'deg)',opacity:i===24?0:1
-  })),{duration}));
+  const stop=end?.72:1;
+  const thrown=s.paths.at(-1).frames;
+  run('glide',thrown.map(([x,y],i)=>{
+   const prev=thrown[Math.max(0,i-1)],dx=x-prev[0],dy=y-prev[1],speed=Math.min(1,Math.hypot(dx,dy)/13);
+   return {offset:stop*i/24,transform:translate(x,y)+' rotate('+Math.atan2(dx,-dy)+'rad) scaleY('+(speed*.6+.4)+')',
+    opacity:i===24?0:speed};
+  }));
+  table.querySelectorAll('.arc-skate').forEach((el,k)=>{
+   const frames=s.paths[k].frames;
+   const moved=frames.findIndex(([x,y])=>x!==frames[0][0]||y!==frames[0][1]);
+   el.animate(frames.map((p,i)=>{
+    const spin=k===s.paths.length-1?i*(48-i)/3:moved>0?Math.max(0,i-moved)*(k%2?3:-3):0;
+    return {transform:pos(p).transform+' rotate('+spin+'deg)',opacity:i===24?0:1,offset:i/24};
+   }),{duration:duration*stop});
+  });
+  if(end)run('end-rocks',[{opacity:0},{opacity:0,offset:stop-.04},{opacity:1,offset:stop},
+   {opacity:1,offset:.87},{opacity:0,offset:.97},{opacity:0}]);
+  run('halo',[{opacity:0,transform:'scale(1.45)'},{opacity:0,transform:'scale(1.45)',offset:stop*.8},
+   {opacity:1,transform:'scale(.98)',offset:stop*.95},{opacity:1,transform:'scale(1)'}]);
   const moving=s.paths.slice(0,-1).map(path=>path.frames.findIndex(([a,b])=>a!==path.frames[0][0]||b!==path.frames[0][1])).filter(i=>i>0);
   table.querySelectorAll('.arc-ring').forEach((el,k)=>{
-   const at=Math.min(.81,(moving[k]||1)/24);
-   el.animate([{opacity:0},{opacity:0,transform:'scale(.65)',offset:at},{opacity:1,transform:'scale(1)',offset:at+.04},
-    {opacity:0,transform:'scale(1.6)',offset:at+.18},{opacity:0}],{duration});
+   const at=Math.min(.81,stop*(moving[k]||1)/24);
+   el.animate([{opacity:0},{opacity:0,transform:'scale(.65) rotate(-8deg)',offset:at},
+    {opacity:1,transform:'scale(1) rotate(0deg)',offset:at+.04},
+    {opacity:0,transform:'scale(1.48) rotate(6deg)',offset:at+.18},{opacity:0}],{duration});
   });
  }
  if(id==='bowling'){
-  const {a,b}=s;
-  run('lights',[{opacity:0},{opacity:0,offset:.55},{opacity:1,offset:.73},{opacity:0}]);
-  run('ball',list(26).map(i=>{
-   const y=267-i*11,x=laneX(a,b,y),gutter=x<31||x>269;
-   return {transform:translate(clamp(x,15,285),y)+' rotate('+(i*19)+'deg) scale('+(gutter?.65:1)+')',opacity:i>22?(25-i)/3:1};
-  }));
+  const {a,b}=s,times=pinTimes(s);
+  for(let n=0;n<3;n++){
+   const at=.69-n*.09;
+   run('wave-'+n,[{opacity:0},{opacity:0,offset:at},{opacity:1,offset:at+.1},{opacity:0,offset:at+.31}]);
+  }
+  const positions=list(26).map(i=>{
+   const [x,y]=lanePoint(a,b,i),gutter=clamp((Math.abs(x-150)-119)/16,0,1);
+   return {x,y,k:1-.34*gutter,alpha:i>22?(25-i)/3:1};
+  });
+  run('ball',positions.map(({x,y,k,alpha},i)=>({
+   transform:translate(x,y)+' rotate('+(i*19)+'deg) scale('+k+')',opacity:alpha
+  })));
+  run('roll-shadow',positions.map(({x,y,k,alpha})=>({transform:translate(x,y)+' scale('+k+')',opacity:alpha})));
+  run('roll-wake',positions.map(({x,y,k},i)=>({
+   transform:translate(x,y)+' rotate('+tilt(a,b)+'rad)',opacity:k===1&&i>1&&i<12?.68:0
+  })));
   for(const i of s.left){
-   const f=s.falls.find(h=>h.i===i),pin=pins[i],t=.37+pin.r*.1;
-   const o=pin.x+'px '+pin.y+'px',sign=f?.side||1;
+   const f=s.falls.find(h=>h.i===i),pin=pins[i],t=times.get(i);
+   const o=pin.x+'px '+pin.y+'px',sign=f?.side||(b<32?-1:1);
+   const kick=(delay,x,y,angle,opacity)=>({offset:t+delay,transformOrigin:o,opacity,
+    transform:translate(x*sign,y)+' rotate('+sign*angle+'deg)'});
    run('pin-'+i,f?[{opacity:1,transform:'none',transformOrigin:o},{opacity:1,transform:'none',transformOrigin:o,offset:t},
-    {opacity:0,transform:translate(56*sign,-75)+' rotate('+sign*90+'deg)',transformOrigin:o,offset:t+.29},{opacity:0}]:
+    kick(.04,6,-14,19,1),kick(.11,20,-28,57,1),kick(.2,32+i%3*3,-37,104,.45),
+    kick(.28,45+i%3*5,-35,145,0),{opacity:0}]:
     [{opacity:1},{opacity:1,offset:.87},{opacity:0}]);
   }
  }
 }
 const scenes={darts:drawDarts,hoops:drawHoops,curling:drawCurling,bowling:drawBowling};
+// На момент смены фрейма кегли уже выставлены заново, на старте следующего
+// энда лёд уже чист. Для повтора нужен кадр ДО смены, без отката Match.
+function shotPosition(m){
+ const s=m.shot;
+ if(m.id==='bowling'){
+  const left=s.left.filter(i=>!s.falls.some(f=>f.i===i));
+  return {...m,board:left,second:false};
+ }
+ if(m.id==='curling'&&m.seq===6){
+  const copy={...m,turn:s.p,board:s.paths.slice(0,-1).map(({p,frames})=>({p,x:frames[0][0],y:frames[0][1]}))};
+  slide(copy,m.last);
+  return copy;
+ }
+ return m;
+}
+function replayTitle(ctx,m){
+ const who=ctx.local?(m.shot.p?'Мята':'Коралл'):m.shot.p===(ctx.side^m.x)?'Вы':ctx.training?'Бот':'Друг';
+ return box(7,5,124,27,10,paint('dark'))+dot(20,18.5,6,teamPaint(m.shot.p),ink,1.3)+text(76,23,'Повтор · '+who,12.5,paper);
+}
+function replayHint(m){
+ const s=m.shot;
+ if(m.id==='bowling')return 'Фрейм '+(1+((m.frame-(m.second?0:1))>>1))+' · сбито '+s.falls.length+' из '+s.left.length;
+ if(m.id==='curling')return 'Энд '+Math.ceil(m.seq/6)+' · камень '+(1+((m.seq-1)%6>>1))+' из 3';
+ if(m.id==='hoops')return 'Сила '+m.last+' · цель '+((242-s.x-68)/3);
+ const n=Math.ceil(m.seq/2);
+ return 'Бросок '+n+' из '+(m.id==='hoops'?8:6)+' · '+s.label;
+}
 const labels={darts:'Остановить',hoops:'Бросить',curling:'Пустить',bowling:'Катить'};
 const arrow=side=>`<svg viewBox="0 0 24 24" aria-hidden="true">${line(side?'M4 12H20M13 5L20 12 13 19':'M20 12H4M11 5L4 12 11 19',ink,2.7)}</svg>`;
 const hints={darts:'Поймайте вертикальную линию',hoops:'Цельтесь в золотую зону',curling:'Ведите по льду для прицела',bowling:'Сдвиньте шар по дорожке'};
@@ -543,7 +731,9 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  table.className='table arc-board arc-'+id+(active&&steer?' arc-touch':'');
  const body=scenes[id](m,aim,active);
  const report=m.shot?(m.shot.p?'Мята':'Коралл')+' · '+outcome(m):prompts[id];
- table.innerHTML=`<svg class="arc-field" role="img" aria-label="${stage(m)}. ${report}" viewBox="0 0 300 300" stroke-linecap="round" stroke-linejoin="round">${definitions(aim.night)+body+caption(m)}</svg>`;
+ const canWatch=!!m.shot&&!m.finished&&!ctx.stale;
+ const watchButton=canWatch?'<button type="button" class="arc-watch" aria-label="Повтор последнего броска. '+report+'"></button>':'';
+ table.innerHTML=`<svg class="arc-field" role="img" aria-label="${stage(m)}. ${report}" viewBox="0 0 300 300" stroke-linecap="round" stroke-linejoin="round">${definitions(aim.night)+joint('live',body+caption(m,canWatch))}</svg>${watchButton}`;
  const meter=table.querySelector('.arc-meter');
  const manual=still||!meter?.getAnimations;
  const button=(code,label,aria=label)=>`<button type="button" class="arc-key arc-${code}" data-play="${code}" aria-label="${aria}" ${active?'':'disabled'}>${label}</button>`;
@@ -553,8 +743,9 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  aid.innerHTML=m.finished?'':'<div class="arc-keys">'+menu+'</div>';
  const tip=second?(manual?'Выберите высоту ползунком':'Теперь остановите по высоте'):m.second?'Сбейте оставшиеся кегли':manual?manualHints[id]:hints[id];
  hint.textContent=m.finished?'Итог · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':wait?(ctx.training?'Ход бота':'Ход соперника'):tip;
- let flying=false;
- const inTurn=()=>active&&!flying&&!ctx.closed&&!ctx.stale&&ctx.arcAim===aim&&key===id+'/'+m.round+'/'+m.seq;
+ let flying=false,watching=false;
+ const currentShot=()=>!ctx.closed&&!ctx.stale&&ctx.arcAim===aim&&key===id+'/'+m.round+'/'+m.seq;
+ const inTurn=()=>active&&!flying&&!watching&&currentShot();
  function pointGauge(){
   if(manual)meter.style.transform=gauge(id,aim,aim.v);
   else{
@@ -566,7 +757,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  // при каждом движении пальца перезапускала шкалу выбора силы и угла.
  function steerTo(pos){
   aim.pos=clamp(Math.round(pos),0,63);
-  if(id==='curling')table.querySelector('.arc-path path')?.setAttribute?.('d','M150 263L'+iceX(aim.pos,63)+' 35');
+  if(id==='curling')table.querySelectorAll('.arc-path path').forEach(path=>path.setAttribute?.('d','M150 263L'+iceX(aim.pos,63)+' 35'));
   else table.querySelector('.arc-launch > g')?.setAttribute?.('transform',`translate(${startX(aim.pos)} 267)`);
   pointGauge();
  }
@@ -695,8 +886,8 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    controls.forEach(el=>el.disabled=true);
    const unlock=()=>{
     flying=false;
-    if(!inTurn()||submit?.isConnected===false)return;
-    current?.play?.();
+    if(!currentShot()||submit?.isConnected===false)return;
+    if(!watching)current?.play?.();
     controls.forEach(el=>el.disabled=false);
    };
    motion.finished.then(unlock,unlock);
@@ -707,6 +898,63 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  // На короткое время блокируем лишь бросок, прицел уже можно настраивать.
  if(active&&!flying&&submit?.ownerDocument&&(fresh||second)){
   submit.disabled=true;
-  setTimeout(()=>{if(submit.isConnected&&inTurn())submit.disabled=false},second?140:240);
+  setTimeout(()=>{if(submit.isConnected&&currentShot())submit.disabled=false},second?140:240);
+ }
+ if(canWatch&&table.ownerDocument?.createElementNS){
+  const watch=table.querySelector('.arc-watch'),field=table.querySelector('.arc-field'),live=table.querySelector('.arc-live');
+  const keys=aid.querySelector('.arc-keys'),motion=!still&&!!table.animate;
+  const original=hint.textContent,title=field.getAttribute('aria-label');
+  const frame=table.ownerDocument.createElementNS('http://www.w3.org/2000/svg','g');
+  frame.setAttribute('class','arc-record');
+  const replay=()=>{
+   if(!currentShot()||!watching)return;
+   const pos=shotPosition(m);
+   frame.innerHTML=scenes[id](pos,{...aim,watch:true},false)+replayTitle(ctx,m)+resultPanel(pos);
+   if(motion)animateShot(frame,pos);
+  };
+  const back=()=>{
+   if(!watching||!watch.isConnected)return;
+   watching=false;
+   frame.remove();
+   live.removeAttribute('visibility');
+   field.setAttribute('aria-label',title);
+   watch.hidden=false;
+   keys.classList.remove('arc-watching');
+   keys.querySelectorAll('.arc-back,.arc-repeat').forEach(el=>el.remove());
+   keys.onkeydown=null;
+   hint.textContent=original;
+   sweep()?.play();
+   watch.focus({preventScroll:true});
+  };
+  watch.onpointerdown=e=>e.stopPropagation();
+  watch.onclick=e=>{
+   e.stopPropagation();
+   if(!currentShot()||watching||pressed)return;
+   // Кнопка повтора появляется в момент попадания, когда анимация
+   // отскока ещё может идти. При повторе завершаем только эту анимацию.
+   if(flying)for(const a of live.getAnimations({subtree:true})){
+    if(a.effect.getTiming().iterations!==Infinity)a.finish();
+   }
+   watching=true;
+   sweep()?.pause();
+   field.append(frame);
+   live.setAttribute('visibility','hidden');
+   watch.hidden=true;
+   hint.textContent=replayHint(m);
+   field.setAttribute('aria-label','Повтор. '+report+'. '+hint.textContent);
+   keys.classList.add('arc-watching');
+   keys.insertAdjacentHTML('beforeend',(motion?'<button type="button" class="arc-key arc-repeat">Ещё раз</button>':'')+
+    '<button type="button" class="arc-key arc-back">К игре</button>');
+   const close=keys.querySelector('.arc-back');
+   if(motion)keys.querySelector('.arc-repeat').onclick=()=>{
+    replay();
+    // В Safari касание кнопки не сохраняет клавиатурный фокус в панели.
+    close.focus({preventScroll:true});
+   };
+   close.onclick=back;
+   keys.onkeydown=ev=>{if(ev.key==='Escape')back()};
+   close.focus({preventScroll:true});
+   replay();
+  };
  }
 }

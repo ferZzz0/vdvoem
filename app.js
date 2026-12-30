@@ -14,6 +14,8 @@ import {guide,ruleButton} from './guide.js';
 import {celebrate} from './victory.js';
 import {revised} from './paper.js';
 
+import {scenery} from './skyline.js';
+import {guestEntry,gameTicket,countdown} from './room.js';
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
@@ -23,7 +25,7 @@ let chosen='run',catalogScroll=0;
 function selectTitle(id){
   chosen=id;
   $('offline-options').hidden=$('train').hidden=$('single').hidden=$('paper').hidden=id==='hockey';
-  $('poster').innerHTML=cover(id);
+  $('poster').innerHTML=scenery(id)+cover(id);
   $('poster').style.setProperty('--tile',colors[id]);
   $('game-title').textContent=games[id][0];
   $('subtitle').textContent=games[id][3];
@@ -115,7 +117,11 @@ $('single').onclick=()=>{
 };
 $('host').onclick=()=>begin(mode,true);
 $('join').onclick=()=>begin(mode,false);
-$('cancel').onclick=()=>home();
+$('cancel').onclick=()=>{
+  if(current?.fromCatalog){
+    clear();catalog();screen('library');window.scrollTo(0,catalogScroll);
+  }else home();
+};
 $('close').onclick=()=>modal.close();
 modal.addEventListener('click',e=>{
   if(e.target!==modal) return;
@@ -136,16 +142,34 @@ function notify(text) {
   $('notice').hidden=false;
   noteTimer=setTimeout(()=>$('notice').hidden=true,3200);
 }
-function help() {
-  showDialog('Как играть',`
-    <p>В большинстве игр создатель ходит первым. В «Аэрохоккее» оба игрока управляют битами одновременно. Для него нужны два устройства и режим «Онлайн» или «Рядом».</p>
-    <p><b>Рядом.</b> Подключитесь к одной сети Wi-Fi. Первый игрок создаёт игру. Второй нажимает «Присоединиться» и сканирует код первого. Затем первый сканирует ответный код. Для сканирования нужна камера.</p>
-    <p>Если один из iPhone раздаёт Wi-Fi, Safari может не установить прямую связь. В таком случае попробуйте режим «По QR».</p>
-    <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» в той же игре и сканирует код хода или вводит цифры. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
-    <p><b>Онлайн.</b> Первый игрок отправляет другу ссылку или код комнаты. Второй открывает ссылку или вводит код. Связь идёт через публичный тестовый сервер ConnectMQ. Мы шифруем ходы и сообщения на устройстве. В приглашении есть ключ, передавайте его только другу. Держите игру открытой.</p>
-    <p><b>На одном экране.</b> Ходите по очереди на одном телефоне. Сеть не нужна. Если рядом с правилами есть стрелка, ей можно отменить последний ход до завершения партии.</p>
-    <p><b>Тренировка.</b> Выберите, кто ходит первым, и уровень бота. Бот работает без сети. Стрелка отменяет и ваш ход, и ответ бота. Тренировка не заменяет сохранённую игру с другом.</p>
-    <button class="btn" id="howinstall">Установка на iPhone</button>`);
+function help(){
+  const group=(id,sign,title,label,body)=>{
+    const selected=!$('home').hidden&&mode===id;
+    return `<details class="mode-note" data-note="${id}" ${selected?'open':''}>
+      <summary><i>${icon(sign)}</i><span><b>${title}</b><small>${label}</small></span>${icon('next')}</summary>
+      <div>${body}</div></details>`;
+  };
+  showDialog('Как играть',`<div class="mode-guide">
+    ${group('net','earth','Онлайн','Два телефона с интернетом',`
+      <ol><li>Первый игрок выбирает игру, нажимает «Онлайн» и «Создать игру».</li>
+      <li>Второй открывает ссылку и нажимает «Войти». В приложении можно нажать «По коду», вставить приглашение или считать QR-код с камеры или снимка.</li></ol>
+      <p>Ссылка содержит ключ партии. Передавайте её только другу. Ходы и сообщения шифруются на устройстве и идут через тестовый сервер ConnectMQ.</p>`)}
+    ${group('near','wifi','Рядом','Одна сеть Wi-Fi на двоих',`
+      <ol><li>На обоих телефонах выберите одну игру и режим «Рядом».</li>
+      <li>На первом нажмите «Создать игру». На втором нажмите «Присоединиться» и считайте код первого.</li>
+      <li>Первым телефоном считайте ответный QR-код. Дальше ходы передаются напрямую.</li></ol>
+      <p>В режиме модема связь между телефонами может не установиться. Попробуйте «По QR».</p>`)}
+    ${group('paper','qr','По QR','Два телефона без общей сети',`
+      <ol><li>На обоих телефонах откройте одну игру и выберите «По QR».</li>
+      <li>Первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» и сканирует код хода или вводит цифры.</li>
+      <li>По очереди передавайте каждый ход кнопкой «Принять ход». Для реванша нажмите «Сыграть ещё» на обоих телефонах.</li></ol>`)}
+    ${group('single','phone','На одном экране','Передавайте телефон по очереди',`
+      <p>Ходите по очереди на одном устройстве. Стрелка рядом с правилами позволяет отменить ход. Если включено сохранение партий, продолжить игру можно из каталога.</p>`)}
+    ${group('training','cup','Тренировка','Один игрок против бота',`
+      <p>Выберите, кто ходит первым, и уровень сложности. Если доступна стрелка отмены, она вернёт позицию до вашего последнего хода. Тренировка работает без сети и не затрагивает сохранённую игру с другом.</p>`)}
+    <p class="hint">В «Аэрохоккее» оба игрока управляют битами одновременно. Нужны два устройства и режим «Онлайн» или «Рядом».</p>
+    <button class="btn" id="howinstall">${icon('add')}Установка на iPhone</button>
+    </div>`);
   $('howinstall').onclick=installation;
 }
 function installation() {
@@ -158,7 +182,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.7.0';
+const RELEASE='2.8.0';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
@@ -304,6 +328,7 @@ function clear() {
   retryInvite='';
   stopScan();
   if(ctx) {
+    ctx.cancelCountdown?.();
     ctx.stopAward?.();
     stopReplay(ctx);
     ctx.closed=true;
@@ -368,9 +393,10 @@ function deadline(ctx,ms,message) {
   clearTimeout(ctx.deadline);
   ctx.deadline=setTimeout(()=>fail(ctx,message),ms);
 }
-function begin(kind,host,invite='',restored=null,checkpoints=[]) {
+function begin(kind,host,invite='',restored=null,checkpoints=[],inviteGame='') {
   clear();
   const ctx=current={kind,host,invite,side:host?0:1,local:kind==='single',match:restored||new Match(chosen,10+crypto.getRandomValues(new Uint8Array(1))[0]%90),
+    fromCatalog:kind==='net'&&!host&&!$('library').hidden,inviteGame,
     training:kind==='easy'||kind==='hard',hard:kind==='hard',checkpoints,brain:{},
     messages:[],playing:false,queue:[],outOrder:0,inOrder:0};
   if (ctx.local||ctx.training) { play(ctx); return; }
@@ -510,47 +536,33 @@ function scanner(ctx) {
   });
 }
 
-function enterRoom(ctx,invite) {
-  step('Войти в игру',invite?'Приглашение получено. Нажмите «Войти», когда друг будет готов.':'Вставьте приглашение, которое прислал друг. Подойдёт ссылка или код.',`
-    <form id="room-form">
-      <textarea id="room-input" rows="2" placeholder="Ссылка или код" aria-label="Приглашение" maxlength="1024" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" required></textarea>
-      <p class="errorline" id="err" role="alert" hidden></p>
-      <button class="btn primary">${icon('enter')}Войти</button>
-    </form>
-    <p class="hint">Онлайн-игра идёт через тестовый сервер ConnectMQ. Ходы и сообщения шифруются.</p>`);
-  $('room-input').value=invite;
-  $('room-form').onsubmit=e=>{
-    e.preventDefault();
-    let code=$('room-input').value.trim();
-    const m=/#room=([A-Za-z0-9_-]{32})(?![A-Za-z0-9_-])/.exec(code);
-    code=m?m[1]:code.replace(/\s+/g,'');
-    if (!roomFormat.test(code)) {
-      $('err').hidden=false;
-      $('err').textContent='Нужна полная ссылка или код из 32 символов. Скопируйте приглашение ещё раз.';
-      return;
-    }
-    ctx.invite=code;
-    startOnline(ctx,code);
-  };
+function enterRoom(ctx,invite){
+  guestEntry(invite,ctx.inviteGame,{
+    step,
+    track:fn=>{stopCamera=fn},
+    join:code=>{if(ctx!==current)return;ctx.invite=code;startOnline(ctx,code)}
+  });
 }
 function shareRoom(ctx,id) {
   const invitation = new URL('./',location.href);
   invitation.hash='room='+id+'&game='+ctx.match.id;
   step('Пригласите друга','Отправьте ссылку одному человеку. Другу достаточно открыть её и нажать «Войти».',`
+    ${gameTicket(ctx.match.id,'Онлайн')}
     <div class="box invite"><canvas id="code" aria-label="QR-код онлайн-приглашения" role="img"></canvas></div>
     <button class="btn primary" id="send-invite">${icon('share')}${navigator.share?'Поделиться ссылкой':'Скопировать ссылку'}</button>
     <button class="btn" id="copy-room">${icon('copy')}Скопировать код</button>
-    <p class="waiting"><i class="dot"></i>Ждём второго игрока…</p>
+    <p class="waiting"><i class="dot"></i>Ждём друга <span id="invite-left" aria-label="До окончания приглашения"></span></p>
     <details id="manual"><summary>Показать приглашение</summary>
       <textarea id="room-code" rows="3" readonly spellcheck="false" aria-label="Ссылка на игру"></textarea>
     </details>
-    <p class="hint">Оставьте игру открытой. Приглашение действует 10 минут или до входа друга.</p>`);
+    <p class="hint">Оставьте этот экран открытым. Приглашение действует 10 минут или до входа друга.</p>`);
+  ctx.cancelCountdown=countdown($('invite-left'),Date.now()+600000);
   $('room-code').value=invitation.href;
   if(!renderCode($('code'),invitation.href)) $('code').parentElement.hidden=true;
   $('send-invite').onclick=async()=>{
     try {
       if (!navigator.share) return copy(invitation.href,$('room-code'));
-      await navigator.share({title:'Вдвоём',text:'Сыграем вместе?',url:invitation.href});
+      await navigator.share({title:'Вдвоём',text:'Сыграем в «'+games[ctx.match.id][0]+'»?',url:invitation.href});
     } catch(e) { if(e.name!=='AbortError') notify('Не удалось отправить ссылку. Скопируйте код.'); }
   };
   $('copy-room').onclick=()=>copy(id,$('room-code'));
@@ -606,6 +618,7 @@ function ping(ctx) {
 }
 function connected(ctx) {
   if(ctx.ready||ctx.detached) return;
+  ctx.cancelCountdown?.();
   ctx.ready=true;
   loading('Проверяем связь','Ждём ответ от второго устройства…');
   ctx.sent=new Map(); ctx.num=0; ctx.echoes=0; ctx.last=performance.now();
@@ -1039,7 +1052,7 @@ function handleLink() {
   if(current) {notify('Выйдите из текущей игры перед входом по ссылке');return;}
   if(ids.includes(params.get('game')))selectTitle(params.get('game'));
   choose('net');
-  begin('net',false,code);
+  begin('net',false,code,null,[],ids.includes(params.get('game'))?params.get('game'):'');
 }
 window.addEventListener('hashchange',handleLink);
 window.addEventListener('pagehide',()=>{ if (current) clear(); });

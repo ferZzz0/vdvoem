@@ -25,8 +25,8 @@
 }
 #board.fd-board .fd-die{position:relative;width:100%;height:100%;border-radius:10px;overflow:visible}
 .fd-board .fd-die>svg{width:100%;height:100%;pointer-events:none}
-.fd-board .fd-die .fd-pin{width:39%;height:39%;position:absolute;top:-3%;right:-6%;z-index:1}
-.fd-board .fd-die[aria-pressed=true]>svg:first-child{transform:translateY(-4%)}
+.fd-board .fd-die .fd-pin{width:33%;height:33%;position:absolute;top:-8%;right:-7%;z-index:1}
+.fd-board .fd-die[aria-pressed=true]>svg:first-child{transform:translateY(-4%) scale(.94)}
 #board.fd-board .fd-line{
   display:grid;grid-template-columns:minmax(0,1fr) repeat(2,23%);gap:3px;
   align-items:center;justify-content:stretch;min-height:0;font:inherit;
@@ -42,7 +42,14 @@
 .fd-board .fd-line .fd-symbol-3{color:#86236c;background:#ffd6f1;stroke-width:3}
 .fd-board .fd-line .fd-symbol-4{color:#6b4009;background:#ffdd85}
 .fd-board .fd-title{white-space:nowrap;display:flex;flex-direction:column;justify-content:center;line-height:1.08;gap:2px}
+.fd-board .fd-title:not(:has(em)){line-height:1.32}
 .fd-board .fd-title em{font-size:.77em;font-style:normal;color:#4e5e86;font-weight:600}
+.fd-board .fd-combo{display:flex;gap:.22em}
+.fd-board .fd-combo i{
+  display:grid;place-items:center;min-width:1.12em;height:1.08em;
+  border-radius:3px;background:#ffe5a0;font-style:normal;font-weight:800;
+  color:#493011;box-shadow:0 1px #e6b353
+}
 .fd-board .fd-line small{
   font:800 clamp(10px,min(3.35cqw,3.7cqh),15px)/1.06 Manrope,sans-serif;
   background:#dfe3f6;color:#414f82;padding:2px 4px;border-radius:5px;margin:0 2px 0 auto;white-space:nowrap;
@@ -83,6 +90,7 @@
   #board.fd-board .fd-line{padding-block:1px;border-radius:7px}
   .fd-board .fd-tray{padding-block:1px}
   .fd-board .fd-title em{display:none}
+  .fd-board .fd-title{line-height:1.32}
 }
 @container (width < 255px) or (height < 215px){
   .fd-board .fd-line small{display:none}

@@ -135,7 +135,7 @@ test('Отпускание фигуры на разрешённой цели, з
     getBoundingClientRect:()=>({left:140,top:210,width:35,height:35}),
     querySelector:()=>({style:{}})
   };
-  const target={classList,click:()=>ui.click('e4')};
+  const target={classList,dataset:{play:String(chessIndex('e4'))},click:()=>ui.click('e4')};
   t.querySelector=()=>origin;t.contains=node=>node===target;
   t.setPointerCapture=id=>assert.equal(id,4);
   t.ownerDocument={elementFromPoint:x=>x<0?null:{closest:()=>target}};
@@ -143,6 +143,7 @@ test('Отпускание фигуры на разрешённой цели, з
     const pointer={pointerId:4,isPrimary:true,button:0,buttons:1,clientX:157,clientY:227};
     t.onpointerdown({...pointer,target:{closest:()=>origin}});
     t.onpointermove({...pointer,clientY:213});
+    assert.match(ui.hint.textContent,/e2 – e4/);
     t['on'+type]({...pointer,type,buttons:0,clientX:x,clientY:157});
   }
   drag('pointercancel',157);assert.equal(m.seq,0);
@@ -150,6 +151,20 @@ test('Отпускание фигуры на разрешённой цели, з
   drag('pointerup',157);assert.equal(m.seq,1);
   assert.equal(m.board[chessIndex('e4')],'P');
   assert.equal(m.board[chessIndex('e2')],'');
+});
+test('Вскрытый и двойной шах показывают атакующих даже с разворотом доски',()=>{
+  const fen='4k3/8/8/8/8/8/4B3/4R1K1 w - - 0 1';
+  const discovered=ending(fen,'e2f3'),double=ending(fen,'e2b5');
+  for(const local of [true,false]){
+    const single=screen(discovered,local,1);
+    assert.match(single.hint.textContent,/Шах с e1/);
+    assert.equal(single.table.innerHTML.match(/ch-threat/g).length,1);
+    assert.equal(single.table.innerHTML.match(/ch-ray/g).length,6);
+    const two=screen(double,local,1);
+    assert.match(two.hint.textContent,/Двойной шах/);
+    assert.equal(two.table.innerHTML.match(/ch-threat/g).length,2);
+    assert.equal(two.table.innerHTML.match(/ch-ray/g).length,8);
+  }
 });
 test('Пат, повторение, нехватка материала и шах при ничьей по правилу 50 ходов',()=>{
   const scenarios=[
@@ -202,6 +217,10 @@ test('Мельница. Две тройки за одну постановку �
   assert.match(screen(m).hint.textContent,/Две тройки/);
   assert.ok(send(m,608));assert.equal(m.turn,1);assert.equal(m.capture,false);
   assert.equal(m.finished,false);
+  const after=screen(m).table.innerHTML;
+  assert.equal(after.match(/mill-lit/g).length,2);
+  assert.match(after,/mill-arrived[^>]+data-play="1"/);
+  assert.match(after,/mill-removed[^>]+data-play="8"/);
 });
 test('Мельница. Сначала завершаем ход и проверяем победу, затем ничью',()=>{
   const m=mill([0,1,4],[8,9,10],0,59);
@@ -231,6 +250,19 @@ test('Треугольники. Одна линия замыкает два тр
   const ui=screen(m);
   assert.equal(ui.table.innerHTML.match(/class="sim-area/g).length,2);
   assert.equal(ui.table.innerHTML.match(/class="sim-link t0 golden/g).length,5);
+});
+test('Треугольники. Повторный тап не начинает линию, но выбранный ход до той же точки проходит',()=>{
+  const m=new Match('sim'),ui=screen(m);
+  const tap=i=>{
+    const play=String(i);
+    ui.table.onpointerdown({button:0,isPrimary:true,target:{closest:()=>({dataset:{play}})}});
+    ui.click(play);
+  };
+  tap(0);tap(2);tap(2);
+  assert.equal(m.seq,1);assert.doesNotMatch(ui.table.innerHTML,/ picked/);
+  tap(1);tap(2);
+  assert.equal(m.seq,2);assert.equal(m.board[side(1,2)],1);
+  tap(1);tap(2);assert.equal(m.seq,2);assert.match(ui.hint.textContent,/Линия 2–3 занята/);
 });
 test('Треугольники. Ни одна из всех раскрасок полного поля не даёт ничьей',()=>{
   const masks=[];

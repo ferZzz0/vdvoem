@@ -19,6 +19,18 @@ function points(dice){
   return [dice.reduce((a,b)=>a+b,0),counts.filter(n=>n>=2).length>=2?15:0,
     most>=3?20:0,run?25:0,most===5?40:most===4?30:0];
 }
+// Показать, какие именно грани образуют уже собранную комбинацию.
+function facesFor(row,dice){
+  const faces=Array.from(new Set(dice)).sort((a,b)=>a-b);
+  if(row===3){
+    const first=faces.find(v=>[1,2,3].every(n=>faces.includes(v+n)));
+    return [first,first+1,first+2,first+3];
+  }
+  const groups=faces.map(v=>dice.filter(n=>n===v));
+  if(row===1)return groups.filter(g=>g.length>=2).flatMap(g=>g.slice(0,2));
+  const matching=groups.find(g=>g.length>=3);
+  return row===2?matching.slice(0,3):matching;
+}
 function roll(m){
   m.diceSeed=(Math.imul(m.diceSeed,1664525)+1013904223)>>>0;
   return 1+Math.floor(m.diceSeed*6/4294967296);
@@ -75,8 +87,22 @@ function cover(){
 }
 export const covers={dice:cover()};
 
+function cutDie(n,held){
+  const edge=held?'#d48828':'#95abd5',lip=held?'#ffbc3d':'#d7e1f6',fill=held?'#ffe383':'#fffcf1';
+  return `<g stroke="none" stroke-linejoin="round">
+    <rect x="-24.5" y="-25" width="49" height="53.5" rx="11" fill="${edge}" stroke="#0f1a42" stroke-width="2.6"/>
+    <rect x="-23.2" y="-22" width="46.4" height="46.8" rx="10" fill="${lip}"/>
+    <rect x="-23.2" y="-24" width="46.4" height="45" rx="10" fill="${fill}"/>
+    <path d="M-21 1V-13Q-21-22-12-22H13Q19-22 20-16" fill="none" stroke="#fff" stroke-opacity=".84" stroke-linecap="round" stroke-width="2.5"/>
+    <path d="M-18 17Q-16 20-11 20H13Q20 20 21 12" fill="none" stroke="${edge}" stroke-opacity=".22" stroke-width="1.5"/>
+    ${spots[n].map(i=>`<g transform="translate(${(i%3-1)*12},${(Math.floor(i/3)-1)*12-1.6})">
+      <path d="M-4.2 1a4.2 4.2 0 0 0 8.4 0" fill="#fff" stroke="#fff" stroke-opacity=".88" stroke-width="1.6"/>
+      <circle r="4.45" fill="#111f43"/><path d="M-3.5 .8Q0 3 3.5 .8Q0 6.4-3.5 .8" fill="#354d77"/>
+    </g>`).join('')}
+  </g>`;
+}
 const dieSvg=(n,held)=>`<svg viewBox="-28 -29 56 60" aria-hidden="true">${n?
-  face(n,held?'#ffdf78':'#fffef3',held?'#e69b39':'#b0c2e6'):
+  cutDie(n,held):
   '<rect x="-24" y="-24" width="48" height="48" rx="10" fill="#ffffff0d" stroke="#c6d3ff" stroke-width="2" stroke-dasharray="5 5"/><path d="M-6-5a6 6 0 1 1 9 5Q0 2 0 5M0 11v.1" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>'}</svg>`;
 const pin='<svg class="fd-pin" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="7" fill="#162653" stroke="#ffdf78" stroke-width="1.5"/><path d="m5 9 3 3 5-6" fill="none" stroke="#ffdf78" stroke-width="2"/></svg>';
 const reroll='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg>';
@@ -126,8 +152,11 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     }).join('');
     const earned=open&&preview[i]>0;
     const cl='fd-line fd-entry'+(earned?' fd-pay':'')+(ui.confirm===i?' fd-pending':'');
-    const label=title+', '+desc+', '+m.sheet.map((c,t)=>seat(t)+' '+(c[i]??'пусто')).join(', ')+(open&&!wait?', записать '+preview[i]:'');
-    const detail=i===0?'':`<em>${desc}</em>`;
+    const group=i&&earned?facesFor(i,m.dice):null;
+    const label=title+', '+(group?'выпало '+group.join(', '):desc)+', '+m.sheet.map((c,t)=>seat(t)+' '+(c[i]??'пусто')).join(', ')+(open&&!wait?', записать '+preview[i]:'');
+    const detail=i===0?'':group?
+      '<em class="fd-combo" aria-hidden="true">'+group.map(n=>'<i>'+n+'</i>').join('')+'</em>':
+      `<em>${desc}</em>`;
     return button(32+i,`<span>${badges[i]}<span class="fd-title">${title}${detail}</span><small>${reward[i]}</small></span>${score}`,cl,open,label);
   }).join('');
   table.innerHTML=header+'<div class="fd-tray'+(previous?' fd-previous t'+last.p:rolling||done?'':' fd-rest')+'">'+row+'</div>'+heading+sheet;
@@ -151,6 +180,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(!b||b.disabled||ctx.closed||lock||done||ctx.fiveDice!==ui||key!==m.round+'/'+m.seq)return;
     const a=b.dataset.play;
     if(again&&/^keep[0-4]$/.test(a)){
+      ctx.fdTap=null;
       ui.flip=Number(a[4]);ui.mask^=1<<ui.flip;ui.confirm=-1;redraw();return;
     }
     if((a==='free'&&again&&!loose)||a==='cancel'){
@@ -169,7 +199,13 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(e.detail>0){
       const prev=ctx.fdTap;
       if(cell<32&&prev&&prev.round===m.round&&prev.next===m.seq&&
-        e.timeStamp-prev.at<210&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24)return;
+        Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24){
+        // При медленной отрисовке кубики могут ещё крутиться, когда приходит
+        // второй тап. Без анимации оставляем только защиту от двойного касания.
+        const dt=e.timeStamp-prev.at;
+        const rolling=dt<550&&table.querySelector?.('.fd-roll>svg')?.getAnimations?.().some(a=>a.playState==='running');
+        if(dt<325||rolling)return;
+      }
       // После отправки кода пользователь уже подтвердил ход отдельной кнопкой.
       ctx.fdTap=ctx.paper?null:{round:m.round,next:m.seq+1,x:e.clientX,y:e.clientY,at:e.timeStamp};
     }

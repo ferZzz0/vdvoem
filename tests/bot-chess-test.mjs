@@ -48,6 +48,12 @@ for(const hard of [false,true]){
   assert.equal(lane(m.moves[decide(m,hard)]),'a7b8q','Взятие с превращением');
   m=match('chess','e2e4 e7e5 g1f3 b8c6 f1c4 g8f6');
   assert.equal(lane(m.moves[decide(m,hard)]),'e1g1','Рокировка');
+  // Белые остались без ферзя. Возврат коня даёт ничью сразу, даже если
+  // бот подключился только сейчас и не накопил собственной истории.
+  m=match('chess','e2e4 e7e5 d1h5 g8f6 h5f7 e8f7 a2a3 b8c6 b1c3 c6b8 c3b1 b8c6 b1c3 c6b8');
+  const draw=decide(m,hard);
+  assert.equal(lane(m.moves[draw]),'c3b1','Спасение троекратным повторением');
+  step(m,draw);assert.ok(m.finished);assert.equal(m.winner,null);
   // В этой позиции обычный вызов fen() в chess.js временно меняет историю.
   m=match('chess','e2e4 a7a6 e4e5 d7d5');
   assert.ok(m.moves.some(v=>v.enPassant));

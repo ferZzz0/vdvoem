@@ -1,6 +1,6 @@
 // Остров сокровищ. Код хода — номер островка, считая слева направо по строкам.
 export const info={treasure:['Остров сокровищ','Тактика','3–5 мин','Соберите больше монет, чем соперник.',
- 'Коснитесь островка с белой рамкой или перетащите на него пирата. Можно пройти на одну или две клетки по горизонтали или вертикали и перепрыгивать даже через воду и соперника.',
+ 'Коснитесь островка с белой рамкой или перетащите на него пирата. Удерживайте палец, чтобы увидеть маршрут и будущий счёт. Можно пройти на одну или две клетки по горизонтали или вертикали и перепрыгивать даже через воду и соперника.',
  'Приз достаётся только на месте остановки. Монета даёт 1, самоцвет — 2, сундук — 3. Череп отмечает ловушку, в которой теряется до двух монет.',
  'Покинутый островок уходит под воду. Знак «!» предупреждает о тупике. Если идти некуда, ход переходит к сопернику. Когда оба пирата остановятся, побеждает тот, у кого больше монет. При равном счёте — ничья.']};
 export const statNames={treasure:'Монет'};
@@ -103,9 +103,21 @@ function tracks(m){
   const buoys=points.slice(0,-1).map(pair=>`<circle transform="translate(${pair})" r="1.3" fill="${sea[p]}" stroke="#142753" stroke-width=".45"/>`).join('');
   return `<polyline points="${points.join(' ')}" fill="none" stroke="${sea[p]}" stroke-width="1.22" stroke-dasharray=".8 2.35" stroke-linecap="round"/>`+buoys;
  }).join('');
- const current=m.pirates[m.turn],x=10+col(current)*20,y=10+row(current)*20;
- const course='<line class="tr-course" x1="'+x+'" y1="'+y+'" x2="'+x+'" y2="'+y+'" stroke="#fff4a8" stroke-linecap="round" stroke-width="1.5" stroke-dasharray="1 2.5"/>';
- return '<svg class="tr-map" viewBox="0 0 100 100" aria-hidden="true">'+route+course+'</svg>';
+ const recent=m.from>=0?'<circle cx="'+(10+20*col(m.from))+'" cy="'+(10+20*row(m.from))+'" r="2.55" stroke="#fffbd3" stroke-width=".58" fill="none"/>':'';
+ return '<svg class="tr-map" viewBox="0 0 100 100" aria-hidden="true">'+route+recent+'</svg>';
+}
+// На длинном ходе показываем дугу над пропущенной клеткой. У края поля
+// и маршрут, и прыжок пирата изгибаются внутрь карты.
+function sailing(a,b){
+ const u=col(b)-col(a),v=row(b)-row(a),dx=Math.sign(u),dy=Math.sign(v);
+ const jump=Math.abs(u+v)===2;
+ const ax=jump&&dy?(col(a)===0?1:-1):0,ay=jump&&dx?(row(a)===0?1:-1):0;
+ const x=10+20*col(a),y=10+20*row(a),x2=10+20*col(b),y2=10+20*row(b);
+ const cx=(x+x2)/2+ax*16,cy=(y+y2)/2+ay*16;
+ const ex=x2-7*dx+ax*2,ey=y2-7*dy+ay*2;
+ const arc='M'+(x+6*dx+ax*2)+' '+(y+6*dy+ay*2)+'Q'+cx+' '+cy+' '+ex+' '+ey;
+ const angle=Math.atan2(ey-cy,ex-cx)*180/Math.PI;
+ return {jump,ax,ay,arc,arrow:'translate('+ex+' '+ey+')rotate('+angle+')'};
 }
 const signed=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
 const names=['Коралл','Мята'];
@@ -126,7 +138,8 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
    if(last){
     kind+=' tr-land'+(m.loot<0?' tr-trap':'');
     const dx=col(m.from)-col(i),dy=row(m.from)-row(i);
-    body=`<span class="tr-jump" style="--dx:${dx};--dy:${dy}">${body}</span>`+
+    const {ax,ay}=sailing(m.from,i);
+    body=`<span class="tr-jump" style="--dx:${dx};--dy:${dy};--ax:${ax};--ay:${ay}">${body}</span>`+
      (fresh?'<span class="tr-float">'+icon(loot[m.loot])+'</span>':'')+
      `<b class="tr-gain${m.loot<0?' tr-loss':''}">${signed(m.gain)}</b>`;
    }
@@ -141,12 +154,14 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
   }else{
    kind='tr-water'+(i===m.from?' tr-wake':'');
    label='Вода';
-   const shore=i===20||i===4?'<g transform="translate(30 12) rotate(12) scale(.235)">'+palm+'</g>':
-     i%3===0?'<path d="M9 34q5-6 10 0-5 6-10 0l-4 3v-6Z" fill="#9ef7ff80"/>':'';
+   const shore=i===20||i===4?'<g transform="translate(30 12) rotate(12) scale(.31)">'+palm+'</g>':
+     i%3===0?'<path d="M9 34q5-7 12 0-7 7-12 0l-5 4v-8Z" fill="#9ef7ffa8"/><circle cx="17" cy="33" r=".95" fill="#164b78"/>':'';
    body='<svg aria-hidden="true" viewBox="0 0 48 48"><path d="M5 10q5 3 10 0t10 0M26 37q4 3 8 0t8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'+shore+'</svg>';
   }
   return `<button type="button" class="tr-tile ${kind}" data-play="${i}" aria-label="Ряд ${row(i)+1}, клетка ${col(i)+1}. ${label}" ${open?'':'disabled'}>${body}</button>`;
- }).join('');
+ }).join('')+'<svg class="tr-map tr-course" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
+    '<path class="tr-guideline" stroke="#10274c" stroke-width="2.25"/><path class="tr-guide" stroke="#fff493" stroke-width="1.22" stroke-dasharray="1.5 2"/>'+
+    '<path class="tr-arrow" d="M-3.8-2.6 1.4 0-3.8 2.6-3 0Z" fill="#ffef80" stroke="#14264f" stroke-width=".7"/></svg>';
  aid.innerHTML='';
  const previous=m.repeat?m.turn:1-m.turn;
  const rival=ctx.training?'Бот':'Друг';
@@ -162,47 +177,57 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
   const i=Number(button.dataset.play);
   if(legal.includes(i))play(i);
  };
- // Пират не является допустимым ходом. Жест начинается на его месте,
- // а точку назначения проверяем тем же списком правил, что и при нажатии.
+ // Можно взять пирата или уточнить место высадки, не отрывая палец от островка.
  if(!lock)table.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
   const pirate=table.querySelector('.tr-active'),r=pirate.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
-  table.setPointerCapture(e.pointerId);
-  const course=table.querySelector('.tr-course');
-  let dock=null;
+  const start=e.target.closest('.tr-open');
+  if(!start&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))return;
+  (start||table).setPointerCapture(e.pointerId);
+  const course=table.querySelector('.tr-course'),rest=hint.textContent;
+  const top=table.getBoundingClientRect().top;
+  let dock=null,drag=false;
+  const preview=next=>{
+   if(next===dock)return;
+   dock?.classList.remove('tr-dock');
+   dock=next;
+   course.classList.toggle('tr-show',!!dock);
+   if(!dock){hint.textContent=rest;return}
+   dock.classList.add('tr-dock');
+   const i=Number(dock.dataset.play),loot=m.board[i],gain=Math.max(-m.score[m.turn],loot);
+   const {arc,arrow,jump}=sailing(m.pirates[m.turn],i);
+   course.querySelector('.tr-guideline').setAttribute('d',arc);
+   course.querySelector('.tr-guide').setAttribute('d',arc);
+   course.querySelector('.tr-arrow').setAttribute('transform',arrow);
+   hint.textContent=(jump?'Прыжок':'Шаг')+' · '+labels[loot]+' '+signed(gain)+(stops.includes(i)?' · Тупик':' · Станет '+(m.score[m.turn]+gain));
+  };
   const follow=ev=>{
    const next=table.ownerDocument.elementFromPoint(ev.clientX,ev.clientY)?.closest('.tr-open');
-   if(next!==dock){
-    dock?.classList.remove('tr-dock');
-    dock=next&&table.contains(next)?next:null;
-    dock?.classList.add('tr-dock');
-    course.classList.toggle('tr-show',!!dock);
-    if(dock){
-     const i=Number(dock.dataset.play);
-     course.setAttribute('x2',10+20*col(i));
-     course.setAttribute('y2',10+20*row(i));
-    }
-   }
+   preview(next&&table.contains(next)?next:null);
   };
+  preview(start);
   table.onpointermove=ev=>{
    if(ev.pointerId!==e.pointerId||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
-   pirate.classList.add('tr-moving');
-   pirate.style.setProperty('--tr-x',ev.clientX-e.clientX+'px');
-   pirate.style.setProperty('--tr-y',ev.clientY-e.clientY+'px');
+   if(!drag&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<6)return;
+   if(!drag){drag=true;table.setPointerCapture(e.pointerId)}
+   if(!start){
+    pirate.classList.add('tr-moving');
+    pirate.style.setProperty('--tr-x',ev.clientX-r.left-r.width/2+'px');
+    pirate.style.setProperty('--tr-y',Math.max(top+r.height*.54,ev.clientY-r.height*.55)-r.top-r.height/2+'px');
+   }
    follow(ev);
   };
   table.onpointerup=table.onpointercancel=ev=>{
    if(ev.pointerId!==e.pointerId)return;
    table.onpointerup=table.onpointermove=table.onpointercancel=null;
-   if(ev.type==='pointerup')follow(ev);
+   if(drag&&ev.type==='pointerup')follow(ev);
    pirate.classList.remove('tr-moving');
    pirate.style.removeProperty('--tr-x');pirate.style.removeProperty('--tr-y');
-   dock?.classList.remove('tr-dock');
-   course.classList.remove('tr-show');
-   if(dock&&ev.type==='pointerup'&&!ctx.stale&&!ctx.closed&&key===m.round+'/'+m.seq){
-    ctx.trDrop=m.round+'/'+(m.seq+1);
-    dock.click();
+   const target=dock;
+   preview(null);
+   if(target&&drag&&ev.type==='pointerup'&&!ctx.stale&&!ctx.closed&&key===m.round+'/'+m.seq){
+    if(!start)ctx.trDrop=m.round+'/'+(m.seq+1);
+    target.click();
    }
   };
  };

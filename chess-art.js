@@ -1,10 +1,12 @@
 // Силуэты с общими пропорциями основания. Все детали в координатах 64×64.
+const pieces=new Map();
 export function chessPiece(char){
+  if(pieces.has(char))return pieces.get(char);
   if(typeof char!=='string'||!/^[kqrbnp]$/i.test(char))return '';
   const shape=char.toUpperCase(),light=shape===char;
-  const edge='#101f40',body=light?'#fff8df':'#243e73';
-  const shadow=light?'#d9b98b':'#152956',glint=light?'#ffffff':'#7199d4';
-  const trim=light?'#dfa345':'#a0c9ff',detail=light?edge:'#eef5ff';
+  const edge='#171717',body=light?'#f3f3f3':'#343434';
+  const shadow=light?'#bababa':'#222222',glint=light?'#ffffff':'#a3a3a3';
+  const trim=light?'#969696':'#bcbcbc',detail=light?edge:'#f9f9f9';
   const path=d=>`<path d="${d}"/>`;
   const fill=(color,d)=>`<path fill="${color}" stroke="none" d="${d}"/>`;
   const line=(color,d,w=2.6)=>`<path fill="none" stroke="${color}" stroke-width="${w}" d="${d}"/>`;
@@ -22,14 +24,15 @@ export function chessPiece(char){
     const l=32-width,r=32+width;
     return path(`M${l+5} 48H${r-5}Q${r} 49 ${r+1} 55 Q${r+2} 58 ${r-1} 58H${l+1} Q${l-2} 58 ${l-1} 55 Q${l} 49 ${l+5} 48Z`)
       +fill(shadow,`M${l+2} 54H${r-1}L${r} 56.4H${l+1}Z`)
-      +line(glint,`M${l+6} 51.4H${r-7}`,2.1);
+      +line(glint,`M${l+6} 51.4H${r-9}`,2.1)
+      +fill(shadow,`M${r-10} 49H${r-6}L${r-2} 54H${r-8}Z`);
   }
   let ink='';
   switch(shape){
     case 'P':
       ink=stem(34,7,14)
         +path('M25 31C15 22 21 11 32 11C43 11 49 22 39 31Z')
-        +fill(shadow,'M36 13Q45 21 32 29H38Q46 20 36 13Z')
+        +fill(shadow,'M35 13Q43 24 27 28L38 29Q47 19 35 13Z')
         +line(glint,'M25 21Q26 16 31 16',3.3)+band(29,9)+base(17);
       break;
     case 'R':
@@ -37,6 +40,7 @@ export function chessPiece(char){
         +fill(shadow,'M33 25H44L45 47H33Z')
         +line(glint,'M23 27L22 41',3)
         +path('M12 9H21V16H27V9H37V16H43V9H52V22L46 27H18L12 22Z')
+        +fill(shadow,'M46 10.5H50V21L45 25H36Q47 21 46 10.5Z')
         +line(glint,'M17 21H47',2.6)+band(42,16)+base(21);
       break;
     case 'N':
@@ -75,5 +79,7 @@ export function chessPiece(char){
         +band(32,13)+base(22);
       break;
   }
-  return `<svg class="royal" viewBox="0 0 64 64" aria-hidden="true"><g fill="${body}" stroke="${edge}" stroke-width="3.15" stroke-linecap="round" stroke-linejoin="round">${ink}</g></svg>`;
+  const drawing=`<svg class="royal" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="58" rx="${shape==='P'?19:23}" ry="3.4" fill="#10101038" stroke="none"/><g fill="${body}" stroke="${edge}" stroke-width="3.15" stroke-linecap="round" stroke-linejoin="round">${ink}</g></svg>`;
+  pieces.set(char,drawing);
+  return drawing;
 }

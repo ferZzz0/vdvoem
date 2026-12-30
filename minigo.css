@@ -22,7 +22,7 @@
  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:none
 }
 #board.minigo .minigo-grid{overflow:visible}
-#board.minigo .minigo-axes{font:800 10.5px Manrope,sans-serif;fill:#704628;text-anchor:middle}
+#board.minigo .minigo-axes{font:800 11px Manrope,sans-serif;fill:#65411e;text-anchor:middle}
 #board.minigo .minigo-gem{filter:drop-shadow(0 1px 1.15px #532e2880)}
 #board.minigo .minigo-capture{
  display:grid;place-items:center;position:absolute;width:58%;height:58%;border:1.75px solid #932f31;
@@ -30,13 +30,37 @@
  border-radius:50%;background:#fffaf0;box-shadow:0 1px #8f522b;pointer-events:none
 }
 #board.minigo .minigo-mark{animation:minigo-place .17s ease-out}
-#board.minigo.minigo-fresh .minigo-cleared:after{content:"";position:absolute;inset:9%;border:2px solid #9a422e;border-radius:50%;opacity:0;animation:minigo-ring .5s ease-out}
-@keyframes minigo-ring{from{transform:scale(.6);opacity:.85}to{transform:scale(1.15);opacity:0}}
+#board.minigo .minigo-cleared:after{content:"";position:absolute;inset:11%;border:1.65px dashed #87391c8f;border-radius:50%;pointer-events:none}
+#board.minigo.minigo-fresh .minigo-cleared:after{animation:minigo-ring .45s ease-out}
+@keyframes minigo-ring{from{transform:scale(.6);opacity:0}75%{transform:scale(1.1)}}
 #board.minigo .minigo-point{
  position:relative;min-width:0;min-height:0;width:100%;height:100%;
  border-radius:50%;opacity:1;-webkit-appearance:none;touch-action:none
 }
 #board.minigo .minigo-point:focus-visible{outline:3px solid #394bd2;outline-offset:-2px}
+#board.minigo .minigo-map{touch-action:none}
+#board.minigo .minigo-point:disabled{pointer-events:none}
+#board.minigo .minigo-point.minigo-chain{
+ background:#ffed56;box-shadow:inset 0 0 0 1.5px #663708,0 0 6px #ffc361
+}
+#board.minigo .minigo-point.minigo-liberty{
+ background:radial-gradient(circle,transparent 0 25%,#7b481f 27% 30%,#ffed63 31% 45%,#79441e 47% 51%,#fff8bd 53% 56%,transparent 57%)
+}
+#board.minigo .minigo-point.minigo-liberty:has(.minigo-capture){
+ background:radial-gradient(circle,#ffec52 0 52%,#613b16 53% 57%,#fff8bd 59% 64%,transparent 65%)
+}
+#board.minigo:not(.minigo-drag):has(.minigo-chain) .minigo-point:not(.minigo-chain,.minigo-liberty) .minigo-gem{opacity:.55}
+#board.minigo .minigo-point.minigo-risk:before,#board.minigo .minigo-point.minigo-explain:before{
+ content:"";position:absolute;inset:2%;border-radius:50%;border:2px solid #ae2630;
+ box-shadow:0 0 0 1.5px #fff4dc,inset 0 0 0 1.5px #fff4dc;z-index:1;pointer-events:none
+}
+#board.minigo.minigo-drag :is(.minigo-point.minigo-chain,.minigo-point.minigo-liberty){background:none;box-shadow:none}
+#board.minigo.minigo-drag .minigo-explain:before{display:none}
+#board.minigo .minigo-ko{
+ width:51%;position:absolute;aspect-ratio:1;display:block;border-radius:50%;background:#fff8e8;
+ fill:none;stroke:#aa2634;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round
+}
+#board.minigo .minigo-mark+.minigo-ko{width:35%;top:3%;right:1%}
 #board.minigo .minigo-recent:after{
  content:"";width:31%;height:31%;border-radius:50%;box-sizing:border-box;
  border:clamp(1.5px,min(.7cqh,.7cqw),3px) solid #fffdf2;box-shadow:0 0 0 1.5px #142451;z-index:1
@@ -87,11 +111,17 @@
 #game[data-title=minigo] .minigo-actions svg{height:1.2em;width:1.2em;stroke-width:2}
 :root[data-theme=night] #game[data-title=minigo] .minigo-actions button{border-color:#b4c4fa;box-shadow:0 3px #50648e}
 @media(hover:hover) and (pointer:fine){
+ #board.minigo .minigo-map{cursor:help}
  #board.minigo:not(.minigo-drag) .minigo-point:enabled:hover:before{
   content:"";width:82%;height:82%;background:var(--minigo-current);border-radius:50%;border:2px dashed var(--ink);opacity:.7
  }
  #game[data-title=minigo] .minigo-actions button:enabled:hover{background:#ffe898}
 }
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.minigo .minigo-chain,html:not(.still) #board.minigo .minigo-liberty{animation:minigo-inspect .18s ease-out}
+ html:not(.still) #board.minigo .minigo-risk .minigo-gem{transform:translateY(-5%);transition:transform .1s ease-out}
+}
+@keyframes minigo-inspect{from{filter:brightness(1.35)}}
 @media(max-height:365px) and (min-aspect-ratio:6/5){
  #game[data-title=minigo] .minigo-actions{gap:5px}
  #game[data-title=minigo] .minigo-actions button{font-size:12px;gap:3px;border-radius:10px}
