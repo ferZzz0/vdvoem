@@ -38,11 +38,69 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  m.board=[[0,2],[9,3],[18,4],[27,5],[1,6]];m.hands[0]=[10,19];
  act(m,10);assert.equal(m.turn,1);act(m,36);assert.ok(!m.taking);assert.equal(m.hands[1].length,18);
 
+ // С последней картой колоды сначала добирает атакующий.
+ m=preset([1],[2],[34]);act(m,1);act(m,102);
+ assert.deepEqual(m.hands,[[34],[]]);assert.equal(m.winner,1);
+ // Публичные подписи одинаковы. Игрок может выбрать только отбиваемые карты.
+ function view(m,p){
+  const table={classList:{add(){}}},aid={},hint={},ctx={local:false,side:p^m.x};
+  const redraw=()=>render({m,ctx,table,aid,hint,play:i=>act(m,i),lock:m.finished||p!==m.turn,wait:p!==m.turn,redraw});
+  redraw();return {table,aid,hint,ctx};
+ }
+ const deskLabels=v=>[...v.table.innerHTML.matchAll(/data-target="\d+" aria-label="([^"]+)"/g)].map(t=>t[1]);
+ m=preset([0,9,18,5],[12,21,24]);act(m,0);act(m,9);act(m,18);
+ const attack=view(m,0),def=view(m,1);
+ assert.deepEqual(deskLabels(attack),deskLabels(def));
+ // Смена закрытой руки не должна менять даже коды неактивных карт у атакующего.
+ const substitute={...m,hands:[m.hands[0],[1,2,3]]};
+ assert.equal(view(substitute,1).ctx.durak.target,0);
+ assert.equal(view(substitute,0).table.innerHTML,attack.table.innerHTML);
+ Object.defineProperty(substitute.hands,1,{get(){throw Error('Чтение чужой руки')}});
+ assert.equal(view(substitute,0).table.innerHTML,attack.table.innerHTML);
+ assert.equal(attack.ctx.durak.target,-1);
+ assert.equal(def.ctx.durak.target,1);assert.match(def.hint.textContent,/6♥/);
+ assert.match(def.aid.innerHTML,/Взять 3 карты/);
+ def.table.onclick({target:{closest:()=>({dataset:{target:'2'}})}});
+ assert.equal(def.ctx.durak.target,2);assert.match(def.hint.textContent,/6♣/);
+ act(m,193);act(m,148);assert.deepEqual(rule.legal(m),[36]);
+ const noCover=view(m,1);
+ assert.doesNotMatch(noCover.table.innerHTML,/dk-focus/);
+ assert.match(noCover.hint.textContent,/Нечем отбиться/);
+ act(m,36);assert.equal(m.previousTaker,1);
+ assert.match(view(m,1).table.innerHTML,/Вы взяли 5 карт/);
+ assert.match(view(m,0).table.innerHTML,/Друг взял 5 карт/);
+ m=preset([0,1],[2,3]);act(m,0);act(m,102);
+ assert.match(view(m,0).table.innerHTML,/Бито · 2 карты/);
+ m=preset([0,9,18,5],[8,17,27]);act(m,0);act(m,38);act(m,36);
+ assert.equal(view(m,0).hint.textContent,'Друг берёт. Можно подкинуть 6');
+ assert.match(view(m,1).table.innerHTML,/dk-crown/);
+ act(m,37);assert.match(view(m,1).table.innerHTML,/Вы взяли 1 карту/);
+
+ // Нужная карта в большой руке попадает на первую страницу. Листание доступно и в ожидании.
+ m=preset([7,0,1,2,3,4,5,6],[9,10,11,12,13,14,15,16,8]);act(m,7);
+ const many=view(m,1),waiting=view(m,0);
+ assert.match(many.table.innerHTML,/data-play="108"/);
+ for(const v of [many,waiting]){
+  assert.match(v.table.innerHTML,/1 \/ 2/);
+  v.table.onclick({target:{closest:()=>({dataset:{page:'1'}})}});
+  assert.match(v.table.innerHTML,/2 \/ 2/);
+  assert.doesNotMatch(v.table.innerHTML,/data-play="108"/);
+  v.table.onclick({target:{closest:()=>({dataset:{page:'-1'}})}});
+  assert.match(v.table.innerHTML,/1 \/ 2/);
+ }
+ assert.equal(m.seq,1);
+
  // Передача телефона скрывает карты даже в разметке.
  m=match();const ctx={local:true,side:0};const table={classList:{add(){}}},aid={},hint={};
  const draw=()=>render({m,ctx,table,aid,hint,play:i=>{act(m,i);draw()},lock:false,wait:false,redraw:draw});
  const click=dataset=>table.onclick({target:{closest:()=>({dataset})}});
- draw();assert.ok(!table.innerHTML.includes('dk-play'));click({show:''});
+ const deal=m.hands;
+ m.hands=new Proxy(deal,{get(){throw Error('Чтение карт при передаче телефона')}});
+ draw();assert.ok(!table.innerHTML.includes('dk-play'));
+ m.hands=deal;
+ table.onclick({detail:2,target:{closest:()=>({dataset:{show:''}})}});
+ assert.doesNotMatch(table.innerHTML,/dk-play/);
+ click({show:''});
  assert.equal((table.innerHTML.match(/dk-play/g)||[]).length,6);
  click({play:String(m.hands[0][0])});if(m.turn===0)click({play:'38'});
  assert.ok(!table.innerHTML.includes('dk-play'));click({show:''});

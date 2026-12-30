@@ -1,0 +1,12 @@
+import * as arcades from './arcades.js';
+import * as tactics from './tactics.js';
+import * as puzzles from './puzzles.js';
+import * as tricks from './tricks.js';
+import * as golf from './golf.js';
+import * as pipes from './pipes.js';
+import * as treasure from './treasure.js';
+import * as corners from './corners.js';
+import * as dice from './dice.js';
+import * as minigo from './minigo.js';
+import * as echo from './echo.js';
+export const packs=[arcades,tactics,puzzles,tricks,golf,pipes,treasure,corners,dice,minigo,echo];

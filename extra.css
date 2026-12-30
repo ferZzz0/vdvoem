@@ -36,7 +36,6 @@
 #board.more .target:has(.royal):after,#board.more .target:has(.tower):after{inset:2%;border-radius:20%;box-shadow:inset 0 0 0 3px #f55236;background:none}
 #board.more.fleet{background:linear-gradient(160deg,#337bc6,#204796);gap:3px;padding:6px}
 #board .water{color:white;background:#fff2;box-shadow:inset 0 1px 0 #fff6;font-size:1.75em}
-#board .water:not(:disabled):before{content:'≈';font-size:.6em;opacity:.35}
 #board .water.blast{background:#ff755d}
 #board .water.splash{background:#152d7055}
 #board.more.panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(5px,3cqh,20px);padding:10px;background:linear-gradient(130deg,#fff,#e7ecff)}
@@ -75,7 +74,7 @@
 .pitch span{position:absolute;transform:translate(-50%,-50%);font-size:2.6em}
 .pitch .keeper{top:40%;z-index:2}
 .pitch .ball{font-size:1.9em}
-.played .ball{animation:shot .38s ease-out}
+.played.resolved .ball{animation:shot .38s ease-out}
 @keyframes shot{from{left:50%;top:85%}}
 #board.squares.sum{background:#ffedc1;gap:8px;padding:10px}
 #board .num{font:800 2em var(--display);border:2px solid var(--ink);background:var(--tone,white);box-shadow:0 3px var(--ink)}
@@ -121,6 +120,88 @@
 }
 @media (hover:hover){
  #board.more button:not(:disabled):hover{filter:brightness(.91)}
+}
+
+/* Светлые поля и кнопки сохраняют контраст и на тёмной странице. */
+#board.more,#actions .action{--ink:#162653;color:var(--ink)}
+#actions .strong,#board .strong{color:#fff;background:#414fdc}
+#board.more .tile{transition:box-shadow .14s}
+#board.more .tile:enabled:active,#actions .action:enabled:active{filter:brightness(.89)}
+#board.more .tile:focus-visible{outline-offset:-3px;z-index:3}
+#board.more .target:after{pointer-events:none}
+#board .file,#board .rank{position:absolute;display:grid;place-items:center;pointer-events:none;font:800 clamp(9px,min(3.2cqh,3.2cqw),13px)/1 Manrope,sans-serif;color:#eff4ff}
+#board .file{width:100%;height:var(--axis);bottom:calc(-1 * var(--axis))}
+#board .rank{height:100%;width:var(--axis);left:calc(-1 * var(--axis))}
+#board.more.chess{--axis:clamp(12px,min(4.5cqh,4.5cqw),18px);padding:3px 3px var(--axis) var(--axis);border-radius:11px}
+#board.more.chess .tile.danger{box-shadow:inset 0 0 0 3px #cc3128;background:radial-gradient(#fff0ad,#ff7359)}
+#board.more.chess .tile:is(.picked,.pending){box-shadow:inset 0 0 0 3px #ec9b12;background:#ffe584}
+#board.more.chess .victim:after{inset:3%;background:none;box-shadow:inset 0 0 0 3px #d53e30;border-radius:20%}
+#board.more .castle:after{background:#1e8f7a;border-radius:20%}
+#board.more.chess .moved:not(.danger){background:#b9e7ac}
+#board.more.chess .moved.new-piece:not(.danger){background:#90d696}
+#board.more.chess.played .new-piece{animation:none}
+#board.more.chess.played .new-piece .royal{animation:mark .2s ease-out}
+#actions .promote{padding:2px;height:clamp(38px,8svh,54px);min-width:0}
+#actions .promote .royal{width:auto;max-width:100%;height:100%}
+#board.more.fleet{--axis:clamp(15px,min(5.5cqh,5.5cqw),24px);padding:var(--axis) 6px 6px var(--axis);background:linear-gradient(155deg,#176fb5,#16306b)}
+#board.fleet .file{bottom:100%}
+#board.fleet .water{background:linear-gradient(160deg,#7fe7ff69,#75bdff39);box-shadow:inset 0 1px #fff6,inset 0 -2px #153d6a55}
+#board .water i{font-style:normal;line-height:1}
+#board .water.sea i{font-size:.72em;color:#c5f1ff99}
+#board .water.blast{background:radial-gradient(#ff9a4d,#ed493b);color:#fff4c2;text-shadow:0 2px #9b2c29}
+#board .water.sunk{background:#a33443}
+#board .water.splash{background:#10265d70;color:#9bdcff}
+#board .water.latest{box-shadow:inset 0 0 0 3px #ffe87a}
+#board.more.played .water.fired i,.played.resolved .gestures{animation:mark .29s ease-out}
+#board.more.panel:is(.twenty,.domino){box-shadow:0 5px #162653,inset 0 0 0 4px #082e4252,inset 0 0 0 5px #fff3;gap:clamp(4px,min(2.4cqw,2.4cqh),12px)}
+.backs{display:flex;justify-content:center;gap:3px;width:95%;margin-block:3%}
+.backs i{background:repeating-linear-gradient(45deg,#4154d8 0 4px,#5168db 4px 8px);width:12%;aspect-ratio:1/2;border-radius:6px;border:2px solid #fff;box-shadow:0 3px #162653}
+.domino .bone{position:relative;justify-content:space-between;gap:4px}
+.domino .bone:before{content:"";position:absolute;top:50%;left:12%;right:12%;height:1px;background:#1626534d}
+.domino .pips{flex:1 1 0;min-width:0;min-height:0}
+.domino .chain{flex-wrap:nowrap}
+.domino .chain .bone{aspect-ratio:2/1;padding:3px}
+.domino .chain .bone:before{top:12%;bottom:12%;left:50%;width:1px;height:auto}
+.chain .bone:first-child .pips:first-child,.chain .bone:last-child .pips:last-child{background:#ffde66;box-shadow:0 0 0 2px #ffde66;border-radius:3px}
+.domino .rack-bones{gap:4px;padding:3px 0}
+.domino .bone-pick{width:min(calc((100% - 28px)/8),12cqh,46px);aspect-ratio:1/2}
+.domino .bone-pick .bone{height:100%}
+.domino .crowded .bone-pick{width:min(calc((100% - 24px)/7),9cqh,39px)}
+.domino .bone-pick:enabled .bone{box-shadow:0 3px #162653,0 0 0 1px #aaffd8}
+.domino.played .drawn{animation:mark .22s ease-out}
+.domino .bone-pick.drawn:not(.picked){outline:2px solid #8afde4}
+.domino .bone-pick:disabled{opacity:.6}
+.finished .domino .bone-pick:disabled{opacity:1}
+.panel .hand .facecard{min-width:0;max-height:min(23cqh,28cqw);font-size:clamp(12px,min(6cqw,6cqh),24px)}
+.panel .hand.active .facecard{box-shadow:0 3px var(--tone)}
+.panel.played .dealt .facecard:last-child{animation:mark .28s ease-out}
+#board.more.panel.pig{background:radial-gradient(ellipse at 50% 65%,#e2e9ff,#fafbff);gap:min(2.5cqh,2.5cqw)}
+.pig .pot{line-height:1;color:#3547b6}
+.pig .dice{background:linear-gradient(135deg,#fff,#eef1ff);box-shadow:0 5px #162653,inset 0 -4px #d3ddff;flex-shrink:0}
+.pig .dice .pips i:only-child,.pig .dice .pips .dot-on:only-of-type{background:#e84534}
+#board .hexagon.new-piece:not(.golden):before{content:'';width:30%;aspect-ratio:1;border-radius:50%;background:#162653}
+#board .hexagon.t-1{background:linear-gradient(150deg,#fff,#dfe8ff)}
+#board.more .hexagon.golden{background:radial-gradient(circle,#fff 0 16%,#162653 17% 23%,var(--tone) 25%)}
+#board.more .tile.new-piece:is(.letter,.num,.road,.ice):not(.golden){outline:2px solid #ffbb29;outline-offset:-3px}
+#board.more .tile.letter.l1:not(.golden){color:#ad3584;background:#fff1f9}
+#board.more .tile.letter.l0:not(.golden){background:#edf3ff}
+#board.more .tile.letter:enabled{box-shadow:inset 0 -2px #a3b6e66e}
+#board .joint.new-piece{box-shadow:inset 0 0 0 2px #bb6509}
+#board.mill .joint.target:has(.coin):after{inset:0;background:none;box-shadow:0 0 0 3px #bd3830}
+#board.sim .joint.target:after{background:#1f2f7b;box-shadow:none}
+#board.sim .joint.target{box-shadow:inset 0 0 0 2px #fff9}
+.sim .net-lines .new-piece{stroke-width:2.6}
+.played.sim .net-lines .new-piece{stroke-dasharray:100;animation:connect-dots .3s ease-out}
+@keyframes connect-dots{from{stroke-dashoffset:100}}
+#board .ice.melt{background:linear-gradient(120deg,#fffcdf,#bcf1ff)}
+#board.more .tile.origin:not(.picked){background:#dce6c6}
+#board.more:is(.race,.ataxx,.stacks) .tile.new-piece:not(.picked){background:#a3e8c0}
+#board.more.ataxx .jump:after{background:transparent;border:2px solid #3547b6}
+#board.more.stacks .tile.target:after{box-shadow:inset 0 0 0 3px #3547b6}
+#board.stacks .tile:disabled .tower{filter:saturate(.57)}
+#board.more .virus{font-weight:800;letter-spacing:2px}
+@media (prefers-reduced-motion:reduce){
+ #board.more,#board.more *,#actions .action{animation:none!important;transition:none!important}
 }
 
 

@@ -25,6 +25,9 @@
   border-radius:inherit;
   cursor:grab;
   touch-action:none;
+  -webkit-appearance:none;
+  appearance:none;
+  -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
 }
 #board.hockey .ah-field:active{cursor:grabbing}
@@ -41,7 +44,20 @@
   transform-origin:50% 50%;
 }
 #board.hockey .ah-own{stroke:var(--ah-color)}
-#board.hockey .ah-puck{filter:drop-shadow(0 0 5px #ffdb5680)}
+#game[data-title=hockey] .points{font-variant-numeric:tabular-nums}
+#game[data-title=hockey] #px{color:#bd392c}
+#game[data-title=hockey] #po{color:#007968}
+:root[data-theme=night] #game[data-title=hockey] #px{color:#ff9281}
+:root[data-theme=night] #game[data-title=hockey] #po{color:#68f0d7}
+:root[data-theme=night] #arena #board.table.hockey{
+  box-shadow:0 4px #060e29,0 0 0 1px #8aa6ff6b,0 14px 28px #04081b73;
+}
+:root[data-theme=night] #board.hockey .ah-status[data-scored=no]{background:#182552;color:#fff}
+#board.hockey .ah-field:disabled .ah-status{-webkit-text-fill-color:currentColor}
+#board.hockey .ah-field:active .ah-own{stroke:white;stroke-width:3}
+#board.hockey .ah-status[data-scored=yes]{
+  background:#ffe47d;color:#162653;font-variant-numeric:tabular-nums;
+}
 #board.hockey .ah-status{
   position:absolute;
   top:32%;
@@ -67,6 +83,21 @@
   #board.hockey .ah-status{font-size:11px;padding:.4em .8em}
 }
 @media (prefers-reduced-motion:no-preference){
-  #board.hockey .ah-own{animation:ah-orbit 2s linear infinite}
+  html:not(.still) #board.hockey .ah-own{animation:ah-orbit 2s linear infinite}
+  html:not(.still) #board.hockey .ah-goal[visibility=visible] path{
+    animation:ah-score .78s ease-out both;transform-origin:180px 12px
+  }
+  #board.hockey .ah-goal[visibility=visible] .ah-burst{animation-delay:.06s}
+  html:not(.still) #board.hockey .ah-status[data-scored=yes]{animation:ah-tag .32s ease-out}
+  @keyframes ah-score{
+    0%{opacity:0;transform:scale(.7,.4)}
+    22%{opacity:1}
+    100%{opacity:0;transform:scale(1.38,1.9)}
+  }
+  @keyframes ah-tag{
+    from{transform:translate(-50%,-50%) scale(.78)}
+    65%{transform:translate(-50%,-50%) scale(1.05)}
+  }
   @keyframes ah-orbit{to{stroke-dashoffset:-24}}
 }
+html.still #board.hockey :is(.ah-trail,.ah-core,.ah-hit,.ah-goal,.ah-timer){display:none}

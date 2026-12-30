@@ -20,31 +20,52 @@ export {info,rules};
 export const chessIndex=s=>(8-Number(s[1]))*8+s.charCodeAt(0)-97;
 function chessRead(m){
  m.board=m.chess.board().flat().map(x=>x?(x.color==='w'?x.type.toUpperCase():x.type):'');
- m.moves=m.chess.moves({verbose:true}).map(({from,to,promotion})=>({from,to,promotion}));
+ m.moves=m.chess.moves({verbose:true}).map(({from,to,promotion,captured,flags})=>({from,to,promotion,captured,castle:/[kq]/.test(flags),enPassant:flags.includes('e')}));
  m.check=m.chess.inCheck();
 }
-game('chess','Шахматы','Тактика','10–30','Поставьте мат королю соперника.','Белые ходят первыми. Нажмите на фигуру и выберите подсвеченное поле. Есть рокировка, взятие на проходе и выбор фигуры при превращении пешки. Пат, недостаток материала, троекратное повторение позиции или 50 ходов без взятия и движения пешек дают ничью.',{
- init(m){m.chess=new Chess();chessRead(m)},
+game('chess','Шахматы','Тактика','10–30','Поставьте мат королю соперника.','Белые начинают. Перетащите фигуру или нажмите на неё, а затем на поле. Точка означает ход, красная рамка — взятие. Для рокировки сдвиньте короля на два поля. Взять пешку на проходе можно только сразу после её двойного хода. На последней горизонтали выберите новую фигуру для пешки. Пат, нехватка материала, троекратное повторение позиции или 50 ходов каждой стороны без взятий и ходов пешками дают ничью.',{
+ init(m){m.chess=new Chess();m.chessLast=null;chessRead(m)},
  legal:m=>range(m.moves.length),
- act(m,i){let v=m.moves[i];m.from=chessIndex(v.from);m.last=chessIndex(v.to);m.chess.move(v);chessRead(m);
- if(m.chess.isCheckmate())m.end(m.turn);else if(m.chess.isDraw())m.end(null)}
+ act(m,i){
+   const v=m.moves[i];
+   m.chess.move(v);
+   m.chessLast=v;m.from=chessIndex(v.from);m.last=chessIndex(v.to);
+   if(v.castle)m.changed=m.last>m.from?[m.from+3,m.from+1]:[m.from-4,m.from-1];
+   if(v.enPassant)m.changed=[m.last+(m.turn?-8:8)];
+   chessRead(m);
+   if(m.chess.isCheckmate())m.end(m.turn);else if(m.chess.isDraw())m.end(null)
+ }
 });
-function ships(r){
+const fleetPlan=[3,2,2,1,1];
+function ships(r,fleet){
  const a=fill(36);
- for(const l of [3,2,2,1,1]){
+ for(const l of fleetPlan){
   const choices=[];
   for(const i of range(36))for(const d of [1,6]){
    const line=range(l).map(k=>i+k*d);
    if(line.every(j=>j<36&&(d===6||Math.floor(j/6)===Math.floor(i/6))&&a[j]===-1))choices.push(line);
   }
-  for(const j of choices[r(choices.length)])a[j]=1;
+  const ship=choices[r(choices.length)];fleet.push(ship);
+  for(const j of ship)a[j]=1;
  }
  return a;
 }
-game('fleet','Морской бой','Тактика','5–10','Поразите все девять палуб противника.','У каждого свой флот на поле 6×6. Состав флота — один трёхпалубный, два двухпалубных и два однопалубных корабля. Они могут соприкасаться. Стреляйте по полю соперника. Попадание даёт ещё один выстрел.',{
- init(m){let r=rand(m);m.ships=[ships(r),ships(r)];m.shots=[fill(36),fill(36)];m.report=''},
+game('fleet','Морской бой','Тактика','5–10','Поразите все девять палуб противника.','На поле 6×6 автоматически расставлены пять кораблей. Один занимает три клетки, два — по две и два — по одной. Корабли могут соприкасаться. Коснитесь волны, чтобы выстрелить. Всплеск означает промах, огонь — попадание, кресты — потопленный корабль. После попадания стреляйте ещё. На одном экране после промаха поле меняется — передайте телефон сопернику.',{
+ init(m){
+  const r=rand(m);m.fleets=[[],[]];m.ships=m.fleets.map(f=>ships(r,f));
+  m.shots=[fill(36),fill(36)];m.lastShot=[-1,-1];m.sunk=[[],[]];m.report='';
+  // В журнал попадают координаты только полностью потопленных кораблей.
+  m.fleetLog=[0,1].map(()=>fleetPlan.map(size=>({size,wreck:[]})));
+ },
  legal:m=>range(36).filter(i=>m.shots[m.turn][i]===-1),
- act(m,i){const hit=m.ships[1-m.turn][i]===1;m.shots[m.turn][i]=+hit;m.report=String.fromCharCode(1040+i%6)+(1+Math.floor(i/6))+(hit?' · Попадание!':' · Мимо');
+ act(m,i){const p=m.turn,hit=m.ships[1-p][i]===1;m.lastShot[p]=i;m.shots[p][i]=+hit;
+ const ship=hit&&m.fleets[1-p].find(s=>s.includes(i));
+ const sunk=ship&&ship.every(j=>m.shots[p][j]===1);
+ if(sunk){
+  m.sunk[p].push(...ship);
+  m.fleetLog[p].find(s=>s.size===ship.length&&!s.wreck.length).wreck=ship.slice();
+ }
+ m.report=String.fromCharCode(1040+i%6)+(1+Math.floor(i/6))+(sunk?' · Потоплен!':hit?' · Попадание!':' · Мимо');
  if(hit){m.repeat=true;if(++m.score[m.turn]===9)m.end(m.turn)}}
 });
 export const cardVal=i=>i%13===0?11:Math.min(10,i%13+1);
@@ -65,7 +86,7 @@ function dominoPlays(m,p){
  const l=m.chain[0][0],r=m.chain.at(-1)[1];
  return m.hands[p].flatMap(i=>[...(bones[i].includes(l)?[i]:[]),...(bones[i].includes(r)?[i+28]:[])])
 }
-game('domino','Домино','Карты','5–10','Первым выложите все костяшки.','Каждому достаётся семь костяшек. Выберите костяшку и конец цепочки с тем же числом точек. Если ходить нечем, возьмите костяшку из запаса, а когда он пуст, пропустите ход. При блокировке выигрывает игрок с меньшей суммой точек.',{
+game('domino','Домино','Карты','5–10','Первым выложите все костяшки.','У каждого по семь костяшек. Начните с любой. Дальше соединяйте одинаковые числа, пустая половина означает 0. Нажмите на светлую костяшку. Если подходят оба конца, выберите сторону. Нет хода? Берите по одной из запаса, пока не найдёте подходящую. Если запас пуст, пропустите ход. Когда ходить не могут оба, это «рыба». Выигрывает тот, у кого на руке осталось меньше точек. При равенстве — ничья.',{
  init(m){m.deck=shuffle(range(28),rand(m));m.hands=[m.deck.splice(0,7),m.deck.splice(0,7)];m.score=[7,7];m.chain=[]},
  legal(m){const l=dominoPlays(m,m.turn);return l.length?l:[m.deck.length?56:57]},
  act(m,i){
@@ -83,7 +104,7 @@ game('domino','Домино','Карты','5–10','Первым выложит�
 game('pig','Кости до 50','Быстрые','2–5','Первым соберите 50 очков.','Бросайте кубик столько раз подряд, сколько хотите. Заберите очки, чтобы записать их на счёт и передать ход. Единица сжигает все очки текущего хода. Для победы нужно забрать набранное.',{
  init(m){m.dice=rand(m,137);m.bank=0;m.die=0;m.report=''},
  legal:m=>m.bank?[0,1]:[0],
- act(m,i){if(i){m.report='На счёт +'+m.bank;m.score[m.turn]+=m.bank;m.bank=0;if(m.score[m.turn]>=50)m.end(m.turn)}
+ act(m,i){if(i){m.report='На счёт +'+m.bank;m.score[m.turn]+=m.bank;m.bank=0;m.die=0;if(m.score[m.turn]>=50)m.end(m.turn)}
  else{m.die=m.dice(6)+1;m.repeat=m.die!==1;m.bank=m.repeat?m.bank+m.die:0;m.report=m.repeat?'В копилке хода +'+m.bank:'Единица! Очки хода сгорели'}}
 });
 export const directions=['Влево','По центру','Вправо'],signs=['Камень','Ножницы','Бумага'];
@@ -111,7 +132,7 @@ game('hex','Гекс','Тактика','5–10','Соедините два кр�
 });
 function spread(m,p,c){
  const q=range(49).filter(i=>m.board[i]===p);
- for(const i of q){m.paint[i]=c;for(const j of around(i,7,false))if(m.board[j]<0&&m.paint[j]===c){m.board[j]=p;q.push(j)}}
+ for(const i of q){m.paint[i]=c;for(const j of around(i,7,false))if(m.board[j]<0&&m.paint[j]===c){m.board[j]=p;q.push(j);if(m.seq)m.changed.push(j)}}
  m.ink[p]=c;stats(m);
 }
 game('flood','Захват цветов','Тактика','3–6','Займите больше половины поля.','Коралл начинает внизу слева, мята вверху справа. Выберите новый цвет. Ваша территория окрасится и заберёт все прилегающие клетки того же цвета по горизонтали и вертикали. Цвета игроков выбирать нельзя. После 60 ходов побеждает большая территория.',{
@@ -124,7 +145,7 @@ const virus=(m,p)=>pairMoves(m,p,7,(i,j)=>m.board[j]<0&&dist(i,j,7)<=2);
 game('ataxx','Вирусы','Тактика','5–10','Захватите больше клеток.','Выберите вирус и цель. На соседней клетке появится копия. На расстояние двух клеток вирус перепрыгивает. После каждого хода соседние вирусы противника переходят к вам. При отсутствии хода очередь пропускается. На 120-м ходу сравниваем количество вирусов.',{
  init(m){m.board=fill(49);m.board[0]=m.board[48]=0;m.board[6]=m.board[42]=1;stats(m)},
  legal:m=>virus(m,m.turn),
- act(m,v){const i=v>>6,j=v%64,b=m.board,p=m.turn;m.last=j;if(dist(i,j,7)===2)b[i]=-1;b[j]=p;
+ act(m,v){const i=v>>6,j=v%64,b=m.board,p=m.turn;m.from=i;m.last=j;if(dist(i,j,7)===2)b[i]=-1;b[j]=p;
  for(const k of around(j,7))if(b[k]===1-p){b[k]=p;m.changed.push(k)}stats(m);
  if(!m.score[1-p]||m.seq>=120||!empty(m).length)m.tally();
  else if(!virus(m,1-p).length){if(!virus(m,p).length)m.tally();else m.repeat=true}}
@@ -133,7 +154,7 @@ const runMoves=(m,p)=>pairMoves(m,p,6,(i,j)=>Math.floor(j/6)-Math.floor(i/6)===(
 game('race','Прорыв','Тактика','4–8','Приведите пешку на противоположный край.','Коралл идёт вверх, мята вниз. Пешки ходят вперёд прямо или по диагонали на одну клетку. Захватывать чужие пешки можно только по диагонали. Если соперник не может двигаться, вы победили.',{
  init(m){m.board=range(36).map(i=>i<12?1:i>=24?0:-1);stats(m)},
  legal:m=>runMoves(m,m.turn),
- act(m,v){m.last=v%64;m.board[v>>6]=-1;m.board[m.last]=m.turn;stats(m);if(Math.floor(m.last/6)===5*m.turn||!runMoves(m,1-m.turn).length)m.end(m.turn)}
+ act(m,v){m.from=v>>6;m.last=v%64;m.board[m.from]=-1;m.board[m.last]=m.turn;stats(m);if(Math.floor(m.last/6)===5*m.turn||!runMoves(m,1-m.turn).length)m.end(m.turn)}
 });
 function ice(melt){
  const opts=(m,p)=>around(m.players[p],7,melt).filter(j=>m.board[j]===-1);
@@ -141,7 +162,7 @@ function ice(melt){
  legal:m=>m.remove?empty(m):opts(m,m.turn),
  act(m,v){let p=m.turn;
  if(m.remove){m.board[v]=2;m.remove=false}
- else{m.board[m.players[p]]=melt?-1:2+p;m.players[p]=v;m.board[v]=p;if(melt){m.repeat=true;m.remove=true}}
+ else{m.from=m.players[p];m.board[m.from]=melt?-1:2+p;m.players[p]=v;m.board[v]=p;if(melt){m.repeat=true;m.remove=true}}
  if(!m.remove&&!opts(m,1-p).length)m.end(p)}
  }}
 game('isola','Льдины','Тактика','4–8','Оставьте соперника без хода.','Перейдите на соседнюю льдину в любом направлении, включая диагональ. Затем коснитесь любой свободной льдины, чтобы она растаяла. В начале хода вам нужно иметь хотя бы один выход.',ice(true));
@@ -169,7 +190,7 @@ function towers(m){
 game('stacks','Башни','Тактика','3–6','Завершите партию с большим числом своих башен.','Любую башню можно переставить целиком на соседнюю, даже по диагонали. Высота после хода не должна превышать пять. Цвет верхней фишки определяет хозяина. Когда ходов нет, сравниваем число башен, а при равенстве — башни высотой пять.',{
  init(m){m.board=range(25).map(i=>i===12?-1:i%2);m.heights=m.board.map(x=>+(x>=0));stats(m)},
  legal:towers,
- act(m,v){const i=v>>6,j=v%64;m.board[j]=m.board[i];m.board[i]=-1;m.heights[j]+=m.heights[i];m.heights[i]=0;m.last=j;stats(m);
+ act(m,v){const i=v>>6,j=v%64;m.from=i;m.board[j]=m.board[i];m.board[i]=-1;m.heights[j]+=m.heights[i];m.heights[i]=0;m.last=j;stats(m);
  if(!towers(m).length){
  if(m.score[0]!==m.score[1])m.tally();else{let b=m.board.filter((_,k)=>m.heights[k]===5),d=count(b,0)-count(b,1);m.end(!d?null:d>0?0:1)}}}
 });

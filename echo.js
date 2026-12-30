@@ -1,0 +1,170 @@
+export const info={echo:['Эхо','На память','1–2 мин','Повторяйте вспышки кристаллов. Побеждает первый, кто наберёт 5 очков.',
+ 'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Когда показ закончится, нажмите на них в том же порядке. Один кристалл может вспыхнуть несколько раз подряд.',
+ 'Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
+ 'При первой ошибке очко достанется сопернику. Крестик покажет, где вы ошиблись, а галочка укажет правильный кристалл. Соперник начнёт новую серию из трёх вспышек.']};
+export const statNames={echo:'Очки'};
+export const colors={echo:'#b9bdff'};
+
+const gems=[0,1,2,3],names=['Рубин','Янтарь','Изумруд','Сапфир'];
+const longest=6;
+function startSeries(m){
+ let x=Math.imul(m.seed+1,2891336453)^Math.imul(m.round+1,747796405)^Math.imul(m.seq+1,1597334677);
+ const series=[];
+ for(let i=0;i<3;i++){
+  x=(Math.imul(1664525,x)+1013904223)>>>0;
+  series.push(x>>>30);
+ }
+ if(series.every(v=>v===series[0]))series[2]=(series[2]+1+(x%3))%4;
+ return series;
+}
+// В одном ходе по два бита на каждое касание, начиная с младших.
+// После первой ошибки продолжение кода запрещено. Шесть касаний занимают 12 бит.
+export const rules={echo:{
+ init(m){m.series=startSeries(m);m.echoResult=null},
+ legal(m){
+  if(m.finished)return [];
+  const mistakes=[];
+  let code=0;
+  for(const [i,expected] of m.series.entries()){
+   for(const v of gems)if(v!==expected)mistakes.push(code|(v<<(2*i)));
+   code|=expected<<(2*i);
+  }
+  const correct=m.series.length===longest?[code]:gems.map(v=>code|(v<<(2*m.series.length)));
+  return correct.concat(mistakes);
+ },
+ act(m,code){
+  const at=m.series.findIndex((v,i)=>v!==((code>>>(2*i))&3));
+  const correct=at<0,point=correct?m.turn:1-m.turn;
+  const added=correct&&m.series.length<longest?code>>>(2*m.series.length):null;
+  m.echoResult={point,correct,added,expected:correct?null:m.series[at],actual:correct?null:(code>>>(2*at))&3};
+  if(++m.score[point]===5)m.end(point);
+  else m.series=added===null?startSeries(m):[...m.series,added];
+ }
+}};
+
+const ink='#162653';
+const shades=['#ff526e','#ffbd27','#27e2ac','#549aff'];
+// У каждого камня своя огранка и знак. Цвет не нужен для различения клавиш.
+const shapes=[
+ [[-32,-12],[-17,-29],[17,-29],[32,-12],[0,32]],
+ [[-30,-13],[-13,-30],[13,-30],[30,-13],[30,13],[13,30],[-13,30],[-30,13]],
+ [[-32,18],[-7,-29],[7,-29],[32,18],[25,28],[-25,28]],
+ [[0,-34],[28,-10],[28,10],[0,34],[-28,10],[-28,-10]]
+];
+const symbols=[
+ 'M0 8C-18-3-7-13 0-5C7-13 18-3 0 8Z',
+ 'M0-11L3-4L11-3L5 2L7 10L0 6L-7 10L-5 2L-11-3L-3-4Z',
+ 'M-8 12Q-10-4 9-5Q11 14-8 12ZM-9 14L3 3',
+ 'M0-12C0-12-9-1-9 4A9 9 0 0 0 9 4C9-1 0-12 0-12Z'
+];
+const crystal=i=>{
+ const polygon=shapes[i],inside=polygon.map(([x,y])=>[x*.55,y*.55+(i===2?3:0)]);
+ const edge=polygon.join(' ');
+ let facets='';
+ for(let j=0;j<polygon.length;j++){
+  const k=(j+1)%polygon.length;
+  const [x,y]=polygon[j],value=x+polygon[k][0]+2*(y+polygon[k][1]);
+  const tone=value<-30?'#fff':ink;
+  facets+='<polygon points="'+[polygon[j],polygon[k],inside[k],inside[j]].join(' ')+'" fill="'+tone+'" opacity="'+(j%2?.28:.13)+'"/>';
+ }
+ return '<g stroke-linejoin="round" stroke-linecap="round"><polygon transform="translate(0 3)" points="'+edge+'" fill="'+ink+'" stroke="'+ink+'" stroke-width="4"/>'+
+  '<polygon points="'+edge+'" fill="'+shades[i]+'"/>'+facets+
+  '<polygon points="'+inside.join(' ')+'" fill="#fff" fill-opacity=".26" stroke="'+ink+'" stroke-opacity=".27" stroke-width="1.5"/>'+
+  '<polygon points="'+edge+'" fill="none" stroke="'+ink+'" stroke-width="3.3"/>'+
+  '<path d="'+symbols[i]+'" fill="white" stroke="'+ink+'" stroke-width="2.2"/>'+
+  '<path d="M'+polygon[0]+' L'+polygon[1]+'" stroke="#fff" stroke-width="3" transform="scale(.84)"/></g>';
+};
+const stones=gems.map(crystal);
+const place=(i,x,y,s,r)=>'<g transform="translate('+x+' '+y+') scale('+s+') rotate('+r+')">'+stones[i]+'</g>';
+const rings='<path d="M58 34Q30 65 58 96M44 21Q4 65 44 109M182 34Q210 65 182 96M196 21Q236 65 196 109" fill="none" stroke-linecap="round"/>';
+export const covers={echo:
+ '<ellipse cx="120" cy="134" rx="67" ry="7" fill="#162653" opacity=".17"/>'+
+ '<g stroke="'+ink+'" stroke-width="10">'+rings+'</g><g stroke="white" stroke-width="4">'+rings+'</g>'+
+ place(3,120,62,1.48,0)+place(0,77,105,.83,-18)+place(2,165,104,.82,17)+
+ '<path d="M74 14Q76 26 86 27Q76 29 74 40Q72 29 62 27Q72 26 74 14ZM163 35Q165 43 172 44Q165 45 163 53Q161 45 154 44Q161 43 163 35Z" fill="#ffda5b" stroke="'+ink+'" stroke-width="2.5"/>'};
+
+const keyOf=m=>m.round+'/'+m.seq;
+const plural=n=>n+(n<5?' вспышки':' вспышек');
+export function render({ctx,m,table,hint,wait,lock,play,fresh}){
+ const key=keyOf(m),n=m.series.length,report=m.echoResult;
+ if(ctx.echo?.key!==key){
+  clearTimeout(ctx.echo?.timer);
+  ctx.echo={key,phase:'ready',at:0,light:-1,code:0};
+ }
+ const state=ctx.echo;
+ if(ctx.stale&&state.phase==='show')Object.assign(state,{phase:'ready',at:0,light:-1});
+ clearTimeout(state.timer);
+ table.className='table echo';
+ table.innerHTML=gems.map(i=>
+  '<button type="button" class="echo-gem" data-play="'+i+'" aria-label="'+names[i]+'" style="--echo-color:'+shades[i]+'">'+
+  '<svg viewBox="-39 -39 78 80" aria-hidden="true">'+stones[i]+'</svg></button>'
+ ).join('')+'<div class="echo-strip"><div class="echo-legend"><b></b><span aria-hidden="true"></span></div>'+
+  '<button type="button" class="echo-start" data-play="show"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2L14 8L3 14Z"/></svg>Показать</button></div>';
+ const buttons=table.querySelectorAll('.echo-gem'),start=table.querySelector('.echo-start');
+ const legend=table.querySelector('.echo-legend b'),progress=table.querySelector('.echo-legend span');
+ const active=()=>!ctx.closed&&state===ctx.echo&&key===keyOf(m)&&!ctx.stale;
+ const owner=p=>ctx.local?(p?'Мята':'Коралл'):(p^m.x)===ctx.side?'Вы':'Друг';
+ function update(){
+  const ready=state.phase==='ready',show=state.phase==='show',add=state.phase==='add';
+  const canType=!lock&&(state.phase==='type'||add);
+  start.hidden=lock||!ready;
+  start.disabled=start.hidden;
+  for(const [i,button] of buttons.entries()){
+   button.disabled=!canType;
+   const good=ready&&report?.expected===i,bad=ready&&report?.actual===i;
+   const lit=show&&state.light===i;
+   const added=ready&&fresh&&report?.added===i;
+   button.className='echo-gem'+(lit?' echo-lit':'')+(good?' echo-good':bad?' echo-bad':added?' echo-added':'');
+   button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':''));
+  }
+  const point=report?owner(report.point)+' +1':'';
+  const status=!report?(wait?'Сейчас ход соперника':'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
+  const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?'Ход друга':plural(n);
+  legend.textContent=ready?idle:show?'Запомните':add?'Добавьте кристалл':'Повторите · '+(state.at+1)+' из '+n;
+  progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>'<i class="'+(i<state.at?'echo-filled':i===state.at&&state.light>=0?'echo-now':'')+'"></i>').join('')+(add?'<strong>+</strong>':'');
+  // В паузе между вспышками сохраняем подпись до следующего кристалла.
+  if(show&&state.light<0&&state.at>0)return;
+  hint.textContent=ctx.stale?'Восстанавливаем соединение':ready?status:
+   show&&state.light>=0?names[state.light]+' · '+(state.at+1)+' из '+n:show?'Смотрите внимательно':add?'Выберите любой из четырёх':'Нажимайте в том же порядке';
+ }
+ // Показ начинается по кнопке, когда телефон уже у следующего игрока.
+ // Время вспышек и незавершённый ввод остаются только на этом устройстве.
+ function flash(){
+  if(!active()||state.phase!=='show')return;
+  if(document.hidden||document.querySelector('dialog[open]')){
+   state.phase='ready';state.at=0;state.light=-1;update();return;
+  }
+  if(state.light>=0){
+   state.light=-1;
+   state.at++;
+   if(state.at===n){state.at=0;state.phase='type';update();buttons[0].focus({preventScroll:true});return}
+   state.timer=setTimeout(flash,190);
+  }else{
+   state.light=m.series[state.at];
+   state.timer=setTimeout(flash,540);
+  }
+  update();
+ }
+ table.onclick=e=>{
+  const button=e.target.closest('button[data-play]');
+  if(!button||button.disabled||lock||!active())return;
+  if(button===start){
+   if(state.phase!=='ready')return;
+   state.phase='show';state.at=0;state.light=-1;update();
+   state.timer=setTimeout(flash,300);return;
+  }
+  if(state.phase!=='type'&&state.phase!=='add')return;
+  const i=Number(button.dataset.play);
+  state.code|=i<<(2*state.at);
+  if(state.phase==='add'||m.series[state.at]!==i||state.at+1===longest){
+   state.phase='sent';play(state.code);return;
+  }
+  if(++state.at===n)state.phase='add';
+  update();
+  // Два одинаковых нажатия подряд тоже дают два отдельных отклика.
+  void button.offsetWidth;
+  button.classList.add('echo-tap');
+ };
+ if(state.phase==='show')state.timer=setTimeout(flash,state.light>=0?540:190);
+ update();
+}

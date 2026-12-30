@@ -15,6 +15,7 @@ export const rule={
 };
 
 const W=360,H=456,TOP=18,RAIL=13,R=12,POST=110,BAT=23,ZONE=78;
+const GAP=BAT+R,EDGE=RAIL+R,END=TOP+R;
 const STEP=1/240,MAX_SHOT=1120,MAX_BAT=1240;
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 function target(b,i,x,y){
@@ -24,9 +25,41 @@ function target(b,i,x,y){
 export function createRink(m){
   const bat=y=>({x:W/2,y,tx:W/2,ty:y,vx:0,vy:0});
   const direction=m.seq?(m.last===0?-1:1):((m.round+m.seed)%2?1:-1);
+  const tilt=((m.seed*41+m.seq*47+m.round*71)%77)-38;
   return {x:W/2,y:H/2,vx:0,vy:0,bats:[bat(H-ZONE),bat(ZONE)],
-    serve:m.seq?1.8:2.4,drop:direction,tilt:((m.seed*41+m.seq*47+m.round*71)%77)-38,
+    serve:m.seq?1.8:2.4,drop:direction,tilt:tilt||direction*7,
     hit:null};
+}
+// Биты сходятся у средней линии. Если шайба зажата, выводим её через
+// ближайшую точку касания обеих бит, вдоль перпендикуляра к линии центров.
+function splitBats(s){
+  const [a,b]=s.bats;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+  if(d>=2*GAP)return;
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  const r=Math.sqrt((GAP+.02)**2-d*d/4);
+  const nx=-dy/d,ny=dx/d;
+  let sign=Math.sign((s.x-x)*nx+(s.y-y)*ny)||Math.sign(s.vx)||s.drop;
+  if(x+sign*r*nx<EDGE||x+sign*r*nx>W-EDGE)sign=-sign;
+  s.x=x+sign*r*nx;s.y=y+sign*r*ny;
+  const speed=sign*Math.max(300,Math.abs(s.vx*nx+s.vy*ny));
+  s.vx=speed*nx;s.vy=speed*ny;
+}
+// В углу направление выброса вдоль борта может упираться в соседний борт.
+// Выбираем свободный выход, чтобы следующий шаг не вернул шайбу в угол.
+function slideAlongRail(s,b,side){
+  const along=side?'y':'x',across=side?'x':'y';
+  const speed=side?'vy':'vx',normal=side?'vx':'vy';
+  const lo=side?END:EDGE,hi=(side?H:W)-lo;
+  const run=Math.sqrt((GAP+.02)**2-(s[across]-b[across])**2);
+  let sign=Math.sign(s[along]-b[along])||(s[along]<(lo+hi)/2?1:-1);
+  const end=b[along]+sign*run;
+  // Между штангой и битой может оставаться щель уже диаметра шайбы.
+  const post=!side&&[POST,W-POST].some(x=>(x-b.x)*sign>0&&Math.abs(x-end)<16);
+  if(end<lo||end>hi||post)sign=-sign;
+  s[along]=b[along]+sign*run;
+  s[speed]=sign*Math.max(300,Math.abs(s[speed]));
+  s[normal]=s[across]<b[across]?55:-55;
 }
 function moveBat(b){
   const dx=b.tx-b.x,dy=b.ty-b.y;
@@ -43,6 +76,9 @@ function contact(s,cx,cy,r,u=0,v=0){
   const rel=(s.vx-u)*nx+(s.vy-v)*ny;
   if(rel<0){
     s.vx-=1.92*rel*nx;s.vy-=1.92*rel*ny;
+    // У строго осевого отскока в узкой щели иначе получается вечный цикл.
+    if(r===BAT&&s.vx===0)s.vx=cx<W/2?-14:14;
+    if(r===BAT&&s.vy===0)s.vy=cy<H/2?14:-14;
     if(rel< -68)s.hit=[s.x,s.y];
   }
 }
@@ -56,31 +92,31 @@ export function stepRink(s){
   }
   s.x+=s.vx*STEP;s.y+=s.vy*STEP;
   for(const b of s.bats)contact(s,b.x,b.y,BAT,b.vx,b.vy);
+  if((s.x-s.bats[0].x)**2+(s.y-s.bats[0].y)**2<GAP**2)splitBats(s);
   for(const gy of [TOP,H-TOP]){
     contact(s,POST,gy,5);
     contact(s,W-POST,gy,5);
   }
   if(s.x<RAIL+R||s.x>W-RAIL-R){
     s.x=clamp(s.x,RAIL+R,W-RAIL-R);
+    if(Math.abs(s.vx)>180)s.hit=[s.x,s.y];
     s.vx=(s.x<W/2?1:-1)*Math.abs(s.vx)*.95;
+    // У горизонтального броска строго по центру нет доступной траектории для отбивания.
+    if(Math.abs(s.vy)<19&&Math.abs(s.y-H/2)<GAP)s.vy=(Math.sign(s.vy)||s.drop)*31;
   }
   if(s.x<=POST||s.x>=W-POST){
     if(s.y<TOP+R||s.y>H-TOP-R){
       s.y=clamp(s.y,TOP+R,H-TOP-R);
+      if(Math.abs(s.vy)>180)s.hit=[s.x,s.y];
       s.vy=(s.y<H/2?1:-1)*Math.abs(s.vy)*.95;
     }
   }else if(s.y<=TOP||s.y>=H-TOP)return s.y<=TOP?0:1;
   // Если бита зажала шайбу у борта, выводим шайбу вдоль стенки.
   for(const b of s.bats){
     const dx=s.x-b.x,dy=s.y-b.y;
-    if(dx*dx+dy*dy>=(BAT+R-1)**2)continue;
-    if(s.x===RAIL+R||s.x===W-RAIL-R){
-      s.vy=(dy?Math.sign(dy):s.y<H/2?1:-1)*Math.max(300,Math.abs(s.vy));
-      s.vx=s.x<W/2?55:-55;
-    }else if(s.y===TOP+R||s.y===H-TOP-R){
-      s.vx=(dx?Math.sign(dx):s.x<W/2?1:-1)*Math.max(300,Math.abs(s.vx));
-      s.vy=s.y<H/2?55:-55;
-    }
+    if(dx*dx+dy*dy>=GAP**2)continue;
+    if(s.x===EDGE||s.x===W-EDGE)slideAlongRail(s,b,true);
+    else if(s.y===END||s.y===H-END)slideAlongRail(s,b,false);
   }
   const speed=Math.hypot(s.vx,s.vy);
   if(!speed){s.vy=s.drop*150}
@@ -94,9 +130,10 @@ export function stepRink(s){
 const red='#ff765d',mint='#4ae8c8',ink='#101d46',gold='#ffd953';
 const circle=(x,y,r,fill,stroke='none',sw=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
 function skater(color) {
-  return circle(0,4,BAT,ink)+circle(0,0,BAT,color,ink,3)
+  const top='url(#ah-'+(color===mint?'jade':'peach')+')';
+  return circle(0,5,BAT,ink)+circle(0,0,BAT,top,ink,3)
     +circle(0,1,16,'none',ink+'5c',2)
-    +circle(0,1,12,ink+'5c')+circle(0,-3,12,color,ink,2.5)
+    +circle(0,1,12,ink+'5c')+circle(0,-3,12,top,ink,2.5)
     +'<path d="M-7 -6Q-5 -11 1 -11 M-16 -9Q-11 -18 -3 -18" stroke="#fff9" stroke-width="3"/>';
 }
 function endZone(c) {
@@ -112,6 +149,9 @@ function endZone(c) {
 }
 const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
+    <radialGradient id="ah-jade" cx=".28" cy=".2" r=".82"><stop stop-color="#9dffe0"/><stop offset=".58" stop-color="${mint}"/><stop offset="1" stop-color="#21bba5"/></radialGradient>
+    <radialGradient id="ah-peach" cx=".28" cy=".2" r=".82"><stop stop-color="#ffc294"/><stop offset=".58" stop-color="${red}"/><stop offset="1" stop-color="#ed4c49"/></radialGradient>
+    <radialGradient id="ah-halo"><stop stop-color="#fff68a"/><stop offset="1" stop-color="#ffdc58" stop-opacity="0"/></radialGradient>
     <linearGradient id="ah-rail" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#6b8bf5"/><stop offset="1" stop-color="#3745aa"/></linearGradient>
     <linearGradient id="ah-mint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#00b5bb" stop-opacity=".36"/><stop offset="1" stop-color="#00b5bb" stop-opacity="0"/></linearGradient>
     <linearGradient id="ah-red" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff635c" stop-opacity=".35"/><stop offset="1" stop-color="#ff635c" stop-opacity="0"/></linearGradient>
@@ -125,16 +165,25 @@ const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/
   <path d="M16 228H344" stroke="#adbafd" stroke-width="2.5" opacity=".7"/>
   ${circle(180,228,49,'#354583','#9eaff6',2.5)+circle(180,228,40,'none','#8092e1',1.5)}
   <path d="M8 126V62M8 149V138M352 330V394M352 307V318" stroke="#95acff" stroke-width="3.5"/>
-  <path d="M163 235l17-23 17 23M163 244l17-23 17 23" stroke="#7186d4" stroke-width="4" opacity=".45"/>
+  <circle class="ah-timer" cx="180" cy="228" r="44" transform="rotate(-90 180 228)" stroke="#ffdf70" stroke-width="4" stroke-dasharray="276.46" visibility="hidden"/>
   <circle class="ah-own" r="29" stroke="#fff" stroke-dasharray="6 6" stroke-width="2" opacity=".8"/>
   <g class="ah-top">${skater(mint)}</g><g class="ah-bottom">${skater(red)}</g>
   <polyline class="ah-trail" stroke="#ffe75c" stroke-opacity=".33" stroke-width="11"/>
+  <polyline class="ah-core" stroke="#fff9b8" stroke-opacity=".8" stroke-width="4"/>
   <g class="ah-puck">
+    ${circle(0,0,24,'url(#ah-halo)')}
     <circle r="14" stroke="#ffe984" stroke-opacity=".6" stroke-width="2"/>
     ${circle(0,3,R+1,ink)+circle(0,0,R,gold,ink,2.5)+circle(0,0,7,'none','#d89122',1.8)}
     <path d="M-7 -6Q-4 -9 1 -9" stroke="#fff" stroke-width="2.7"/>
   </g>
-  <g class="ah-hit" opacity="0">${circle(0,0,20,'none','#fff',3)}</g>
+  <g class="ah-hit" opacity="0">${circle(0,0,20,'none','#fff',3)}
+    <path d="M-25 0h-9M25 0h9M0 -25v-9M0 25v9M-17 17l-5 5M17 17l5 5M-17 -17l-5 -5M17 -17l5 -5" stroke="#ffe596" stroke-width="3"/>
+  </g>
+  <g class="ah-goal" visibility="hidden">
+    <path d="M119 12h122" stroke="white" stroke-width="6"/>
+    <path class="ah-wave" d="M106 18Q180 91 254 18" stroke="white" stroke-width="4"/>
+    <path class="ah-burst" d="M105 29l-15 17M142 39l-5 21M180 44v23M218 39l5 21M255 29l15 17" stroke="#ffdf70" stroke-width="5"/>
+  </g>
 </svg>`;
 
 const put=(el,x,y)=>el.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);
@@ -152,17 +201,16 @@ function syncGuest(a,s,remote,view,latency){
   target(b,remote,a[off],a[off+1]);
   // Компенсация части сетевой задержки с ограничением величины прогноза.
   const steps=Math.round(clamp(latency/2000,0,.09)/STEP);
-  const local=s.bats[1-remote];
   const tmp={...s,bats:s.bats.map(item=>({...item,tx:item.x,ty:item.y}))};
   const other=tmp.bats[remote];
   other.x=other.tx=b.tx;other.y=other.ty=b.ty;
-  tmp.bats[1-remote].x=local.x;tmp.bats[1-remote].y=local.y;
   for(let i=0;i<steps;i++){
     if(stepRink(tmp)>=0)break;
     s.x=tmp.x;s.y=tmp.y;s.vx=tmp.vx;s.vy=tmp.vy;s.serve=tmp.serve;
   }
   const jump=Math.hypot(s.x-px,s.y-py);
   view.dx=jump>85?0:px-s.x;view.dy=jump>85?0:py-s.y;
+  view.cut=jump>85;
   return true;
 }
 
@@ -171,60 +219,92 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   const key=m.round+'/'+m.seq,me=ctx.side^m.x,other=1-me;
   const old=ctx.hockeyState;
   const state=ctx.hockeyState=old?.key===key?old:{
-    key,world:createRink(m),seq:0,rx:0,acked:0,lastTx:old?.lastTx??-Infinity,heard:-Infinity,waitingGoal:false
+    key,world:createRink(m),seq:0,rx:0,acked:0,lastTx:old?.lastTx??-Infinity,heard:-Infinity,waitingGoal:false,
+    sent:new Map(),goalTime:m.seq?performance.now():-Infinity
   };
   const s=state.world;
   const online=ctx.kind==='net',period=1000/(online?10:30),grace=online?1700:850;
   const color=me?mint:red;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement?.classList.contains('still');
   table.className='table hockey';table.onclick=aid.onclick=null;aid.innerHTML='';
-  table.innerHTML=`<button type="button" class="ah-field" aria-label="Управляйте нижней битой пальцем или стрелками">
+  // Сохраняем кнопку под пальцем при голе, чтобы не терять захват указателя.
+  const held=old?.field===table.firstElementChild&&old?.touch;
+  if(!old?.field||old.field!==table.firstElementChild)table.innerHTML=`<button type="button" class="ah-field" aria-label="Управляйте нижней битой пальцем или стрелками">
     ${turf}<span class="ah-status" role="status" hidden></span></button>`;
   const field=table.querySelector('.ah-field'),get=name=>field.querySelector('.ah-'+name);
+  state.field=field;
+  state.touch=held&&!m.finished&&!ctx.stale?held:null;
   const status=get('status'),svg=get('rink'),top=get('top'),bottom=get('bottom'),own=get('own');
-  const puck=get('puck'),trail=get('trail'),hit=get('hit');
+  const puck=get('puck'),trail=get('trail'),core=get('core'),hit=get('hit'),flash=get('goal');
+  const timer=get('timer');
   field.style.setProperty('--ah-color',color);
-  if(me)svg.style.transform='rotate(180deg)';
+  svg.style.transform=me?'rotate(180deg)':'';
+  flash.setAttribute('transform',m.last===1?'rotate(180 180 228)':'');
+  hit.setAttribute('opacity',0);
+  trail.setAttribute('points','');core.setAttribute('points','');
   field.disabled=!!m.finished;
   const view={dx:0,dy:0};
   let active=true,frame=0,lastTime=performance.now(),accumulator=0;
-  let pointer=null,ox=0,oy=0,blink=0,history=[];
+  let blink=0,history=[],lastMessage=null;
   const valid=()=>active&&!ctx.closed&&key===m.round+'/'+m.seq&&field.isConnected;
-  const ready=now=>!ctx.stale&&now-state.heard<grace;
-  const inPlay=()=>valid()&&!m.finished&&!ctx.stale;
+  const ready=now=>!document.hidden&&!ctx.stale&&now-state.heard<grace;
+  const inPlay=()=>valid()&&!m.finished&&!ctx.stale&&!document.hidden;
   const mine=s.bats[me];
+  // После возврата из фона нужен ответ на новый снимок. Задержавшиеся
+  // подтверждения предыдущего соединения не должны оживить бросок.
+  function pause(){
+    state.sent.clear();state.heard=-Infinity;
+    if(ctx.host&&state.waitingGoal)Object.assign(s,createRink(m),{bats:s.bats});
+    state.waitingGoal=false;
+    if(document.hidden||ctx.stale)state.touch=null;
+    accumulator=0;view.dx=view.dy=0;history=[];
+  }
+  function visibility(){
+    if(document.hidden)pause();
+    lastTime=performance.now();
+  }
+  if(document.hidden||ctx.stale)pause();
+  if(state.touch&&old!==state){
+    const b=old.world.bats[me];
+    target(mine,me,b.tx,b.ty);
+  }
   function coords(e){
     const r=field.getBoundingClientRect();
     const x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
     return me?[W-x,H-y]:[x,y];
   }
   function drag(e){
-    if(!inPlay()||e.pointerId!==pointer)return;
+    if(!inPlay()||e.pointerId!==state.touch?.id)return;
     const [x,y]=coords(e);
-    target(mine,me,x+ox,y+oy);
+    target(mine,me,x+state.touch.ox,y+state.touch.oy);
   }
   field.onpointerdown=e=>{
-    if(!inPlay()||e.isPrimary===false||e.button!==0||pointer!==null)return;
-    pointer=e.pointerId;
+    if(!inPlay()||e.isPrimary===false||e.button!==0||state.touch)return;
     const [x,y]=coords(e);
     const near=Math.hypot(mine.x-x,mine.y-y)<38;
-    ox=near?mine.x-x:0;oy=near?mine.y-y:0;
-    field.setPointerCapture?.(pointer);drag(e);
+    const offset=e.pointerType==='touch'?(me?18:-18):0;
+    state.touch={id:e.pointerId,ox:near?mine.x-x:0,oy:near?mine.y-y:offset};
+    field.setPointerCapture?.(e.pointerId);drag(e);
   };
   field.onpointermove=drag;
-  field.onpointerup=e=>{drag(e);if(pointer===e.pointerId)pointer=null};
-  field.onlostpointercapture=field.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null};
+  const release=e=>{if(state.touch?.id===e.pointerId)state.touch=null};
+  field.onpointerup=e=>{drag(e);release(e)};
+  field.onlostpointercapture=field.onpointercancel=release;
   field.onkeydown=e=>{
     if(!inPlay())return;
     const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
     if(delta){e.preventDefault();const step=me?-19:19;target(mine,me,mine.tx+step*delta[0],mine.ty+step*delta[1])}
   };
   ctx.hockeyReceive=packet=>{
-    if(!valid()||m.finished||!packet||packet.r!==m.round||packet.n!==m.seq)return;
+    if(!inPlay()||!packet||packet.r!==m.round||packet.n!==m.seq)return;
     const {a,s:serial,ack}=packet;
     if(!Number.isSafeInteger(serial)||serial<=state.rx||!Array.isArray(a)||
-       !Number.isSafeInteger(ack)||ack<0||ack>state.seq||
+       !Number.isSafeInteger(ack)||ack<state.acked||ack>state.seq||
        a.length!==(ctx.host?2:9)||!a.every(Number.isFinite))return;
+    const now=performance.now();
+    if(Number.isFinite(state.heard)&&!ready(now))pause();
+    const fresh=ack>state.acked&&state.sent.has(ack)&&now-state.sent.get(ack)<grace;
+    if(!fresh&&!ready(now)){state.rx=serial;return}
     if(ctx.host)target(s.bats[other],other,a[0],a[1]);
     else{
       if(!syncGuest(a,s,other,view,ctx.rtt||0))return;
@@ -232,21 +312,30 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     }
     state.rx=serial;
     // При одностороннем обрыве пакеты могут приходить, но подтверждения перестают расти.
-    if(ack>state.acked){
+    if(fresh){
       state.acked=ack;
-      state.heard=performance.now();
+      state.heard=now;
     }
   };
   function draw(now,dt){
     const canPlay=ready(now);
+    const scored=now-state.goalTime<840;
+    const tally=m.score[me]+' : '+m.score[other];
     let message='';
     if(!m.finished){
-      if(!canPlay)message=ctx.stale||state.rx?'Пауза · ждём связь':'Ждём соперника';
-      else if(s.serve>1.15&&m.seq)message=m.last===me?'Ваш гол!':'Гол соперника';
+      if(scored&&!ctx.stale)message=(m.last===me?'Ваш гол!  ':'Гол друга  ')+tally;
+      else if(!canPlay)message=ctx.stale||state.rx?'Пауза · ждём связь':'Ждём соперника';
       else if(s.serve>0)message='Подача · '+Math.ceil(s.serve);
-    }else message=m.winner===ctx.side?'Победа!':'Игра окончена';
-    status.hidden=!message;
-    if(status.textContent!==message)status.textContent=message;
+    }else message=(m.winner===ctx.side?'Победа!  ':'Итог  ')+tally;
+    if(lastMessage!==message){
+      lastMessage=message;
+      flash.setAttribute('visibility',scored&&!reduce?'visible':'hidden');
+      timer.setAttribute('visibility',s.serve&&canPlay&&!m.finished&&!reduce?'visible':'hidden');
+      status.setAttribute('data-scored',scored||m.finished?'yes':'no');
+      status.hidden=!message;
+      status.textContent=message;
+    }
+    if(s.serve&&canPlay&&!reduce)timer.setAttribute('stroke-dashoffset',q(276.46*(1-s.serve/(m.seq?1.8:2.4))));
     const f=Math.exp(-dt*36);
     view.dx*=f;view.dy*=f;
     const x=s.x+view.dx,y=s.y+view.dy;
@@ -259,18 +348,31 @@ export function render({m,ctx,table,aid,hint,send,goal}){
       const frac=(now-blink)/160;
       hit.setAttribute('opacity',blink&&frac<1?1-frac:0);
       if(blink&&frac<1)hit.firstElementChild.setAttribute('r',15+24*frac);
+      if(view.cut){history=[];view.cut=false}
       if(!s.serve&&canPlay&&!m.finished)history.push([now,x,y]);
-      history=history.filter(p=>now-p[0]<65);
-      trail.setAttribute('points',history.map(p=>q(p[1])+','+q(p[2])).join(' '));
+      history=history.filter(p=>now-p[0]<82);
+      const points=history.map(p=>q(p[1])+','+q(p[2]));
+      trail.setAttribute('points',points.join(' '));
+      core.setAttribute('points',points.slice(-Math.ceil(points.length*.62)).join(' '));
     }
   }
   function tick(now){
     if(!valid()||m.finished)return;
     const dt=clamp((now-lastTime)/1000,0,.07);
     lastTime=now;
+    if(Number.isFinite(state.heard)&&!ready(now))pause();
+    // Засчитываем гол, когда гость получил снимок пересечения линии.
+    // Если связь пропала раньше, возвращаем шайбу в центр без изменения счёта.
+    if(ctx.host&&state.waitingGoal){
+      const {serial,scorer,expires}=state.waitingGoal;
+      if(now>=expires||ctx.stale||document.hidden)pause();
+      else if(state.acked>=serial){goal(scorer);return}
+    }
     if(!document.hidden&&!ctx.stale&&now-state.lastTx>=period){
       state.lastTx=now;
-      send({r:m.round,n:m.seq,s:++state.seq,ack:state.rx,a:ctx.host?snapshot(s):[q(mine.tx),q(mine.ty)]});
+      state.sent.set(++state.seq,now);
+      state.sent.delete(state.seq-Math.ceil(grace/period)-1);
+      send({r:m.round,n:m.seq,s:state.seq,ack:state.rx,a:ctx.host?snapshot(s):[q(mine.tx),q(mine.ty)]});
       if(!valid())return;
     }
     if(!document.hidden&&ready(now)&&!state.waitingGoal){
@@ -279,8 +381,7 @@ export function render({m,ctx,table,aid,hint,send,goal}){
         accumulator-=STEP;
         const scorer=stepRink(s);
         if(scorer>=0){
-          state.waitingGoal=true;
-          if(ctx.host){goal(scorer);return}
+          state.waitingGoal=ctx.host?{serial:state.seq+1,scorer,expires:state.heard+grace}:true;
           break;
         }
       }
@@ -291,11 +392,15 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   ctx.hockeyStop=()=>{
     active=false;
     cancelAnimationFrame(frame);
+    document.removeEventListener?.('visibilitychange',visibility);
     ctx.hockeyReceive=null;
   };
   hint.textContent=m.finished?'':'Ведите нижнюю биту пальцем';
   draw(performance.now(),0);
-  if(!m.finished)frame=requestAnimationFrame(tick);
+  if(!m.finished){
+    document.addEventListener?.('visibilitychange',visibility);
+    frame=requestAnimationFrame(tick);
+  }
 }
 
 

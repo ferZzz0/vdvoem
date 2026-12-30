@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Match, register } from '../board.js';
 import { info, rules } from '../extra.js';
+import { render } from '../more-ui.js';
 
 const titles = Object.keys(rules);
 assert.equal(titles.length, 18);
@@ -20,6 +21,20 @@ function play(id, moves = []) {
   for (const i of moves) step(m, i);
   return m;
 }
+function screen(m,ctx={}) {
+  const table={classList:{add(){}},style:{setProperty(){}}},aid={},hint={};
+  ctx={local:true,sel:null,mode:0,...ctx};
+  const wait=!ctx.local&&ctx.side!==m.next;
+  const redraw=()=>render({m,ctx,table,aid,hint,wait,lock:m.finished||wait,redraw,play:i=>{step(m,i);ctx.sel=null;redraw()}});
+  redraw();
+  const button=i=>(table.innerHTML+aid.innerHTML).match(/<button[^>]+>/g)?.find(b=>b.includes('data-play="'+i+'"'));
+  const click=i=>{
+    const el=button(i);
+    assert.ok(el&&!el.includes('disabled'),m.id+' '+i+' '+hint.textContent);
+    table.onclick({target:{closest:()=>({dataset:{play:String(i)}})}});
+  };
+  return {table,aid,hint,button,click};
+}
 
 function chess(moves) {
   const m = play('chess');
@@ -32,13 +47,25 @@ function chess(moves) {
   return m;
 }
 assert.equal(chess('f2f3 e7e5 g2g4 d8h4').winner, 1);
+assert.equal(screen(chess('f2f3 e7e5 g2g4 d8h4')).hint.textContent,'Мат');
+const castle=screen(chess('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6'));
+castle.click(60);
+assert.match(castle.button(62),/castle/);
+const take=screen(chess('e2e4 a7a6 e4e5 d7d5'));
+take.click(28);
+assert.match(take.button(19),/victim/);
+const reverse=screen(play('chess'),{local:false,side:1});
+assert.match(reverse.table.innerHTML,/^<button[^>]*data-play="63"[^>]*disabled/);
 assert.deepEqual(chess('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 e1g1').board.slice(60), ['', 'R', 'K', '']);
 const ep = chess('e2e4 a7a6 e4e5 d7d5 e5d6');
 assert.equal(ep.board[19], 'P');
 assert.equal(ep.board[27], '');
 const promotion = chess('a2a4 b7b5 a4b5 a7a6 b5a6 h7h6 a6a7 h6h5');
 assert.deepEqual(promotion.moves.filter(v => v.from === 'a7' && v.to === 'b8').map(v => v.promotion).sort(), ['b','n','q','r']);
-step(promotion, promotion.moves.findIndex(v => v.promotion === 'n' && v.to === 'b8'));
+const dialog=screen(promotion);
+dialog.click(8);dialog.click(1);
+assert.equal(dialog.aid.innerHTML.match(/data-play="promotion/g).length,4);
+dialog.click('promotion'+promotion.moves.findIndex(v => v.promotion === 'n' && v.to === 'b8'));
 assert.equal(promotion.board[1], 'N');
 const repeat = chess('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8');
 assert.ok(repeat.finished && repeat.winner === null);
@@ -47,6 +74,18 @@ const fleet = play('fleet');
 for (let i=0;i<36;i++) if (fleet.ships[1][i] === 1) step(fleet, i);
 assert.equal(fleet.winner, 0);
 assert.deepEqual(fleet.score, [9, 0]);
+assert.equal(fleet.sunk[0].length,9);
+for(const side of [0,1])assert.ok(fleet.apply({type:'again',round:0},side));
+assert.deepEqual(fleet.lastShot,[-1,-1]);
+const target=fleet.fleets[1][0];
+step(fleet,target[0]);step(fleet,target[1]);
+assert.match(fleet.report,/Попадание/);
+step(fleet,target[2]);
+assert.match(fleet.report,/Потоплен/);
+for(const ship of fleet.fleets[1].slice(1))for(const i of ship)step(fleet,i);
+assert.equal(fleet.winner,1);
+assert.equal(screen(fleet).table.innerHTML.match(/blast sunk/g).length,9);
+assert.equal(screen(fleet,{local:false,side:0}).table.innerHTML.match(/blast/g),null);
 
 const twenty = play('twenty');
 twenty.hands = [[0, 13], [12, 25]];
@@ -71,6 +110,17 @@ lock.deck = [0]; lock.chain = [[6,6]]; lock.hands = [[2], [5]];
 assert.deepEqual(lock.legal(), [56]);
 step(lock, 56);
 assert.equal(lock.winner, 0);
+assert.match(screen(lock).hint.textContent,/Рыба/);
+const draw=play('domino');
+draw.deck=[8,4];draw.chain=[[1,2]];draw.hands=[[0],[3]];
+const hand=screen(draw);
+hand.click('show');hand.click(56);
+assert.ok(!hand.button('show')&&hand.button('b4'));
+hand.click('b4');
+assert.match(hand.aid.innerHTML,/Влево · 1/);
+assert.match(hand.aid.innerHTML,/Вправо · 2/);
+hand.click(32);
+assert.ok(hand.button('show')&&!hand.button('b3'));
 
 const pig = play('pig');
 pig.dice = () => 5;
@@ -84,6 +134,7 @@ pig.score[1] = 48;
 pig.dice = () => 1;
 step(pig, 0);assert.ok(!pig.finished);
 step(pig, 1);assert.equal(pig.winner, 1);
+assert.equal(pig.die,0);
 
 for (const a of [0,1,2]) for (const b of [0,1,2]) {
   const rps = play('rps', [a,b]);
@@ -101,6 +152,7 @@ flood.paint.fill(4); flood.paint[42] = 0; flood.paint[6] = 1;
 for (const i of [43, 44, 37, 31]) flood.paint[i] = 2;
 step(flood, 2);
 assert.equal(flood.score[0], 4);
+assert.deepEqual(flood.changed.slice().sort(),[37,43,44]);
 assert.equal(flood.board[31], -1, 'По диагонали территория не растёт');
 assert.deepEqual(flood.legal(), [0,3,4,5]);
 
@@ -210,6 +262,7 @@ for (const id of titles) {
         moves++;
       }
       games++;
+      assert.ok(screen(m).hint.textContent.length>0,id);
       for(const match of [m,twin]) {
         assert.deepEqual(match.legal(),[]);
         assert.equal(match.apply({type:'move',cell:0,round,seq:match.seq},match.next),false);

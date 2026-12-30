@@ -1,3 +1,6 @@
+import * as device from './personal.js';
+import {catalog,showDetails,setupCatalog} from './lounge.js';
+import {bindSettings} from './settings.js';
 import {Nearby, Online, readTicket, roomFormat, LOCAL_FAIL, CLOUD_FAIL} from './links.js';
 import {renderCode, scanPhoto, scanCamera} from './scan.js';
 import {Match,ids,games,course} from './board.js';
@@ -11,28 +14,7 @@ const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
 const modal=$('modal');
 let mode='near', current=null, stopCamera=null, noteTimer, unread=0;
-let chosen='run',filter='Все',catalogScroll=0,query='';
-const normalized=text=>text.trim().toLowerCase().replaceAll('ё','е');
-const highlights=['run','durak','hockey','chess','fleet','four','xo'];
-const catalogIds=[...highlights,...ids.filter(id=>!highlights.includes(id))];
-const clock='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-function filteredGames(){
-  return catalogIds.filter(g=>(filter==='Все'||games[g][1]===filter)&&normalized(games[g][0]).includes(query));
-}
-function catalog(){
-  const featured=filter==='Все'&&!query;
-  $('feature').innerHTML=!featured?'':`<button data-game="run" class="run-hero" aria-label="Играть в Коридор">
-      <span class="banner-copy"><strong>Коридор</strong><span>Поставьте стены и обгоните соперника.</span>
-      <span class="play-hero"><svg viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></svg>Играть</span></span>
-      ${cover('run')}</button>`;
-  $('filters').innerHTML=['Все','Быстрые','Карты','Аркады','Тактика','На память'].map(v=>`<button data-type="${v}" aria-pressed="${filter===v}">${v}</button>`).join('');
-  $('amount').textContent=filteredGames().length;
-  $('random').disabled=filteredGames().length===0;
-  $('no-results').hidden=!$('random').disabled;
-  $('shelf').innerHTML=filteredGames().filter(g=>!featured||g!=='run').map((g,i)=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]};--order:${i}">
-    <span class="cover-img">${cover(g)}</span><strong>${games[g][0]}</strong>
-    <span class="minutes">${clock}${games[g][2]}</span></button>`).join('');
-}
+let chosen='run',catalogScroll=0;
 function selectTitle(id){
   chosen=id;
   $('single').hidden=$('paper').hidden=id==='hockey';
@@ -40,6 +22,7 @@ function selectTitle(id){
   $('poster').style.setProperty('--tile',colors[id]);
   $('game-title').textContent=games[id][0];
   $('subtitle').textContent=games[id][3];
+  showDetails(id);
 }
 function lobby(id){
   catalogScroll=window.scrollY;
@@ -47,25 +30,19 @@ function lobby(id){
   if(id==='hockey')choose('net');
   screen('home');
 }
-$('search-games').oninput=e=>{query=normalized(e.target.value);filter='Все';catalog()};
-$('search-toggle').onclick=()=>{
-  const el=$('search-games');
-  el.hidden=!el.hidden;
-  $('search-toggle').setAttribute('aria-expanded',String(!el.hidden));
-  if(!el.hidden)el.focus();else{query=el.value='';catalog()}
-};
-$('library').onclick=e=>{
-  const btn=e.target.closest('button');
-  if(!btn)return;
-  if(btn.dataset.game)lobby(btn.dataset.game);
-  else if(btn.dataset.type){filter=btn.dataset.type;catalog();window.scrollTo(0,0);}
-  else if(btn.id==='random'){
-    const options=filteredGames();
-    lobby(options[Math.floor(Math.random()*options.length)]);
+function resume(id){
+  const m=device.restore(id);
+  if(!m){
+    showDialog('Не удалось продолжить',`<p>Сохранение не подходит к текущей версии игры. Можно начать новую партию или удалить сохранение в настройках.</p>`);
+    return;
   }
-};
-$('fast').onclick=()=>{choose('net');begin('net',false)};
-$('all').onclick=()=>{screen('library');window.scrollTo(0,catalogScroll)};
+  if(!$('library').hidden)catalogScroll=window.scrollY;
+  selectTitle(id);
+  begin('single',true,'',m);
+}
+setupCatalog({lobby,resume,notify,chosen:()=>chosen});
+$('fast').onclick=()=>{catalogScroll=window.scrollY;choose('net');begin('net',false)};
+$('all').onclick=()=>{catalog();screen('library');window.scrollTo(0,catalogScroll)};
 $('rules').onclick=()=>rules(chosen);
 $('match-help').onclick=()=>rules(chosen);
 function rules(id){
@@ -92,7 +69,15 @@ function choose(value) {
 $('near').onclick=()=>choose('near');
 $('paper').onclick=()=>choose('paper');
 $('net').onclick=()=>choose('net');
-$('single').onclick=()=>begin('single',true);
+$('single').onclick=()=>{
+  if(!device.saved(chosen)){begin('single',true);return}
+  showDialog('Начать заново?',`
+    <p>Первый ход заменит сохранённую партию «${games[chosen][0]}» на этом устройстве.</p>
+    <button class="btn primary" id="keep-playing">Продолжить партию</button>
+    <button class="btn" id="fresh-start">Начать заново</button>`);
+  $('keep-playing').onclick=()=>resume(chosen);
+  $('fresh-start').onclick=()=>begin('single',true);
+};
 $('host').onclick=()=>begin(mode,true);
 $('join').onclick=()=>begin(mode,false);
 $('cancel').onclick=()=>home();
@@ -117,7 +102,7 @@ function notify(text) {
 }
 function help() {
   showDialog('Как играть',`
-    <p>В пошаговых играх создатель ходит первым. В «Аэрохоккее» оба игрока управляют битами одновременно. Для него нужны два устройства и режим «Онлайн» или «Рядом».</p>
+    <p>В большинстве игр создатель ходит первым. В «Аэрохоккее» оба игрока управляют битами одновременно. Для него нужны два устройства и режим «Онлайн» или «Рядом».</p>
     <p><b>Рядом.</b> Подключитесь к одной сети Wi-Fi. Первый игрок создаёт игру. Второй нажимает «Присоединиться» и сканирует код первого. Затем первый сканирует ответный код. Для сканирования нужна камера.</p>
     <p>Если один из iPhone раздаёт Wi-Fi, Safari может не установить прямую связь. В таком случае попробуйте режим «По QR».</p>
     <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» в той же игре и сканирует код хода или вводит цифры. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
@@ -136,7 +121,8 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.2.0';
+const RELEASE='2.3.0';
+bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
   if(!updatePending||reloading||document.hidden)return;
@@ -297,6 +283,7 @@ function clear() {
 }
 function home(nextMode=mode) {
   clear();
+  showDetails(chosen);
   choose(nextMode);
   screen('home');
 }
@@ -321,9 +308,9 @@ function deadline(ctx,ms,message) {
   clearTimeout(ctx.deadline);
   ctx.deadline=setTimeout(()=>fail(ctx,message),ms);
 }
-function begin(kind,host,invite='') {
+function begin(kind,host,invite='',restored=null) {
   clear();
-  const ctx=current={kind,host,invite,side:host?0:1,local:kind==='single',match:new Match(chosen,10+crypto.getRandomValues(new Uint8Array(1))[0]%90),
+  const ctx=current={kind,host,invite,side:host?0:1,local:kind==='single',match:restored||new Match(chosen,10+crypto.getRandomValues(new Uint8Array(1))[0]%90),
     messages:[],playing:false,queue:[],outOrder:0,inOrder:0};
   if (ctx.local) { play(ctx); return; }
   if (kind==='paper') {
@@ -664,6 +651,7 @@ $('meter').onclick=()=>{
 function play(ctx) {
   clearTimeout(ctx.deadline);
   ctx.playing=true;
+  device.visit(ctx.match.id);
   stopScan();
   $('step').replaceChildren();
   $('meter').hidden=$('talk').hidden=ctx.local || !!ctx.paper;
@@ -693,9 +681,15 @@ function move(ctx,i) {
 function paint(ctx) {
   const m=ctx.match,id=m.id;
   const changed=ctx.key!==m.round+'/'+m.seq;
+  if(changed){
+    if(ctx.local)ctx.saved=m.seq>0&&device.saveLocal(m);
+    if(ctx.key!==undefined&&m.seq)device.feedback(m.finished?'result':id==='hockey'?'goal':'move');
+    if(m.finished)device.complete(ctx);
+  }
   const active=m.finished?(m.winner===null?-1:m.winner^m.x):id==='hockey'?-1:m.turn;
   $('game').dataset.active=String(active);
   $('game').classList.toggle('finished',m.finished);
+  $('game').dataset.title=id;
   const labels=id==='xo'?['Крестики','Нолики']:id==='chess'?['Белые','Чёрные']:['Коралл','Мята'];
   for(const side of [0,1]){
     const me=ctx.side===(side^m.x);
@@ -707,8 +701,9 @@ function paint(ctx) {
       ['boxes','pairs','kalah','draughts','flip'].includes(id)?({boxes:'Квадраты',pairs:'Пары',draughts:'Шашки',kalah:'Камни',flip:'Фишки'})[id]+' '+m.score[side]:'';
     extra.hidden=!extra.textContent;
   }
-  $('px').textContent=m.wins[m.x];
-  $('po').textContent=m.wins[1-m.x];
+  $('px').textContent=id==='hockey'?m.score[0]:m.wins[m.x];
+  $('po').textContent=id==='hockey'?m.score[1]:m.wins[1-m.x];
+  $('px').parentElement.setAttribute('aria-label',(id==='hockey'?'Голы':'Победы в серии')+' '+$('px').textContent+' — '+$('po').textContent);
   $('round').textContent='Раунд '+(m.round+1);
   let title;
   if(m.finished) {
@@ -716,13 +711,13 @@ function paint(ctx) {
     else if(ctx.local) title=id==='xo'?labels[m.winner^m.x]+' победили!':'Победа · '+labels[m.winner^m.x];
     else title=m.winner===ctx.side?'Вы выиграли!':'Друг выиграл!';
   } else if (ctx.stale) title='Ждём связи…';
-  else if(id==='hockey')title='До 5 голов';
+  else if(id==='hockey')title=m.round?'До 5 голов · Серия '+m.wins[m.x]+' : '+m.wins[1-m.x]:'До 5 голов';
   else if(ctx.local)title=id==='xo'?(m.turn?'Ход ноликов':'Ход крестиков'):'Ход · '+labels[m.turn];
   else title=m.next===ctx.side?'Ваш ход':'Ход друга';
   $('turn').textContent=title;
   $('turn').classList.toggle('done',m.finished);
   if(!m.seq)$('arena').querySelectorAll('.prize').forEach(el=>el.remove());
-  if(changed&&m.seq&&$('arena').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(changed&&m.seq&&device.option('still')!=='yes'&&$('arena').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     $('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
     if(m.finished&&m.winner!==null&&(ctx.local||m.winner===ctx.side)){
       const el=$(active?'po':'px');
@@ -762,8 +757,12 @@ $('again').onclick=()=>{
   paint(ctx);
 };
 $('leave').onclick=()=>{
+  const ctx=current;
+  const note=ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
+    ctx.match.finished?'Результат записан. Вы можете остаться и сыграть ещё раз.':
+    ctx.local?'Незавершённая партия не сохранится.':'Соединение с другом закроется. Продолжить эту партию не получится.';
   showDialog('Выйти из игры?',`
-    <p>Текущая партия и счёт не сохранятся.</p>
+    <p>${note}</p>
     <button class="btn primary" id="stay">Остаться</button>
     <button class="btn" id="quit">Выйти в меню</button>`);
   $('stay').onclick=()=>modal.close();
@@ -777,6 +776,7 @@ function pushChat(ctx,body,my) {
   if(ctx.messages.length>40) ctx.messages.shift();
   if(modal.open && $('messages')) drawChat(ctx);
   else if(!my) {
+    device.feedback('chat');
     $('badge').hidden=false;
     $('badge').textContent=String(++unread);
     notify('Получено сообщение');
@@ -800,11 +800,17 @@ $('talk').onclick=()=>{
   $('badge').hidden=true;
   showDialog('Сообщения',`
     <ul id="messages" role="log" aria-live="polite"></ul>
+    <div class="reactions" aria-label="Быстрые сообщения">${['👍','👏','😅','🔥','🤝'].map(r=>`<button aria-label="Отправить ${r}">${r}</button>`).join('')}</div>
     <form id="chat-form">
       <input id="chat-input" aria-label="Сообщение" maxlength="160" placeholder="Написать другу" autocomplete="off" required>
       <button class="btn primary" aria-label="Отправить">${icon('send')}</button>
     </form>`);
   drawChat(ctx);
+  for(const btn of $('dialogbody').querySelectorAll('.reactions button'))btn.onclick=()=>{
+    if(ctx!==current)return;
+    const body=btn.textContent;
+    if(send(ctx,{type:'text',body}))pushChat(ctx,body,true);
+  };
   $('chat-form').onsubmit=e=>{
     e.preventDefault();
     const text=$('chat-input').value.trim();

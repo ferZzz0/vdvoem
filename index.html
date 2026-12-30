@@ -4,11 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#eff5ff">
+  <script>
+    try {
+      const style=localStorage.getItem('vd.theme');
+      if(style==='night'||(style!=='day'&&matchMedia('(prefers-color-scheme: dark)').matches)){
+        document.documentElement.dataset.theme='night';
+        document.querySelector('meta[name=theme-color]').content='#101832';
+      }
+    }catch{}
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Вдвоём">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="30 игр для двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
+  <meta name="description" content="50 игр для двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
   <title>Вдвоём · Игры для двоих</title>
   <link rel="icon" href="./assets/app-192.png">
   <link rel="apple-touch-icon" href="./assets/app-180.png">
@@ -18,10 +27,32 @@
   <link rel="stylesheet" href="./extra.css">
   <link rel="stylesheet" href="./durak.css">
   <link rel="stylesheet" href="./hockey.css">
+  <link rel="stylesheet" href="./lounge.css">
+  <link rel="stylesheet" href="./boards-polish.css">
+  <link rel="stylesheet" href="./collection.css">
+  <link rel="stylesheet" href="./arcades.css">
+  <link rel="stylesheet" href="./tactics.css">
+  <link rel="stylesheet" href="./puzzles.css">
+  <link rel="stylesheet" href="./tricks.css">
+  <link rel="stylesheet" href="./golf.css">
+  <link rel="stylesheet" href="./pipes.css">
+  <link rel="stylesheet" href="./treasure.css">
+  <link rel="stylesheet" href="./corners.css">
+  <link rel="stylesheet" href="./dice.css">
+  <link rel="stylesheet" href="./minigo.css">
+  <link rel="stylesheet" href="./echo.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C9 18 2 14 2 8.6 2 3.2 8.2 1 12 6c3.8-5 10-2.8 10 2.6C22 14 15 18 12 21Z"/></symbol>
+    <symbol id="i-recent" viewBox="0 0 24 24"><path d="M2.5 4v5h5M3 9a9.3 9.3 0 1 1 0 6M12 7v5l3 2"/></symbol>
+    <symbol id="i-options" viewBox="0 0 24 24"><path d="M2 7h3m6 0h11M2 17h11m6 0h3"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 1 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/></symbol>
+    <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0q3 3 0 6m3-10q6 7 0 14"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5.5 12q6.5-6 13 0M9 16q3-3 6 0"/><circle cx="12" cy="19.3" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-earth" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M3 12h18M12 2.5c-5.3 5.3-5.3 13.7 0 19 5.3-5.3 5.3-13.7 0-19Z"/></symbol>
     <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
@@ -43,30 +74,35 @@
   <div id="shell">
     <header>
       <div class="brand"><img src="./assets/app-180.png" alt="" width="37" height="37">Вдвоём</div>
-      <div class="top-tools"><button class="link enter-fast" id="fast"><svg><use href="#i-enter"/></svg>По приглашению</button>
+      <div class="top-tools"><button class="link enter-fast" id="fast" aria-label="Войти по приглашению"><svg><use href="#i-enter"/></svg>По коду</button>
+      <button class="link utility" id="preferences" aria-label="Настройки и статистика"><svg><use href="#i-options"/></svg></button>
       <button class="round" id="help" aria-label="Как играть">?</button></div>
     </header>
     <main>
       <section id="library" class="view">
         <h1 class="visually-hidden">Игры для двоих</h1>
         <div id="feature"></div>
-        <div class="catalog-head"><h2>Все игры <span id="amount">30</span></h2>
+        <div id="resume-strip" hidden></div>
+        <div class="catalog-head"><h2><span id="catalog-title">Все игры</span> <span id="amount" aria-live="polite">50</span></h2>
+        <button id="loved" class="link utility" aria-label="Избранное" title="Избранное" aria-pressed="false"><svg><use href="#i-heart"/></svg></button>
+        <button id="recent" class="link utility" aria-label="Недавние игры" title="Недавние игры" aria-pressed="false"><svg><use href="#i-recent"/></svg></button>
         <button id="search-toggle" class="link" aria-label="Найти игру" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
-        <button class="link" id="random"><svg viewBox="0 0 24 24"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 4-4h3m-3-3 3 3-3 3"/></svg>Случайная</button></div>
-        <nav id="filters" aria-label="Подборки"></nav>
+        <button class="link" id="random" aria-label="Случайная игра" title="Случайная игра"><svg viewBox="0 0 24 24"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 4-4h3m-3-3 3 3-3 3"/></svg><span>Случайная</span></button></div>
         <input type="search" id="search-games" placeholder="Найти игру" aria-label="Поиск игр" autocomplete="off" hidden>
-        <p id="no-results" hidden>Ничего не нашли. Попробуйте другое название.</p>
+        <nav id="filters" aria-label="Подборки"></nav>
+        <div id="no-results" hidden><p></p><button id="reset-filter" class="link">Показать все игры</button></div>
         <div id="shelf"></div>
       </section>
       <section id="home" class="view" hidden>
         <div class="hero">
-          <button id="all" class="link"><svg><use href="#i-back"/></svg>Все игры</button>
+          <div class="hero-tools"><button id="all" class="link"><svg><use href="#i-back"/></svg>Все игры</button><span id="game-time"></span><button id="favorite" class="link utility" aria-pressed="false" aria-label="Добавить в избранное"><svg><use href="#i-heart"/></svg></button></div>
           <div class="poster" id="poster"></div>
           <h1 id="game-title"></h1>
           <p id="subtitle"></p>
           <button id="rules" class="link">Правила игры</button>
         </div>
         <div class="choices">
+          <button id="resume" class="btn" hidden></button>
           <div class="switch" role="group" aria-label="Способ подключения">
             <button id="near" aria-pressed="true"><svg><use href="#i-wifi"/></svg>Рядом</button>
             <button id="paper" aria-pressed="false"><svg><use href="#i-qr"/></svg>По QR</button>
@@ -75,7 +111,7 @@
           <p id="intro"></p>
           <button class="btn primary" id="host"><svg><use href="#i-add"/></svg>Создать игру</button>
           <button class="btn" id="join"><svg><use id="join-icon" href="#i-qr"/></svg><span>Присоединиться</span></button>
-          <button class="link" id="single"><svg><use href="#i-phone"/></svg>На одном экране</button>
+          <button class="link" id="single"><svg><use href="#i-phone"/></svg><span>На одном экране</span></button>
         </div>
       </section>
       <section id="setup" class="view narrow" hidden>

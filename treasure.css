@@ -1,0 +1,86 @@
+#game[data-title=treasure] #playing{line-height:1.13;text-wrap:balance}
+#arena #board.table.treasure{
+ --n:5;--ink:#162653;--rim:clamp(4px,min(2cqw,2cqh),10px);
+ --tr-edge:clamp(1.5px,min(.65cqw,.65cqh),3px);
+ --tr-small:clamp(10px,min(3.55cqw,3.55cqh),16px);
+ padding:var(--rim);gap:0;overflow:hidden;border-radius:6.5%;border:2.5px solid var(--ink);
+ box-shadow:0 4px var(--ink),inset 0 3px #fff6,inset 0 0 0 6px #b1faff30;
+ background:
+  radial-gradient(ellipse at 98% 20%,#2c76be88,transparent 58%),
+  radial-gradient(ellipse at 3% 92%,#1955a899,transparent 54%),
+  linear-gradient(155deg,#43cdd0,#117ab2);
+ color:var(--ink);
+}
+@supports(width:1cqh){
+ #arena #board.table.treasure{--limit:calc(100cqh - 8px)}
+}
+:root[data-theme=night] #arena #board.table.treasure{border-color:#101d44;box-shadow:0 4px #0e1731,0 0 0 1px #99cef444,inset 0 3px #fff6,inset 0 0 0 6px #b1faff30}
+#board.treasure .tr-map{
+ position:absolute;inset:var(--rim);width:calc(100% - var(--rim) * 2);height:calc(100% - var(--rim) * 2);
+ pointer-events:none;filter:drop-shadow(0 1px 1.5px #0e4072);
+}
+#board.treasure .tr-tile{
+ width:100%;height:100%;border-radius:29%;font:800 var(--tr-small)/1 Manrope,sans-serif;
+ color:var(--ink);opacity:1;overflow:visible;appearance:none;-webkit-appearance:none;
+}
+#board.treasure .tr-tile>*{pointer-events:none}
+#board.treasure .tr-tile:before{
+ content:'';position:absolute;inset:7% 7% 10%;border-radius:31% 25% 28% 22%;
+ box-shadow:0 2px #aa814f,0 4px #103d636b,inset 0 1.5px #fffa;
+ background:linear-gradient(145deg,#ffe6ab,#eab977);
+}
+#board.treasure .tr-tile:nth-child(3n):before{border-radius:24% 31% 22% 30%}
+#board.treasure .tr-water:before{
+ inset:25% 40% auto 20%;height:6%;border-radius:50%;background:#c9ffff87;
+ box-shadow:.8em .4em #c9ffff55,1.3em 1.6em #c9ffff38;
+}
+#board.treasure .tr-water:nth-child(2n):before{transform:rotate(180deg);top:73%;left:46%}
+#board.treasure .tr-tile svg{position:relative;width:65%;height:65%}
+#board.treasure .tr-prize svg{top:-8%}
+#board.treasure .tr-prize:disabled svg{opacity:.79}
+#board.treasure .tr-tile b{
+ position:absolute;bottom:7%;right:5%;padding:.08em .27em .14em;
+ color:#fff9ce;background:#6c4524;border-radius:.48em;font-variant-numeric:tabular-nums;
+}
+#board.treasure .tr-risk:before{background:linear-gradient(135deg,#dc8a92,#bb536b);box-shadow:0 2px #8c3d53,0 4px #163c686b,inset 0 1.5px #ffbfbf}
+#board.treasure .tr-open:before{
+ inset:4% 4% 7%;background:linear-gradient(155deg,#fffadd,#ffdf6e);
+ border:var(--tr-edge) solid white;
+ box-shadow:0 0 0 1.5px var(--ink),0 3px var(--ink),inset 0 0 0 1px #b66b26;
+}
+#board.treasure .tr-open.tr-risk:before{background:#ff7790;box-shadow:0 0 0 1.5px var(--ink),0 3px var(--ink),inset 0 0 0 1px #aa314e}
+#board.treasure .tr-open b{background:#142451;color:white;box-shadow:0 0 0 1px white}
+#board.treasure .tr-tile:is(.tr-risk,.tr-pirate) b.tr-loss,#board.treasure .tr-risk b{color:#fff;background:#9b1239}
+#board.treasure .tr-open:focus-visible{outline-offset:-1px;outline:3px dashed #142451;z-index:3}
+#board.treasure .tr-open:active{transform:translateY(2px)}
+#board.treasure .tr-open:active:before{background:#fff}
+#board.treasure .tr-p0{--tr-team:#ff725a;--tr-shadow:#af382e}
+#board.treasure .tr-p1{--tr-team:#48dfb9;--tr-shadow:#057859}
+#board.treasure .tr-pirate:before{
+ border-radius:50%;background:var(--tr-team);border:var(--tr-edge) solid var(--ink);
+ box-shadow:0 2px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8;
+}
+#board.treasure .tr-pirate.tr-active:before{box-shadow:0 0 0 2px #fff,0 3px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8}
+#board.treasure .tr-pirate svg{width:77%;height:77%;top:-5%}
+#board.treasure .tr-land{z-index:2}
+#board.treasure .tr-jump{display:grid;place-items:center;position:absolute;inset:0}
+#board.treasure .tr-pirate .tr-gain{background:#165831;color:#fff4ab;box-shadow:0 0 0 1px white}
+@media(hover:hover){
+ #board.treasure .tr-open:hover svg{transform:scale(1.12)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.treasure .tr-open svg{transition:transform .15s ease-out}
+ html:not(.still) #board.treasure.tr-played .tr-jump{animation:tr-hop .33s ease-in-out}
+ html:not(.still) #board.treasure.tr-played .tr-gain{animation:tr-collect .5s .24s ease-out backwards}
+ html:not(.still) #board.treasure.tr-played .tr-land:before{animation:tr-spray .38s ease-out}
+}
+@keyframes tr-hop{
+ from{transform:translate(calc(100% * var(--dx)),calc(100% * var(--dy)))}
+ 52%{transform:translate(calc(44% * var(--dx)),calc(44% * var(--dy) - 13%)) scale(1.16)}
+ 85%{transform:translateY(3%) scale(.96)}
+}
+@keyframes tr-collect{
+ from{transform:translateY(40%) scale(.7);opacity:0}
+ 45%{transform:translateY(-55%) scale(1.13)}
+}
+@keyframes tr-spray{from{transform:scale(.6);opacity:.2}}

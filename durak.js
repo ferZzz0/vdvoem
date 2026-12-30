@@ -1,8 +1,8 @@
 // Участники получают одинаковую раздачу по номеру партии и раунда.
 export const info=['Дурак','Карты','5–10 мин','Первым избавьтесь от всех карт после того, как закончится колода.',
- 'В колоде 36 карт от шестёрки до туза. У каждого по шесть. Открытая нижняя карта задаёт козырь и уходит из колоды последней.',
- 'Атакуйте любой картой. Можно подкидывать карты тех же достоинств, что уже есть на столе, в том числе среди отбитых. За одну атаку можно подкинуть до шести карт, но не больше, чем было у соперника в начале атаки.',
- 'В защите выберите на столе карту и побейте её старшей картой той же масти или козырем. Козырь бьётся только старшим козырем. Если берёте карты, соперник ещё может подкинуть.',
+ 'В колоде 36 карт от шестёрки до туза. У каждого по шесть. Открытая нижняя карта задаёт козырь и уходит из колоды последней. Козыри на руке отмечены короной, доступные карты выделены золотым краем.',
+ 'Начните атаку любой картой. Подкидывать можно карты того же достоинства, что уже есть на столе, включая отбитые. Всего за атаку можно выложить до шести карт, но не больше, чем было у соперника в начале атаки. Нажмите «Передать ход», чтобы дать ему отбиться.',
+ 'В защите золотая рамка отмечает выбранную цель. Коснитесь карты в пунктирной рамке, чтобы сменить цель. Побейте её старшей картой той же масти или козырем. Козырь бьётся только старшим козырем. Если берёте карты, соперник ещё может подкинуть.',
  'После отбоя атакует бывший защитник. Если он забрал карты, снова атакует прежний игрок. Первым добирает до шести тот, кто атаковал. Если в конце оба остались без карт, это ничья.'];
 
 const ranks=['6','7','8','9','10','В','Д','К','Т'];
@@ -34,6 +34,7 @@ function settle(m){
   const defender=1-m.lead;
   const cards=m.board.flat().filter(c=>c>=0);
   m.previous=m.board;
+  m.previousTaker=m.taking?defender:-1;
   if(m.taking)m.hands[defender].push(...cards);
   else m.discard.push(...cards);
   draw(m);
@@ -54,7 +55,7 @@ export const rule={
       [m.deck[i],m.deck[j]]=[m.deck[j],m.deck[i]];
     }
     m.trump=suit(m.deck[0]);
-    m.hands=[[],[]];m.discard=[];m.previous=[];m.lead=0;
+    m.hands=[[],[]];m.discard=[];m.previous=[];m.previousTaker=-1;m.lead=0;
     for(let i=0;i<6;i++)for(const p of [0,1])m.hands[p].push(m.deck.pop());
     m.score=[6,6];
     nextAttack(m);
@@ -98,11 +99,16 @@ export const rule={
 const red=c=>suit(c)%2===1;
 const name=c=>ranks[rank(c)]+' '+suitName[suit(c)];
 const short=c=>ranks[rank(c)]+suits[suit(c)];
-const card=c=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true"><b>${ranks[rank(c)]}</b><i>${suits[suit(c)]}</i></span>`;
+const crown='<svg class="dk-crown" aria-hidden="true" viewBox="0 0 24 20"><path d="M2 4l5 4 5-6 5 6 5-4-3 13H5Z"/></svg>';
+const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${suits[suit(c)]}&#xfe0e;</i>${suit(c)===trump?crown:''}</span>`;
 const seat=p=>p?'Мята':'Коралл';
-const btn=(action,text,off=false)=>`<button type="button" class="btn primary" data-play="${action}" ${off?'disabled':''}>${text}</button>`;
+const countCards=board=>board.reduce((sum,[,d])=>sum+(d<0?1:2),0);
+const howMany=n=>n+' '+(n===1?'карту':n>=2&&n<=4?'карты':'карт');
+const btn=(action,text)=>`<button type="button" class="btn primary" data-play="${action}">${text}</button>`;
+const opening=`<div class="dk-empty"><span aria-hidden="true"><i>♣︎</i><i>♥︎</i><i>♠︎</i><i>♦︎</i></span>Начало атаки</div>`;
 export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
+  lock=lock||ctx.stale||wait||viewer!==m.turn;
   const key=m.round+'/'+m.seq;
   let ui=ctx.durak;
   const fresh=!ui||ui.key!==key;
@@ -110,57 +116,73 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const handoff=ctx.local&&(!ui||ui.viewer!==viewer||ui.round!==m.round);
     ui=ctx.durak={key,round:m.round,viewer,handoff,page:0,target:-1};
   }
-  const legal=rule.legal(m);
+  const hidden=ui.handoff&&!m.finished;
+  // Не вычисляем цели защиты по чужой руке — их индексы попадут в data-play.
+  const legal=hidden||lock?[]:rule.legal(m);
   const attacking=m.turn===m.lead;
   const open=m.board.map(([,d],i)=>d<0?i:-1).filter(i=>i>=0);
-  const isDefence=!attacking&&!lock;
+  const isDefence=!attacking&&!lock&&!m.finished&&!hidden;
   const validTarget=i=>legal.some(a=>a>=100&&Math.floor((a-100)/36)===i);
-  if(ui.target<0)ui.target=open.find(validTarget)??open[0]??-1;
-  const hidden=ui.handoff&&!m.finished;
+  const targets=isDefence?open.filter(validTarget):[];
+  if(isDefence&&!targets.includes(ui.target))ui.target=targets[0]??-1;
   const suitMark=m.deck.length?short(m.deck[0]):suits[m.trump];
   const status=`<div class="dk-status"><span>Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span>Бито <b>${m.discard.length}</b></span></div>`;
   const previous=!m.board.length&&m.previous.length>0;
+  let caption='';
+  if(previous){
+    const n=countCards(m.previous),p=m.previousTaker;
+    const who=ctx.local?seat(p)+' берёт':p===viewer?'Вы взяли':'Друг взял';
+    caption=p===-1?'Бито · '+howMany(n):who+' '+howMany(n);
+  }
   const tableCards=(previous?m.previous:m.board).map(([a,d],i)=>{
-    const choose=isDefence&&d<0&&open.length>1&&!hidden;
-    const label=name(a)+(d>=0?', бита '+name(d):', для защиты');
-    return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${isDefence&&!hidden&&i===ui.target?' dk-focus':''}" data-target="${i}" aria-label="${label}" ${choose?'':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
+    const defending=isDefence&&d<0&&!previous;
+    const selected=defending&&i===ui.target;
+    const choose=defending&&targets.length>1&&targets.includes(i);
+    const label=name(a)+(d>=0?', бита '+name(d):previous?', взята':', для защиты');
+    return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${selected?' dk-focus':''}" data-target="${i}" aria-label="${label}" ${choose?'aria-pressed="'+selected+'"':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
   }).join('');
-  const desk=`<div class="dk-desk${previous?' dk-previous':''}">${previous?`<span class="dk-caption">${m.note}</span>`:''}${tableCards||'<div class="dk-empty">Начало атаки</div>'}</div>`;
-  const codeFor=c=>attacking?c:cover(ui.target,c);
-  const playable=c=>!lock&&legal.includes(codeFor(c));
+  const desk=`<div class="dk-desk${previous?' dk-previous':''}">${previous?`<span class="dk-caption" role="status">${caption}</span>`:''}${tableCards||opening}</div>`;
+  const codeFor=c=>attacking?c:cover(Math.max(0,ui.target),c);
+  const playable=c=>legal.includes(codeFor(c));
   const order=c=>(suit(c)===m.trump?40:0)+c;
-  const cards=[...m.hands[viewer]].sort((a,b)=>(cardsWeight(a)-cardsWeight(b))||order(a)-order(b));
-  function cardsWeight(c){return m.hands[viewer].length>6&&!playable(c)?1:0}
+  const cards=hidden||m.finished?[]:[...m.hands[viewer]];
+  const cardsWeight=c=>order(c)+(cards.length>6&&!playable(c)?100:0);
+  cards.sort((a,b)=>cardsWeight(a)-cardsWeight(b));
   const pages=Math.ceil(cards.length/6);
-  const pager=pages>1?`<button data-page="-1" aria-label="Предыдущие карты">‹</button><span>${ui.page+1} / ${pages}</span><button data-page="1" aria-label="Следующие карты">›</button>`:'';
-  const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${playable(c)?'':'disabled'}>${card(c)}</button>`).join('');
+  const pager=pages>1?`<div class="dk-pages"><button type="button" data-page="-1" aria-label="Предыдущие карты">‹</button><span aria-live="polite">${ui.page+1} / ${pages}</span><button type="button" data-page="1" aria-label="Следующие карты">›</button></div>`:'';
+  const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
   const back=`<div class="dk-handoff"><span class="dk-back" aria-hidden="true"></span>${seat(viewer)}, ваш ход</div>`;
-  const role=m.taking?'Подкидка':attacking?'Атака':'Защита';
-  const hand=`<div class="dk-row"><span>${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${pager}<span>${wait?'Ход друга':role}</span></div><div class="dk-hand">${face}</div>`;
+  const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака'):'Защита';
+  const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
+  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?'Ход друга':role}</span></div><div class="dk-hand">${face}</div>`;
   table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff">${m.winner===null?'Ничья':'Без карт · '+seat(m.winner^m.x)}</div>`:hidden?back:hand);
   if(fresh)table.classList.add('dk-deal');
   aid.innerHTML='';
   if(m.finished)hint.textContent='';
   else if(hidden){
     aid.innerHTML='<button data-show type="button" class="btn primary">Показать карты</button>';
-    hint.textContent='Передайте телефон следующему игроку';
-  }else if(lock)hint.textContent=ctx.stale?'Восстанавливаем соединение':'Соперник выбирает карту';
+    hint.textContent=m.seq?'Передайте телефон следующему игроку':'Покажите карты только себе';
+  }else if(lock)hint.textContent=ctx.stale?'Восстанавливаем соединение':m.taking?'Друг может подкинуть карты':!attacking?'Друг отбивается':m.board.length?'Друг решает, подкинуть ли ещё':'Друг начинает атаку';
   else if(attacking){
-    if(m.board.length)aid.innerHTML=legal.includes(PASS)?btn(PASS,'Передать ход'):btn(DONE,m.taking?'Завершить подкидку':'Бито');
-    hint.textContent=!m.board.length?'Начните атаку любой картой':m.taking?'Соперник берёт. Можно подкинуть':'Можно подкинуть карту того же достоинства';
+    if(m.board.length){
+      aid.innerHTML=legal.includes(PASS)?btn(PASS,'Передать ход'):btn(DONE,m.taking?'Завершить подкидку':'Бито');
+      const options=[...new Set(legal.filter(c=>c<36).map(rank))].sort((a,b)=>a-b).map(i=>ranks[i]);
+      hint.textContent=(m.taking?'Друг берёт. ':'')+'Можно подкинуть '+options.join(', ');
+    }else hint.textContent='Начните атаку любой картой';
   }else{
-    aid.innerHTML=btn(TAKE,'Взять карты');
-    hint.textContent=legal.length===1?'Нечем отбиться. Заберите карты':open.length>1?'Выберите карту на столе, затем свою':'Побейте '+short(m.board[ui.target][0])+' или возьмите карты';
+    aid.innerHTML=btn(TAKE,'Взять '+howMany(countCards(m.board)));
+    const chosen=ui.target<0?'':short(m.board[ui.target][0]);
+    hint.textContent=!targets.length?'Нечем отбиться. Заберите карты':targets.length>1?'Побейте '+chosen+' или смените цель':'Побейте '+chosen+' или возьмите карты';
   }
   function click(e){
     const el=e.target.closest('button');
     if(!el||el.disabled||ctx.closed||key!==m.round+'/'+m.seq||m.finished)return;
     const data=el.dataset;
-    if(data.page){ui.page=(ui.page+Number(data.page)+pages)%pages;redraw();return}
-    if(lock)return;
-    if(data.show!==undefined){ui.handoff=false;redraw();return}
+    if(data.page&&pages>1){ui.page=(ui.page+Number(data.page)+pages)%pages;redraw();return}
+    if(lock||ctx.stale)return;
+    if(data.show!==undefined&&hidden&&!(e.detail>1)){ui.handoff=false;redraw();return}
     if(hidden)return;
-    if(data.target!==undefined){ui.target=Number(data.target);ui.page=0;redraw();return}
+    if(data.target!==undefined&&targets.includes(Number(data.target))){ui.target=Number(data.target);ui.page=0;redraw();return}
     if(data.play!==undefined&&legal.includes(Number(data.play)))play(Number(data.play));
   }
   table.onclick=aid.onclick=click;

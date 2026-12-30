@@ -1,1 +1,7 @@
-{"private":true,"type":"module","scripts":{"test":"node tests/rules.cjs && node tests/extra.mjs && node tests/durak.cjs && node tests/hockey.cjs"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/rules.cjs && node tests/extra.mjs && node tests/durak.cjs && node tests/hockey.cjs && node tests/arcades-test.mjs && node tests/tactics-test.mjs && node tests/puzzles-test.mjs && node tests/tricks-test.mjs && node tests/golf-test.mjs && node tests/pipes-test.mjs && node tests/treasure-test.mjs && node tests/corners-test.mjs && node tests/dice-test.mjs && node tests/minigo-test.mjs && node tests/echo-test.mjs && node tests/chess-check.mjs && node tests/corridor-check.mjs && node tests/draughts-check.mjs && node tests/domino-check.mjs && node tests/fleet-check.mjs && node tests/saves-test.mjs"
+  }
+}

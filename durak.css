@@ -1,14 +1,23 @@
 /* Игровой стол и карты «Дурака» */
 #arena #board.table.durak{
+  --ink:#162653;--dk-cloth:#20816e;--dk-edge:#0b574c;--dk-paper:#fff;--dk-base:#fff9e8;
+  --dk-muted:#d4e5e2;--dk-mid:#bbd3d1;
   width:100%;height:calc(100% - 8px);max-height:490px;aspect-ratio:auto;
   display:grid;grid-template-columns:100%;grid-template-rows:auto minmax(0,1.3fr) auto minmax(0,1fr);
   align-items:stretch;gap:clamp(4px,1.8cqh,10px);padding:clamp(7px,2.2cqw,14px);
-  border:3px solid var(--ink);border-radius:23px;background:
-   radial-gradient(#d3fff61a .8px,transparent 1px) center/8px 8px,
-   radial-gradient(ellipse at 50% 30%,#218571,#116152 85%);
-  box-shadow:inset 0 0 0 3px #abffe22b,0 5px var(--ink);
+  border:3px solid #162653;border-radius:23px;background:
+   radial-gradient(#d3fff610 .8px,transparent 1px) center/8px 8px,
+   radial-gradient(ellipse at 50% 30%,var(--dk-cloth),var(--dk-edge) 85%);
+  box-shadow:inset 0 0 0 3px #abffe22b,0 5px #162653;
   color:#fff;isolation:isolate;
 }
+:root[data-theme=night] #arena #board.table.durak{
+  --dk-cloth:#125b54;--dk-edge:#092e34;--dk-paper:#f0f3f1;--dk-base:#e8e4d3;
+  --dk-muted:#adccc4;--dk-mid:#91b4ae;
+  border-color:#417e81;box-shadow:inset 0 0 0 2px #b1ffed1f,0 5px #080f24;
+}
+.durak{font-variant-emoji:text}
+.durak button:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:10px}
 .durak .dk-status,.durak .dk-row,.durak .dk-hand,.durak .dk-desk,.durak .dk-handoff{
   display:flex;align-items:center;justify-content:center;min-height:0;gap:clamp(3px,1.15cqw,6px);
 }
@@ -19,55 +28,89 @@
 .durak .dk-status{padding:1px 3px}
 .durak .dk-status b{color:#fff;font-size:1.12em}
 .durak .dk-trump{border-radius:9px;display:inline-flex;align-items:center;gap:5px}
-.durak .dk-trump b{color:var(--ink);background:#fffaf0;border-radius:6px;padding:4px 7px;box-shadow:0 2px var(--ink);font-size:1.25em}
+.durak .dk-trump b{color:#162653;background:var(--dk-base);border-radius:6px;padding:4px 7px;box-shadow:0 2px #162653;font-size:1.25em}
 .durak .dk-status .dk-red,.durak .dk-card.dk-red{color:#c73844}
 .durak .dk-row{border-top:1px dashed #d1ffeca6;padding:clamp(4px,1.3cqh,9px) 2px 0}
 .durak .dk-row>span:last-child{color:#ffdc79}
-#board.durak .dk-row button{width:clamp(26px,8cqw,35px);height:clamp(23px,8cqh,32px);font-size:21px;color:white;border:1px solid #d6fff570;border-radius:9px;background:#ffffff1a}
+.durak .dk-pages{display:flex;align-items:center;gap:clamp(4px,1.8cqw,9px);white-space:nowrap}
+#board.durak .dk-row button{width:clamp(34px,11cqw,44px);height:clamp(28px,10cqh,40px);font-size:22px;color:white;border:1px solid #d6fff570;border-radius:9px;background:#ffffff1a}
+#board.durak .dk-row button:active{background:#ffffff47}
 .durak .dk-play,.durak .dk-duo{
   flex:1 1 0;min-width:0;height:100%;gap:0;max-width:min(19cqw,17cqh);
-  max-height:27cqh;padding:0;transition:opacity .16s,transform .15s;
+  max-height:min(27cqh,32cqw,127px);padding:0;transition:transform .15s;
 }
 .durak .dk-card,.durak .dk-back{
   display:flex;flex-direction:column;justify-content:center;align-items:center;
-  width:100%;height:100%;min-height:0;gap:1px;line-height:1;color:#18284b;
-  background:linear-gradient(143deg,#fff,#fff9e8);border:1.5px solid #13264b;border-radius:clamp(6px,2.25cqw,11px);
+  position:relative;width:100%;height:100%;min-height:0;gap:1px;line-height:1;color:#162653;
+  background:linear-gradient(143deg,var(--dk-paper),var(--dk-base));border:1.5px solid #162653;border-radius:clamp(6px,2.25cqw,11px);
   box-shadow:0 2.5px #112646, inset 0 -3px #b4a89033;
   font-size:clamp(14px,min(6cqw,6.8cqh),28px);pointer-events:none;
 }
 .durak .dk-card b{font-weight:800;letter-spacing:-.04em}
 .durak .dk-card i{font:normal 1.24em/.93 Georgia,"Times New Roman",serif}
-.durak .dk-play:disabled{opacity:.63;transform:translateY(3%)}
-.durak .dk-play:not(:disabled) .dk-card{border-color:#ffdc79;box-shadow:0 3px #f4bf42,inset 0 -3px #f4bf4233}
+#board.durak button:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+.durak .dk-play:disabled .dk-card{background:linear-gradient(145deg,var(--dk-muted),var(--dk-mid))}
+.durak .dk-play:not(:disabled){transform:translateY(-3%)}
+.durak .dk-play:not(:disabled) .dk-card{border-color:#ffdc79;box-shadow:0 3px #f4bf42,0 5px 5px #00162c48,inset 0 0 0 1px #ffdf79}
+.durak .dk-card .dk-crown{position:absolute;top:4px;right:3px;width:26%;height:auto;max-width:18px;fill:#ffce49;stroke:#905614;stroke-width:1.8}
 .durak .dk-play:active:not(:disabled){transform:translateY(-7px)}
-.durak .dk-desk{border-radius:17px;background:#071e2e29;box-shadow:inset 0 2px #1225332e;padding:clamp(4px,1.7cqh,8px) 5px}
-.durak .dk-previous{position:relative}
-.durak .dk-previous .dk-duo{opacity:.57}
-.durak .dk-caption{position:absolute;z-index:1;font-size:clamp(12px,4cqw,17px);font-weight:800;border-radius:20px;padding:4px 13px;background:#13264be8;color:#fff4c2;pointer-events:none}
-.durak .dk-empty{font-weight:800;font-size:clamp(13px,4cqw,18px);color:#e3fff4bd;border:2px dashed #bff1d954;padding:7px 13px;border-radius:13px}
+.durak .dk-desk{border-radius:17px;background:#071e2e29;box-shadow:inset 0 2px #1225332e;padding:clamp(6px,1.7cqh,8px) 5px}
+.durak .dk-previous{position:relative;padding-bottom:clamp(26px,8cqh,36px)}
+.durak .dk-previous .dk-card{background:var(--dk-muted)}
+.durak .dk-caption{position:absolute;bottom:2px;z-index:1;font-size:clamp(11px,3.8cqw,16px);font-weight:800;border-radius:20px;padding:3px 12px;background:#13264be8;color:#fff4c2;pointer-events:none;line-height:1.25}
+.durak .dk-empty{font-weight:800;font-size:clamp(13px,4cqw,18px);color:#d5fbee;text-align:center}
+.durak .dk-empty span{display:flex;justify-content:center;margin:0 auto .75em;font:normal 1.6em/1 Georgia,serif;color:#b1ebd9}
+.durak .dk-empty i{
+  display:grid;place-items:center;width:1.36em;height:1.92em;margin:0 -.08em;
+  background:#13544f;border:1.5px solid #8fcdbc;border-radius:.25em;
+  font-style:normal;transform:rotate(-18deg) translateY(.18em);box-shadow:0 3px #072f364d;
+}
+.durak .dk-empty i:nth-child(2){transform:rotate(-6deg)}
+.durak .dk-empty i:nth-child(3){transform:rotate(6deg)}
+.durak .dk-empty i:last-child{transform:rotate(18deg) translateY(.18em)}
+.durak .dk-empty i:nth-child(even){color:#ffd2af}
 .durak .dk-duo{max-width:min(20cqw,17cqh);max-height:32cqh}
 .durak .dk-duo .dk-card{height:74%;font-size:clamp(13px,min(5.6cqw,6cqh),28px)}
-.durak .dk-duo.dk-focus .dk-card{outline:2.5px solid #ffe16b;outline-offset:1px}
+.durak .dk-duo:not(:disabled) .dk-card{outline:2px dashed #a2eddb;outline-offset:1px}
+.durak .dk-duo.dk-focus .dk-card{outline:2.5px solid #ffe16b;outline-offset:1px;box-shadow:0 0 14px #ffee7e7d,inset 0 -3px #ffdf7955}
 .durak .dk-done .dk-card{position:absolute;height:59%;width:92%;font-size:clamp(12px,min(5.25cqw,5.25cqh),23px)}
-.durak .dk-done .dk-card:first-child{top:0;left:0;justify-content:flex-start;padding-top:5%;opacity:.94}
+.durak .dk-done .dk-card:first-child{top:0;left:0;justify-content:center;padding-top:5%;opacity:.94}
 .durak .dk-done .dk-card:last-child{bottom:0;right:0;transform:rotate(5deg)}
 .durak .dk-done .dk-card:first-child{flex-direction:row;align-items:flex-start;gap:0}
 .durak .dk-done .dk-card:first-child i{font-size:.92em}
 .durak .dk-handoff{grid-row:3 / span 2;color:#fff4c2;flex-direction:column;font-size:clamp(13px,4.2cqw,20px);font-weight:800}
 .durak .dk-back{width:clamp(31px,10cqh,58px);height:clamp(35px,15cqh,88px);border:3px solid white;margin-bottom:3px;
-  background:repeating-linear-gradient(45deg,#4353c6 0 4px,#8591ff 4px 6px);transform:rotate(-7deg);box-shadow:4px 2px white,5px 5px var(--ink)}
-.durak.dk-deal .dk-duo:last-child{animation:dk-put .2s ease-out}
+  background:repeating-linear-gradient(45deg,#4353c6 0 4px,#8591ff 4px 6px);transform:rotate(-7deg);box-shadow:4px 2px white,5px 5px #162653}
+.durak.dk-deal .dk-desk:not(.dk-previous) .dk-duo:last-child{animation:dk-put .2s ease-out}
 .durak.dk-deal .dk-back{animation:dk-put .18s ease-out}
 @keyframes dk-put{from{transform:translateY(-10px) rotate(-8deg) scale(.93);opacity:.2}}
 @media(hover:hover){
   .durak .dk-play:not(:disabled):hover{transform:translateY(-7%)}
   .durak .dk-duo:not(:disabled):hover .dk-card{outline:2px solid #fff}
 }
+@container (height >= 285px) and (width >= 280px){
+  .durak .dk-play .dk-card{font-size:clamp(14px,min(5.2cqw,5.6cqh),22px)}
+  .durak .dk-play .dk-card b,.durak .dk-play .dk-card:after{position:absolute;letter-spacing:-.06em;line-height:1}
+  .durak .dk-play .dk-card b{top:5%;left:10%}
+  .durak .dk-play .dk-card:after{content:attr(data-rank);bottom:6%;right:10%;transform:rotate(180deg)}
+  .durak .dk-play .dk-card i{font-size:1.8em}
+}
 @container (height < 230px){
   #arena #board.table.durak{padding:5px;gap:3px}
   .durak .dk-desk{padding-block:3px}
+  .durak .dk-previous{padding-bottom:22px}
+  .durak .dk-caption{font-size:11px;padding-block:1px}
+  .durak .dk-done .dk-card{font-size:11px}
   .durak .dk-status,.durak .dk-row{font-size:11px}
   .durak .dk-trump b{padding-block:2px}
   .durak .dk-card{font-size:clamp(12px,6.8cqh,17px)}
   .durak .dk-row{padding-top:2px}
+  .durak .dk-empty span{display:none}
+}
+@container (height < 285px) or (width < 280px){
+  .durak .dk-play .dk-crown{top:-3px;right:-2px;background:#fff4bf;border-radius:3px}
+}
+html.still #board.durak *{animation:none;transition:none}
+@media(prefers-reduced-motion:reduce){
+  #board.durak *{animation:none;transition:none}
 }

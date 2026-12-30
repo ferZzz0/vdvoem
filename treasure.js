@@ -1,0 +1,149 @@
+// Остров сокровищ. Код хода — номер островка, считая слева направо по строкам.
+export const info={treasure:['Остров сокровищ','Тактика','3–5 мин','Соберите больше монет, чем соперник.',
+ 'Коснитесь одного из островков с белой рамкой. Пират может пройти на одну или две клетки по горизонтали или вертикали. Перепрыгивать можно даже через воду и соперника.',
+ 'Приз достаётся только на месте остановки. Монета даёт 1, самоцвет — 2, сундук — 3. Череп отмечает ловушку, в которой теряется до двух монет.',
+ 'Покинутый островок уходит под воду. Если идти некуда, ход переходит к сопернику. Когда оба пирата остановятся, побеждает тот, у кого больше монет. При равном счёте — ничья.']};
+export const statNames={treasure:'Монет'};
+export const colors={treasure:'#96e7f2'};
+
+const row=i=>Math.floor(i/5),col=i=>i%5;
+const cells=Array.from({length:25},(_,i)=>i);
+const paths=cells.map(i=>cells.filter(j=>{
+ const x=Math.abs(col(i)-col(j)),y=Math.abs(row(i)-row(j));
+ return (!x||!y)&&x+y>0&&x+y<=2;
+}));
+function makeChart(seed,round){
+ let state=Math.imul(seed+1,2891336453)^Math.imul(round+1,747796405);
+ function draw(values){
+  state=(Math.imul(state,1664525)+1013904223)>>>0;
+  return values.splice(Math.floor(state*values.length/4294967296),1)[0];
+ }
+ // Поворот на 180° сохраняет карту. В начале у каждого одинаковый выбор.
+ const opening=[1,1,2,-2],inner=[1,1,1,2,2,3,-2];
+ const board=Array(25).fill(0);
+ for(let i=0;i<12;i++){
+  if(i===4)continue;
+  board[i]=board[24-i]=draw(paths[4].includes(i)||paths[4].includes(24-i)?opening:inner);
+ }
+ board[12]=3;
+ return board;
+}
+const destinations=(m,p)=>paths[m.pirates[p]].filter(i=>m.board[i]!==0);
+export const rules={treasure:{
+ init(m){
+  m.board=makeChart(m.seed,m.round);
+  m.pirates=[20,4];m.trails=[[20],[4]];
+  m.loot=0;m.gain=0;
+ },
+ legal(m){return destinations(m,m.turn)},
+ act(m,i){
+  const p=m.turn;
+  m.from=m.pirates[p];m.pirates[p]=i;m.trails[p].push(i);
+  m.loot=m.board[i];m.board[i]=0;
+  const before=m.score[p];
+  m.score[p]=Math.max(0,before+m.loot);
+  m.gain=m.score[p]-before;
+  if(!destinations(m,1-p).length){
+   if(destinations(m,p).length)m.repeat=true;
+   else m.tally();
+  }
+ }
+}};
+
+// Все рисунки автономны, без внешних шрифтов, ссылок и общих SVG-идентификаторов.
+const ink='#162653',gold='#ffd143',cream='#fff0a5',sea=['#ff7156','#48dfb9'];
+const path=(d,fill='none',stroke=ink,w=2.4)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+const circle=(x,y,r,fill,stroke=ink,w=2.4)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+const put=(shape,x,y,scale=1,angle=0)=>`<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">${shape}</g>`;
+const icon=body=>`<svg viewBox="-24 -24 48 48" aria-hidden="true">${body}</svg>`;
+const glint=path('M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10Z','#fff',ink,1.8);
+const coin=circle(0,2,17,'#e58b1f')+circle(0,-1,17,gold)+circle(0,-1,12.3,'#ffb624','#dc8213',1.7)+
+ path('M0-11 3-5 10-4 5 1 6 8 0 5-6 8-5 1-10-4-3-5Z',cream,'#b87121',1.6)+
+ path('M-13-7Q-11-12-5-14','none','#fff9de',2.4);
+const gem=path('M-21-5-11-16H11L21-5 0 18Z','#39ccfa')+
+ path('M-20-5H20L0 17Z','#2c88ed','none')+path('M-7-5H7L0 16Z','#73e6ff','none')+
+ path('M-7-5 0-16 7-5ZM-19-6-11-15-7-6Z','#e6ffff','none')+
+ path('M-21-5H21M-11-16-7-5 0 18 7-5 11-16M-7-5 0-16 7-5','none',ink,1.5);
+const chest=path('M-20-3V-8Q-20-17-11-17H11Q20-17 20-8V-3Z','#ff9156')+
+ path('M-16-10Q-15-14-10-14H8','none','#ffd9a1',2)+
+ path('M-19-3H19V12Q19 17 14 17H-14Q-19 17-19 12Z','#dd553c')+
+ path('M-17 10H17V13H-17Z','#ac3739','none')+
+ path('M-15-16H-10V17H-15ZM10-16H15V17H10Z',gold,ink,1.6)+
+ path('M-21-5H21V1H-21Z',gold)+path('M-5-4H5V7L0 10-5 7Z',cream,ink,2)+
+ circle(0,1.5,2.1,ink,'none')+path('M0 2V5');
+const skull=path('M-9 10C-25 6-20-18 0-18S25 6 9 10V14Q9 18 5 18H-5Q-9 18-9 14Z','#fff9e6')+
+ path('M-14-7Q-11-14-4-14','none','#fff',3)+
+ path('M-13-4Q-4-1-3 1Q-4 8-11 5Q-15 4-13-4ZM13-4Q4-1 3 1Q4 8 11 5Q15 4 13-4ZM0 5-2 9H2Z',ink,ink,1.2)+
+ path('M-3 14V17M3 14V17','none',ink,2);
+const pirate=sea.map((c,p)=>`<g transform="scale(${p?-1:1} 1)">`+
+ path('M-13-7Q-20-11-23-4L-20-2-22 4Q-14 3-13-7',c)+
+ circle(0,1,17,'#ffe0ad')+path('M-16 1 14-7','none',ink,2.5)+
+ circle(-6,1,5.4,ink,'none')+circle(7,1,2.5,ink,'none')+
+ path('M-2 8Q1 12 5 7','none',ink,2.3)+
+ path('M-17-1Q-20-19-2-20Q14-22 18-6V-2Q4-9-17-1Z',c)+
+ path('M-13-9Q-10-15-5-15','none','#fff9',2.8)+circle(7,-12,2,'#fff','none')+'</g>');
+const loot={1:coin,2:gem,3:chest,'-2':skull};
+const labels={1:'Монета',2:'Самоцвет',3:'Сундук','-2':'Ловушка'};
+const prizes={1:'Одна монета',2:'Самоцвет, две монеты',3:'Сундук, три монеты','-2':'Ловушка, потеря до двух монет'};
+const palm=path('M-6 37Q8 10-3-2L3-6Q20 11 7 37Z','#e29554',ink,2.8)+path('M4 13 10 11M4 26 10 26')+
+ path('M0 0Q-14-3-22 15Q-27 4-16-4L-31 0Q-27-15-8-11Q-14-18-22-20Q-5-27 2-11Q11-26 24-19L15-11Q28-13 30 3L19-2 17 2 7-4Q16 3 11 14Q6 4 0 0Z','#3fd795',ink,2.6)+
+ path('M-12-8-2-6 5-9 16-9','none','#bcff95',2)+circle(-3,-1,4,'#c56d3a')+circle(4,-2,3.8,'#d98744');
+export const covers={treasure:
+ '<ellipse cx="121" cy="123" rx="97" ry="17" fill="#309cc8" stroke="none"/>'+
+ path('M29 115C29 85 76 90 91 78Q126 62 174 85C244 114 199 126 148 129Q34 138 29 115Z','#ffdf91',ink,3)+
+ put(palm,70,56,1.37,-12)+
+ '<path d="M60 114Q72 125 82 114T100 91" fill="none" stroke="#985041" stroke-width="3" stroke-dasharray="4 6"/>'+
+ path('M42 113 55 101M42 101 55 113','none','#ec4f34',5)+
+ put(chest,145,78,2.12,-8)+put(coin,188,107,.98,13)+put(gem,112,118,.95,11)+
+ put(glint,120,23,.93,8)+put(glint,198,32,.93,-10)+put(glint,35,82,.7,13)};
+
+function tracks(m){
+ const route=m.trails.map((trail,p)=>{
+  const points=trail.map(i=>(10+col(i)*20)+','+(10+row(i)*20)).join(' ');
+  return `<polyline points="${points}" fill="none" stroke="${sea[p]}" stroke-width="1.25" stroke-dasharray="1.2 2.4" stroke-linecap="round"/>`;
+ }).join('');
+ return '<svg class="tr-map" viewBox="0 0 100 100" aria-hidden="true">'+route+'</svg>';
+}
+const signed=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
+const names=['Коралл','Мята'];
+export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
+ const legal=m.legal(),key=m.round+'/'+m.seq;
+ table.className='table treasure'+(fresh?' tr-played':'');
+ table.innerHTML=tracks(m)+cells.map(i=>{
+  const p=m.pirates.indexOf(i),v=m.board[i],open=!lock&&legal.includes(i);
+  const last=i===m.last;
+  let kind='',body='',label='';
+  if(p>=0){
+   kind='tr-pirate tr-p'+p+(p===m.turn&&!m.finished?' tr-active':'');
+   label='Пират '+names[p];
+   body=icon(pirate[p]);
+   if(last){
+    kind+=' tr-land';
+    const dx=col(m.from)-col(i),dy=row(m.from)-row(i);
+    body=`<span class="tr-jump" style="--dx:${dx};--dy:${dy}">${body}</span>`+
+     `<b class="tr-gain${m.loot<0?' tr-loss':''}">${signed(m.gain)}</b>`;
+   }
+  }else if(v){
+   kind='tr-prize'+(v<0?' tr-risk':'')+(open?' tr-open':'');
+   label=prizes[v]+(open?', перейти':'');
+   body=icon(loot[v])+'<b>'+signed(v)+'</b>';
+  }else{
+   kind='tr-water';
+   label='Вода';
+  }
+  return `<button type="button" class="tr-tile ${kind}" data-play="${i}" aria-label="Ряд ${row(i)+1}, клетка ${col(i)+1}. ${label}" ${open?'':'disabled'}>${body}</button>`;
+ }).join('');
+ aid.innerHTML='';
+ const previous=m.repeat?m.turn:1-m.turn;
+ const who=ctx.local?names[previous]:(ctx.side^m.x)===previous?'Вы':'Друг';
+ const report=who+' · '+(m.gain?labels[m.loot]+' '+signed(m.gain):'Ловушка без потерь');
+ hint.textContent=m.finished?'Монеты · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
+  !m.seq?(wait?'Друг выбирает островок':'Выберите островок в белой рамке'):
+  m.repeat?(wait?'У вас нет хода · Ход друга':'Соперник застрял · Ходите ещё'):report;
+ table.onclick=e=>{
+  const button=e.target.closest('button[data-play]');
+  if(!button||button.disabled||lock||ctx.closed||key!==m.round+'/'+m.seq)return;
+  const i=Number(button.dataset.play);
+  if(legal.includes(i))play(i);
+ };
+}

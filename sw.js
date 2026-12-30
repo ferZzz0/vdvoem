@@ -1,9 +1,12 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const RELEASE = '2.2.0';
+const RELEASE = '2.3.0';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
+  'arcades.js','arcades.css','tactics.js','tactics.css','puzzles.js','puzzles.css','tricks.js','tricks.css','golf.js','golf.css','pipes.js','pipes.css','treasure.js','treasure.css','corners.js','corners.css','dice.js','dice.css','minigo.js','minigo.css','echo.js','echo.css',
+  'collection.js','collection.css',
+  'personal.js','lounge.js','settings.js','lounge.css','boards-polish.css',
   'extra.js','library.js','more-ui.js','extra.css','assets/chess.js','chess-art.js','durak.js','durak.css','hockey.js','hockey.css',
   'index.html','app.js','style.css','links.js','board.js','art.js','table.js','club.css','scan.js','paper.js','manifest.webmanifest',
   'assets/app-180.png','assets/app-192.png','assets/app-512.png','assets/app-maskable.png',

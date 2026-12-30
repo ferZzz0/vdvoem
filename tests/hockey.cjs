@@ -26,6 +26,27 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  stepRink(rebound);assert.ok(rebound.vx>0);
  const post=world({x:117,y:34,vy:-800});
  assert.equal(stepRink(post),-1);assert.ok(post.vx>0);
+ const pressed=world({x:180,y:228,vy:175});
+ for(const [i,b] of pressed.bats.entries())b.y=b.ty=i?203:253;
+ stepRink(pressed);
+ for(const b of pressed.bats)assert.ok(Math.hypot(b.x-pressed.x,b.y-pressed.y)>=35);
+ assert.ok(Math.abs(pressed.vx)>250);
+ for(const side of [0,1])for(const x of [25,335]){
+   const y=side?30:426;
+   const corner=world({x,y,vx:0,vy:0});
+   const b=corner.bats[side];b.x=b.tx=x<180?38:322;b.y=b.ty=side?44:412;
+   for(let j=0;j<20;j++)assert.equal(stepRink(corner),-1);
+   assert.ok(Math.abs(corner.y-y)>35);
+ }
+ for(const [x,bx,by] of [[91,83,62],[91,91,66],[97,97,70]]){
+   const pinch=world({x,y:31,vy:-250});
+   const b=pinch.bats[1];b.x=b.tx=bx;b.y=b.ty=by;
+   let released=false;
+   for(let j=0;j<240;j++){
+     if(stepRink(pinch)>=0||Math.hypot(pinch.x-x,pinch.y-31)>25){released=true;break}
+   }
+   assert.ok(released);
+ }
  let seed=5;const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
  let all=world(),goals=0;
  for(let i=0;i<200000;i++){
@@ -40,8 +61,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  }
  assert.ok(goals>10);console.log('PASS physics, goals, banks, moving paddles, 200000 ticks, goals',goals);
  let clock=0,frames=new Map(),id=0;
- global.document={hidden:false};global.performance={now:()=>clock};
- global.matchMedia=()=>({matches:false});
+ const listeners=new Set();
+ global.document={hidden:false,
+   addEventListener:(type,fn)=>listeners.add(fn),removeEventListener:(type,fn)=>listeners.delete(fn)};
+ const hide=value=>{document.hidden=value;for(const listener of listeners)listener()};
+ global.performance={now:()=>clock};
+ let reduced=false;
+ global.matchMedia=()=>({matches:reduced});
  global.requestAnimationFrame=fn=>{frames.set(++id,fn);return id};
  global.cancelAnimationFrame=h=>frames.delete(h);
  function step(ms=16){
@@ -55,6 +81,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    getBoundingClientRect(){return {left:0,top:0,width:360,height:456}}
  }
  for(const kind of ['net','near'])for(const round of [0,1]){
+   reduced=!!round;
    const clients=[0,1].map(side=>({ctx:{host:!side,side,kind,rtt:kind==='net'?125:10},
      table:new El(),aid:new El(),hint:new El(),m:match(round),log:[]}));
    let network=true,blocked=-1,queued=[],count=0;
@@ -95,8 +122,21 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    assert.ok(s.bats[0].x<60&&s.bats[1].x>291);
    assert.ok(s.bats[0].y>=253&&s.bats[1].y<=203);
    const prev=a.hockeyState.rx;
-   for(const msg of [{r:round+1,n:0,s:prev+1,a:[70,94]},{r:round,n:0,s:prev+2,a:[NaN,89]},{r:round,n:0,s:prev-1,a:[99,160]}])a.hockeyReceive(msg);
+   for(const msg of [{r:round+1,n:0,s:prev+1,a:[70,94]},{r:round,n:0,s:prev+2,a:[NaN,89]},{r:round,n:0,s:prev-1,a:[99,160]}])a.hockeyReceive({ack:a.hockeyState.seq,...msg});
    assert.equal(a.hockeyState.rx,prev);
+   // iOS может заморозить requestAnimationFrame сразу при сворачивании.
+   Object.assign(s,{x:180,y:19,vy:-801,vx:0,serve:0});
+   advance(1);assert.ok(a.hockeyState.waitingGoal);
+   const lateAck={r:round,n:0,s:b.hockeyState.seq+1,ack:a.hockeyState.seq,a:[180,90]};
+   hide(true);clock+=3000;hide(false);
+   a.hockeyReceive(lateAck);
+   advance(1);assert.equal(count,0);
+   assert.equal(s.serve,2.4);assert.equal(a.hockeyState.heard,-Infinity);
+   advance(36);assert.ok(s.serve<2.4);
+   a.stale=true;render(clients[0]);advance(10);
+   const held=s.serve;
+   a.stale=false;render(clients[0]);advance(1);assert.equal(s.serve,held);
+   advance(36);assert.ok(s.serve<held);
    for(const direction of [0,1]){
      s.serve=2.4;
      blocked=direction;
@@ -111,16 +151,31 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
      for(const c of clients)assert.doesNotMatch(c.table.querySelector('.ah-field').querySelector('.ah-status').textContent,/Пауза/);
    }
    assert.equal(count,0);
+   // Обрыв в момент броска не даёт хосту автоматически засчитать гол.
+   for(const direction of [0,1]){
+     blocked=direction;
+     Object.assign(s,{x:180,y:19,vy:-801,vx:0,serve:0});
+     advance(2);assert.ok(a.hockeyState.waitingGoal);
+     advance(150);assert.equal(count,0);
+     assert.deepEqual([s.x,s.y],[180,228]);
+     blocked=-1;advance(36);
+     assert.equal(a.hockeyState.waitingGoal,false);
+   }
    s.serve=2.4;
    network=false;advance(150);
    const pos=[s.x,s.y];advance(20);assert.deepEqual([s.x,s.y],pos);
    network=true;advance(26);
    for(let goal=0;goal<5;goal++){
      Object.assign(a.hockeyState.world,{x:180,y:19,vy:-801,vx:0,serve:0});
-     advance(24);assert.equal(count,goal+1);assert.deepEqual(clients[1].m.score,[goal+1,0]);
+     advance(42);assert.equal(count,goal+1);assert.deepEqual(clients[1].m.score,[goal+1,0]);
+     for(const c of clients){
+       const field=c.table.querySelector('.ah-field');
+       assert.equal(field.querySelector('.ah-goal').attrs.visibility,reduced?'hidden':'visible');
+       assert.match(field.querySelector('.ah-status').textContent,/\d : \d/);
+     }
    }
    assert.ok(clients.every(c=>c.m.finished));
-   clients.forEach(c=>c.ctx.hockeyStop());assert.equal(frames.size,0);
+   clients.forEach(c=>c.ctx.hockeyStop());assert.equal(frames.size,0);assert.equal(listeners.size,0);
    console.log('PASS two peers',kind,'round',round,'packets',clients.map(c=>c.log.length));
  }
 })().catch(err=>{console.error(err.message,err.stack.split('\n').filter(l=>l.length<259).join('\n'));process.exit(1)});

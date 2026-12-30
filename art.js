@@ -1,5 +1,6 @@
 // Рисунки игровых предметов. Все обложки хранятся вместе с приложением.
 import {range,course} from './board.js';
+import {packs} from './collection.js';
 export const tones=['#ff7359','#49ddbc','#ffda5b','#9e87ff','#f9a5d6','#59b8ff','#ff9f3f','#7fd974'];
 const ink='#162653',white='#fffef9',navy='#3447ae';
 const [red,mint,gold,lilac]=tones;
@@ -295,5 +296,10 @@ export const colors={
  flood:'#a0e5ff',ataxx:'#ffe499',isola:'#c2efff',race:'#ffc9aa',mill:'#c7c1fc',
  sos:'#ffe49d',sum:'#a5efe1',stacks:'#ffc1d6',trail:'#afaafa',sim:'#c9daff'
 };
-export function cover(id){return id==='xo'?'<img class="art duo" src="./assets/duel.svg" alt="">':artSvg(art(id))}
+const extras={};
+for(const pack of packs){
+  Object.assign(colors,pack.colors);
+  Object.assign(extras,pack.covers);
+}
+export function cover(id){return id==='xo'?'<img class="art duo" src="./assets/duel.svg" alt="">':artSvg(extras[id]||art(id))}
 

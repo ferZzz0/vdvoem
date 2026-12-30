@@ -1,0 +1,147 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Match,register} from '../board.js';
+import {info,rules,chessIndex} from '../extra.js';
+import {render} from '../more-ui.js';
+
+register('chess',info.chess,rules.chess);
+const find=(m,move)=>m.moves.findIndex(v=>v.from+v.to+(v.promotion||'')===move);
+const send=(m,cell)=>m.apply({type:'move',seq:m.seq,round:m.round,cell},m.next);
+function moves(m,row){
+  for(const move of row.split(' ').filter(Boolean))assert.ok(send(m,find(m,move)),move);
+  return m;
+}
+const game=(row='')=>moves(new Match('chess',37),row);
+// Ставим заданную позицию перед одним ходом. Сам ход проходит через Match.
+function ending(fen,move){
+  const m=game();
+  m.chess.load(fen);
+  m.turn=Number(m.chess.turn()==='b');
+  m.moves=m.chess.moves({verbose:true});
+  return moves(m,move);
+}
+function screen(m,local=true,side=0){
+  const ctx={sel:null,local,side},table={style:{setProperty(){}},classList:{add(){}}},aid={},hint={};
+  const redraw=()=>{
+    const wait=!local&&m.next!==side;
+    render({ctx,m,table,aid,hint,wait,lock:wait||m.finished,redraw,play:k=>{
+      assert.ok(send(m,k));ctx.sel=null;redraw();
+    }});
+  };
+  redraw();
+  const click=key=>{
+    const play=key.length===2?String(chessIndex(key)):key;
+    const item=(table.innerHTML+aid.innerHTML).match(/<button[^>]+>/g).find(x=>x.includes('data-play="'+play+'"'));
+    assert.ok(item&&!item.includes('disabled'),key);
+    table.onclick({target:{closest:()=>({dataset:{play}})}});
+  };
+  return {table,aid,hint,click};
+}
+
+test('Начало, индексы, защита от чужого хода, дубликата и некорректного кода',()=>{
+  const m=game(),msg={type:'move',seq:0,round:0,cell:find(m,'e2e4')};
+  assert.equal(m.moves.length,20);
+  assert.equal(m.board[chessIndex('e1')],'K');
+  assert.equal(m.board[chessIndex('e8')],'k');
+  assert.equal(m.apply(msg,1),false);
+  for(const i of [-1,0.5,20,4096])assert.equal(send(m,i),false);
+  assert.equal(m.apply(msg,0),true);
+  assert.equal(m.apply(msg,1),false);
+  assert.equal(m.seq,1);
+});
+test('Мат, запрет последующих ходов, обмен цветами после реванша',()=>{
+  const row='f2f3 e7e5 g2g4 d8h4',m=game(row);
+  assert.equal(screen(m).hint.textContent,'Мат');
+  assert.equal(m.winner,1);
+  assert.equal(send(m,0),false);
+  const again={type:'again',round:0};
+  assert.ok(m.apply(again,0));
+  assert.ok(!m.apply(again,0));
+  assert.ok(m.apply(again,1));
+  assert.equal(m.next,1);
+  assert.equal(m.chessLast,null);
+  assert.equal(m.chess.fen(),game().chess.fen());
+  assert.deepEqual(m.wins,[0,1]);
+  moves(m,row);
+  assert.equal(m.winner,0);
+  assert.deepEqual(m.wins,[1,1]);
+});
+test('Короткая и длинная рокировки переносят обе фигуры',()=>{
+  const m=game('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6'),ui=screen(m);
+  ui.click('e1');
+  assert.match(ui.hint.textContent,/Рокировка.*g1/);
+  ui.click('g1');
+  assert.deepEqual(m.board.slice(60),['','R','K','']);
+  assert.deepEqual(m.changed,[63,61]);
+  const long=game('d2d4 d7d5 c1f4 c8f5 b1c3 b8c6 d1d2 d8d7 e1c1 e8c8');
+  assert.deepEqual(long.board.slice(0,5),['','','k','r','']);
+  assert.deepEqual(long.board.slice(56,61),['','','K','R','']);
+  const attacked=ending('4k3/8/8/8/8/8/8/4K2R b K - 0 1','e8d8');
+  assert.ok(find(attacked,'e1g1')>=0);
+  const no=ending('4kr2/8/8/8/8/8/8/4K2R b K - 0 1','e8d8');
+  assert.equal(find(no,'e1g1'),-1);
+});
+test('Взятие на проходе доступно ровно один ответный ход',()=>{
+  const row='e2e4 a7a6 e4e5 d7d5',m=game(row),ui=screen(m);
+  ui.click('e5');
+  assert.match(ui.hint.textContent,/на проходе.*d6/);
+  ui.click('d6');
+  assert.equal(m.board[19],'P');assert.equal(m.board[27],'');
+  assert.deepEqual(m.changed,[27]);
+  assert.equal(find(game(row+' a2a3 a6a5'),'e5d6'),-1);
+});
+test('Превращение с взятием, отмена выбора и все четыре варианта',()=>{
+  for(const type of 'qrbn'){
+    const m=game('a2a4 b7b5 a4b5 a7a6 b5a6 h7h6 a6a7 h6h5'),ui=screen(m);
+    ui.click('a7');ui.click('b8');
+    assert.equal(ui.aid.innerHTML.match(/data-play="promotion/g).length,4);
+    assert.match(ui.aid.innerHTML,/Ферзь.*Ладья.*Слон.*Конь/);
+    ui.click('b8');
+    assert.equal(ui.aid.innerHTML,'');
+    assert.equal(m.seq,8);
+    ui.click('b8');ui.click('promotion'+find(m,'a7b8'+type));
+    assert.equal(m.board[1],type.toUpperCase());
+  }
+});
+test('Чёрные видят развёрнутую доску, при ожидании все ходы заблокированы',()=>{
+  const ui=screen(game(),false,1);
+  assert.match(ui.table.innerHTML,/^<button[^>]*data-play="63"[^>]*disabled/);
+  assert.equal(ui.table.innerHTML.match(/ disabled/g).length,64);
+});
+test('Отпускание фигуры на разрешённой цели, за пределами доски и отмена жеста',()=>{
+  const m=game(),ui=screen(m),t=ui.table;
+  const classList={add(){},remove(){}};
+  const origin={
+    dataset:{play:String(chessIndex('e2'))},classList,
+    getBoundingClientRect:()=>({left:140,top:210,width:35,height:35}),
+    querySelector:()=>({style:{}})
+  };
+  const target={classList,click:()=>ui.click('e4')};
+  t.querySelector=()=>origin;t.contains=node=>node===target;
+  t.setPointerCapture=id=>assert.equal(id,4);
+  t.ownerDocument={elementFromPoint:x=>x<0?null:{closest:()=>target}};
+  function drag(type,x){
+    const pointer={pointerId:4,isPrimary:true,button:0,buttons:1,clientX:157,clientY:227};
+    t.onpointerdown({...pointer,target:{closest:()=>origin}});
+    t.onpointermove({...pointer,clientY:213});
+    t['on'+type]({...pointer,type,buttons:0,clientX:x,clientY:157});
+  }
+  drag('pointercancel',157);assert.equal(m.seq,0);
+  drag('pointerup',-1);assert.equal(m.seq,0);
+  drag('pointerup',157);assert.equal(m.seq,1);
+  assert.equal(m.board[chessIndex('e4')],'P');
+  assert.equal(m.board[chessIndex('e2')],'');
+});
+test('Пат, повторение, нехватка материала и шах при ничьей по правилу 50 ходов',()=>{
+  const scenarios=[
+    [ending('7k/8/5KQ1/8/8/8/8/8 w - - 0 1','g6f7'),'Пат'],
+    [game('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8'),'Троекратное повторение'],
+    [ending('7k/8/6K1/8/8/8/1r6/2B5 w - - 0 1','c1b2'),'Недостаточно фигур для мата'],
+    [ending('7k/8/8/5K2/8/8/8/R7 w - - 99 53','a1a8'),'Правило 50 ходов']
+  ];
+  assert.equal(scenarios.at(-1)[0].check,true);
+  for(const [m,status] of scenarios){
+    assert.ok(m.finished);assert.equal(m.winner,null);assert.equal(screen(m).hint.textContent,status);
+    assert.deepEqual(m.wins,[0,0]);
+  }
+});

@@ -1,0 +1,201 @@
+// Уголки. У каждого игрока девять фишек и финишный квадрат 3×3.
+export const info={corners:['Уголки','Тактика','5–10 мин','Переведите все девять фишек в противоположный угол.',
+ 'Коралл начинает внизу слева и идёт в красный угол справа вверху. Мята идёт из верхнего правого угла в зелёный слева внизу. Стрелка на фишке указывает на её цель.',
+ 'Выберите фишку, затем место для неё. Точка означает шаг на соседнюю клетку, кольцо — прыжок через одну фишку любого цвета. Ходите по горизонтали или вертикали. Фишки остаются на доске.',
+ 'За ход можно сделать один шаг или серию прыжков с поворотами. Сразу нажмите на конечную клетку. Число в кольце показывает, сколько прыжков сделает фишка.',
+ 'Фишка, попавшая на финиш, дальше ходит только внутри этого квадрата. Если место на финише занято соперником, нажмите на знак обмена ⇄. Чужая фишка перейдёт на ваше прежнее место.',
+ 'Победите, собрав все девять фишек на финише или лишив соперника хода. После 80 ходов каждого побеждает тот, у кого на финише больше фишек. При равенстве, одновременном финише или третьем повторении позиции — ничья.'
+]};
+export const statNames={corners:'На месте'};
+export const colors={corners:'#afdcff'};
+
+const cells=Array.from({length:64},(_,i)=>i);
+const goal=cells.map(i=>i<24&&i%8>=5?0:i>=40&&i%8<3?1:-1);
+const neighbors=cells.map(i=>{
+ const x=i%8,y=i>>3;
+ return [[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>{
+   const at=n=>x+dx*n<0||x+dx*n>=8||y+dy*n<0||y+dy*n>=8?-1:i+(dx+dy*8)*n;
+   return [at(1),at(2)];
+ }).filter(([near])=>near>=0);
+});
+
+// Один код на каждое достижимое поле. Поиск в ширину восстанавливает
+// кратчайшую цепочку в одинаковом порядке на обоих устройствах.
+function paths(board,from){
+ const owner=board[from],found=new Map([[from,[from]]]),queue=[from];
+ function visit(i,to,another){
+   if(to<0||found.has(to)||goal[i]===owner&&goal[to]!==owner)return;
+   const swap=goal[to]===owner&&board[to]===1-owner;
+   if(board[to]>=0&&!swap)return;
+   found.set(to,[...found.get(i),to]);
+   if(another&&!swap)queue.push(to);
+ }
+ for(const i of queue){
+   for(const [near,far] of neighbors[i]){
+     if(i===from)visit(i,near,false);
+     if(board[near]>=0&&near!==from)visit(i,far,true);
+   }
+ }
+ found.delete(from);
+ return found;
+}
+function moves(board,p){
+ const codes=[];
+ for(const i of cells)if(board[i]===p){
+   for(const to of paths(board,i).keys())codes.push(i*64+to);
+ }
+ return codes;
+}
+const LIMIT=160;
+export const rules={corners:{
+ init(m){
+   m.board=goal.map(g=>g<0?-1:1-g);
+   m.route=[];m.swap=false;m.score=[0,0];
+ },
+ legal(m){return moves(m.board,m.turn)},
+ act(m,code){
+   const from=code>>6,to=code%64,b=m.board;
+   m.route=paths(b,from).get(to);m.from=from;m.last=to;m.swap=b[to]>=0;
+   [b[from],b[to]]=[b[to],b[from]];
+   m.score=[0,1].map(p=>cells.filter(i=>goal[i]===p&&b[i]===p).length);
+   if(m.score.includes(9)||m.seq>=LIMIT)m.tally();
+   else if(!moves(b,1-m.turn).length)m.end(m.turn);
+ },
+ key(m){return m.board.join('')+'/'+m.turn}
+}};
+
+const navy='#162653',coral='#ff7359',mint='#49ddbc',yellow='#ffda5b';
+const place=(x,y,k,body)=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>';
+const dot=(x,y,r,fill,stroke='none',w=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
+const path=(d,fill='none',stroke=navy,w=3)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
+function peg(side){
+ const paint=side?mint:coral;
+ return '<g stroke-linecap="round" stroke-linejoin="round">'+
+   path('M-16 -5V2a16 16 0 0 0 32 0v-7Z',side?'#108575':'#ce4939',navy,2.4)+
+   dot(0,-3,16,paint,navy,2.4)+
+   path('M-11 -7Q-9 -13 -3 -14','none','#fffc',2.4)+
+   '<g transform="translate(0 -3) rotate('+(side?180:0)+')">'+
+   path('M-8 5L1-4H-4V-8H8V4H4V-1L-5 8Z','#fffef7',navy,1.35)+'</g></g>';
+}
+const pegs=[peg(0),peg(1)];
+function cover(){
+ const sockets=Array.from({length:20},(_,i)=>dot(56+i%5*32,42+(i/5|0)*23,5,'#c7a471','#947446',1.2)).join('');
+ const star=path('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',yellow,navy,2.4);
+ return '<ellipse cx="122" cy="134" rx="76" ry="7" fill="#16265330"/>'+
+   '<g transform="rotate(-8 120 77)">'+
+   '<rect x="36" y="31" width="168" height="101" rx="15" fill="#bc7f40" stroke="'+navy+'" stroke-width="3"/>'+
+   '<rect x="36" y="23" width="168" height="101" rx="15" fill="#fff0c9" stroke="'+navy+'" stroke-width="3"/>'+
+   path('M40 77H100V120H52Q40 120 40 108Z','#a0efda','none')+
+   path('M200 70H140V27H188Q200 27 200 39Z','#ffb8a4','none')+sockets+
+   '<path d="M56 88Q88 4 120 67T184 65" fill="none" stroke="'+navy+'" stroke-width="3.5" stroke-dasharray="3 7"/>'+
+   place(183,54,1.15,pegs[1])+place(153,76,1.06,pegs[1])+place(60,92,1.24,pegs[0])+
+   '<ellipse cx="111" cy="94" rx="16" ry="5" fill="#16265336"/>'+
+   place(107,46,1.52,pegs[0])+path('M91 73l-6 10m18-8-4 9','none',navy,2.7)+
+   '</g>'+place(27,52,.97,star)+place(213,101,.76,star);
+}
+export const covers={corners:cover()};
+
+const jumpCount=route=>[1,8].includes(Math.abs(route[1]-route[0]))?0:route.length-1;
+const coord=i=>100*(i%8)+50+','+(100*(i>>3)+50);
+const sideName=['Коралл','Мята'];
+function trace(route){
+ if(!route.length)return '';
+ return '<polyline points="'+route.map(coord).join(' ')+'" fill="none" stroke="#304fae" stroke-width="8" stroke-linecap="round" stroke-dasharray="3 15"/>'+
+   route.slice(1,-1).map(i=>dot(100*(i%8)+50,100*(i>>3)+50,12,yellow,navy,5)).join('');
+}
+function animateRoute(table,m){
+ if(document.documentElement.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const cell=i=>table.querySelector('[data-play="'+i+'"]');
+ const dst=cell(m.last),piece=dst.querySelector('.crn-peg');
+ if(!piece?.animate)return;
+ const count=jumpCount(m.route),duration=count?Math.min(1040,130+count*160):190;
+ const offsets=m.route.map(i=>{
+   const el=cell(i);
+   return [el.offsetLeft-dst.offsetLeft,el.offsetTop-dst.offsetTop];
+ });
+ const frame=(x,y,k=1)=>({transform:'translate('+x+'px,'+y+'px) scale('+k+')'});
+ const frames=[];
+ for(const [n,[x,y]] of offsets.entries()){
+   if(count&&n){
+     const [a,b]=offsets[n-1];
+     frames.push(frame((x+a)/2,(y+b)/2-dst.offsetHeight*.24,1.16));
+   }
+   frames.push(frame(x,y));
+ }
+ piece.animate(frames,{duration,easing:'ease-in-out'});
+ if(m.swap){
+   const [x,y]=offsets[0],back=cell(m.from).querySelector('.crn-peg');
+   back?.animate?.([frame(-x,-y),frame(-x/2,-y/2+dst.offsetHeight*.32,.8),frame(0,0)],{duration,easing:'ease-in-out'});
+ }
+}
+function prompt(m,selected,options){
+ if(m.finished){
+   if(m.score.includes(9))return m.winner===null?'Оба угла заполнены':'Все 9 фишек на месте!';
+   if(m.seq>=LIMIT)return 'На финише · '+m.score.join(' : ');
+   return m.winner===null?'Троекратное повторение':'У соперника нет ходов';
+ }
+ if(selected===null){
+   if(m.seq>=LIMIT-10)return 'До конца партии · '+(LIMIT-m.seq);
+   return m.turn?'В левый нижний угол':'В правый верхний угол';
+ }
+ if([...options.keys()].some(i=>m.board[i]>=0))return '⇄ Обмен на финише';
+ if([...options.values()].some(route=>route.length>2))return 'В кольце — число прыжков';
+ return '● Шаг · ○ Прыжок';
+}
+export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
+ const key=m.round+'/'+m.seq,b=m.board;
+ const selected=lock?null:ctx.sel??null;
+ const sources=new Set(lock?[]:m.legal().map(code=>code>>6));
+ const options=selected===null?new Map():paths(b,selected);
+ table.className='table corners';
+ const cellsHtml=cells.map(i=>{
+   const owner=b[i],home=goal[i],source=sources.has(i),route=options.get(i);
+   const jumps=route?jumpCount(route):0,swap=route&&owner>=0;
+   const label=['Ряд '+(1+(i>>3)), 'клетка '+(1+i%8)];
+   const classes=['crn-cell'];
+   if(home>=0){classes.push('crn-goal'+home);label.push('финиш игрока '+sideName[home])}
+   if(source)classes.push('crn-source');
+   if(i===selected){classes.push('crn-selected');label.push('выбрана')}
+   if(i===m.from)classes.push('crn-origin');
+   if(i===m.last)classes.push('crn-latest');
+   let body='';
+   if(owner>=0){
+     body='<svg class="crn-peg" aria-hidden="true" viewBox="-21 -21 42 42">'+pegs[owner]+'</svg>';
+     label.push('фишка '+sideName[owner]);
+   }
+   if(route){
+     classes.push('crn-dest');
+     if(swap)classes.push('crn-swap');
+     if(jumps)classes.push('crn-jump');
+     label.push(jumps?'прыжков '+jumps:'шаг');
+     if(swap)label.push('обмен фишками');
+     body+='<span aria-hidden="true" class="crn-mark">'+(swap?'⇄':jumps>1?jumps:'')+'</span>';
+   }
+   return '<button type="button" class="'+classes.join(' ')+'" aria-label="'+label.join(', ')+
+     '" data-play="'+i+'" '+(source||route?'':'disabled')+'>'+body+'</button>';
+ }).join('');
+ const road=selected===null?trace(m.route):'';
+ table.innerHTML=cellsHtml+'<svg class="crn-road" viewBox="0 0 800 800" aria-hidden="true">'+road+'</svg>';
+ aid.innerHTML='';
+ hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?'Ход соперника':prompt(m,selected,options);
+ if(fresh&&m.route.length)animateRoute(table,m);
+ let hover=-1;
+ table.onpointermove=selected===null?null:e=>{
+   const el=e.target.closest('button.crn-dest');
+   const i=el?Number(el.dataset.play):-1;
+   if(hover===i)return;
+   hover=i;
+   table.querySelector('.crn-road').innerHTML=trace(options.get(i)||[]);
+ };
+ table.onclick=e=>{
+   const el=e.target.closest('button[data-play]');
+   if(!el||el.disabled||lock||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
+   const i=Number(el.dataset.play),keyboard=el.matches(':focus-visible');
+   if(options.has(i))play(selected*64+i);
+   else if(sources.has(i)){ctx.sel=i===selected?null:i;redraw()}
+   if(keyboard&&!ctx.closed){
+     const next=table.querySelector('.crn-dest')||table.querySelector('[data-play="'+i+'"]:enabled')||table.querySelector('.crn-source');
+     next?.focus({preventScroll:true});
+   }
+ };
+}

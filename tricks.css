@@ -1,0 +1,128 @@
+/* Взятки. Два места на сукне, до девяти карт в руке без прокрутки. */
+#arena #board.table.tricks{
+  --ink:#162653;--tr-light:#695095;--tr-dark:#392869;
+  --tr-face:#fffef9;--tr-base:#fcf1da;--tr-off:#d6cfe2;--tr-gold:#ffdc75;
+  --tr-gap:clamp(4px,1.65cqw,8px);--limit:490px;
+  width:min(100%,var(--limit));height:calc(100% - 8px);max-height:520px;aspect-ratio:auto;
+  display:grid;grid-template-columns:100%;grid-template-rows:auto minmax(0,4fr) auto minmax(0,5fr);
+  gap:clamp(4px,1.7cqh,10px);padding:clamp(7px,2.4cqw,12px);border:3px solid var(--ink);border-radius:24px;
+  background:
+    radial-gradient(#ece1ff13 1px,transparent 1.1px) center/10px 10px,
+    radial-gradient(ellipse at 42% 33%,var(--tr-light),var(--tr-dark) 92%);
+  box-shadow:inset 0 0 0 3px #f7deff27,0 5px var(--ink);
+  color:#fff;font-size:clamp(11px,3.8cqw,16px);font-weight:800;line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+:root[data-theme=night] #arena #board.table.tricks{
+  --tr-light:#433862;--tr-dark:#201c41;--tr-face:#efede7;--tr-base:#e5ddcf;--tr-off:#b6adc7;
+  border-color:#766a9f;box-shadow:inset 0 0 0 2px #f7deff18,0 5px #090e26;
+}
+.tricks .tr-seat0{--tr-player:#ff846c}
+.tricks .tr-seat1{--tr-player:#49ddbc}
+.tricks .tr-head,.tricks .tr-bar,.tricks .tr-trump,.tricks .tr-trump b,
+.tricks .tr-player,.tricks .tr-points{
+  display:flex;align-items:center;gap:var(--tr-gap);
+}
+.tricks .tr-head,.tricks .tr-bar{justify-content:space-between;padding-inline:3px}
+.tricks .tr-trump b{
+  padding:4px 8px;gap:4px;box-shadow:0 2px var(--ink);border-radius:8px;
+  color:var(--ink);background:var(--tr-face);
+}
+.tricks .tr-suit{width:1.18em;height:1.18em;fill:currentColor;stroke:none;pointer-events:none}
+.tricks .tr-trump b.tr-red,.tricks .tr-card.tr-red{color:#bb273e}
+.tricks .tr-duel{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(72px,27cqw,123px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);align-items:center;border-radius:16px;
+  padding:clamp(5px,1.8cqh,10px);background:#170d383d;
+  box-shadow:inset 0 2px #1207282e,inset 0 -1px #fff3;
+}
+.tricks .tr-place{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;gap:clamp(5px,1.6cqh,9px);
+  justify-items:center;justify-self:end;height:100%;width:min(100%,21cqw,16cqh,94px);
+}
+.tricks .tr-place:last-child{justify-self:start}
+.tricks .tr-place:first-child .tr-card{transform:rotate(-4deg)}
+.tricks .tr-place:last-child .tr-card{transform:rotate(4deg)}
+.tricks .tr-player{gap:4px;font-size:.95em}
+.tricks .tr-player:before,.tricks .tr-points i{
+  content:"";width:.78em;aspect-ratio:1;border-radius:50%;
+  background:var(--tr-player,#271a48);box-shadow:0 1px #170e35, inset 0 1.8px #fff4;
+}
+.tricks .tr-result,.tricks .tr-final,.tricks .tr-show{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:clamp(3px,1.4cqh,9px);color:#fff2c6;
+}
+.tricks .tr-result{max-width:7em;margin:auto;text-wrap:balance}
+.tricks .tr-crown{width:2.2em;height:1.8em;fill:var(--tr-gold);stroke:#995412;stroke-width:1.8;stroke-linejoin:round}
+.tricks .tr-arrow{width:2.7em;height:1.25em;stroke:var(--tr-gold);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tricks .tr-bar{border-top:1px dashed #dacaec9e;padding-top:clamp(3px,1.5cqh,9px)}
+.tricks .tr-points{gap:clamp(3px,1.25cqw,7px)}
+.tricks .tr-points .tr-now{outline:2px solid var(--tr-gold);outline-offset:1px}
+.tricks .tr-hand{
+  display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:center;
+  gap:var(--tr-gap);min-height:0;
+}
+#board.tricks .tr-play{
+  /* Пять карт сверху и до четырёх снизу. Последний ряд всегда по центру. */
+  width:calc((100% - 4 * var(--tr-gap) - 1px) / 5);height:100%;max-height:min(28cqw,123px);
+  border-radius:10px;padding:0;gap:0;transition:transform .14s;opacity:1;
+  -webkit-text-fill-color:currentColor;
+}
+#board.tricks .tr-two .tr-play{height:calc((100% - var(--tr-gap)) / 2)}
+#board.tricks .tr-play:focus-visible{outline:3px solid white;outline-offset:2px}
+.tricks .tr-card,.tricks .tr-slot,.tricks .tr-back{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+  width:100%;height:100%;pointer-events:none;border-radius:clamp(6px,2.5cqw,12px);
+  background:linear-gradient(140deg,var(--tr-face) 60%,var(--tr-base));
+  box-shadow:0 2.5px var(--ink),0 4px 6px #17062759,inset 0 -3px #c085501c;
+  border:1.5px solid var(--ink);color:var(--ink);
+  font-size:clamp(15px,min(6cqw,5.6cqh),27px);line-height:1;gap:3%;
+}
+.tricks .tr-card b{letter-spacing:-.04em}
+.tricks .tr-card .tr-crown{position:absolute;top:3%;right:4%;width:26%;height:22%}
+.tricks .tr-card .tr-suit{width:58%;height:42%;max-height:1.7em}
+.tricks .tr-play:disabled .tr-card{background:var(--tr-off);box-shadow:0 2px var(--ink)}
+.tricks .tr-won .tr-card,.tricks .tr-play:enabled .tr-card{
+  border-color:#ffdc75;box-shadow:0 3px #df9d34,0 5px 6px #210e3e52,inset 0 0 0 1px #ffe797;
+}
+.tricks .tr-won .tr-player{color:var(--tr-gold)}
+.tricks .tr-play:active:enabled{transform:translateY(-5px)}
+.tricks .tr-slot{
+  border:2px dashed #d7cdff73;background:#22143426;box-shadow:none;
+}
+.tricks .tr-slot:before{content:"";width:.9em;aspect-ratio:1;border:2px solid #d7cdff54;transform:rotate(45deg);border-radius:3px}
+.tricks .tr-show,.tricks .tr-final{grid-row:3 / span 2;border-top:1px dashed #dacaec9e;font-size:1.15em}
+.tricks .tr-back{
+  width:clamp(36px,14cqh,77px);height:clamp(45px,20cqh,108px);transform:rotate(-8deg);
+  border:3px solid white;color:white;margin-bottom:.3em;
+  background:repeating-linear-gradient(45deg,#4756c5 0 3px,#687af6 3px 6px);
+  box-shadow:inset 0 0 0 3px #4756c5,0 2px var(--ink),5px 4px #fff,6px 6px var(--ink);
+}
+.tricks .tr-final strong{font:800 clamp(22px,8cqh,46px)/1.2 var(--display);color:white}
+@container (height >= 350px){
+  .tricks .tr-card b{position:absolute;left:8%;top:6%}
+  .tricks .tr-card .tr-suit{margin-top:24%;height:44%}
+}
+@container (height < 270px){
+  #arena #board.table.tricks{font-size:11px;padding:5px;gap:4px}
+  .tricks .tr-card{font-size:clamp(12px,5.6cqh,15px)}
+  .tricks .tr-card .tr-crown{top:-3px;right:-2px;height:12px}
+  .tricks .tr-duel{padding:4px}
+  .tricks .tr-trump b{padding:2px 6px}
+  .tricks .tr-bar{padding-top:2px}
+  .tricks .tr-result .tr-arrow{display:none}
+}
+@media(hover:hover){
+  .tricks .tr-play:enabled:hover{transform:translateY(-4px)}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .tricks.tr-new .tr-place:first-child:has(+.tr-result .tr-arrow) .tr-card,
+  html:not(.still) .tricks.tr-new .tr-place:last-child .tr-card{animation:tr-place .2s ease-out}
+  html:not(.still) .tricks.tr-new .tr-result .tr-crown{animation:tr-prize .32s ease-out}
+}
+@keyframes tr-place{from{opacity:.5;transform:translateY(-13px) rotate(9deg) scale(.93)}}
+@keyframes tr-prize{from{transform:translateY(-9px) scale(.7)}65%{transform:scale(1.15)}}
+html.still #board.tricks *{animation:none;transition:none}
+@media(prefers-reduced-motion:reduce){
+  #board.tricks *{animation:none;transition:none}
+}

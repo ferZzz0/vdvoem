@@ -1,0 +1,102 @@
+/* Светлые игровые поверхности сохраняют тёмный контур при любой теме. */
+#board:is(.xo,.five,.four,.run,.flip,.draughts,.boxes,.pairs,.nim,.kalah){
+ --ink:#162653;color:#162653;--gold:#ffda5b
+}
+#board:is(.five,.four,.flip,.draughts) .stone{
+ background:radial-gradient(ellipse at 29% 19%,#fffb,transparent 23%),
+ linear-gradient(#fff2 24%,transparent 56%,#15245113),var(--c);
+}
+#board:is(.five,.four,.flip,.draughts) .stone:after{box-shadow:0 1px #fff5}
+#board.xo .recent:not(.hot){background:linear-gradient(150deg,#fff,#e0e7ff);border-color:#4056bc}
+#board.five,#board.kalah{
+ background:repeating-linear-gradient(175deg,transparent 0 11px,#a5651510 11px 12px,transparent 12px 19px),
+ linear-gradient(118deg,#ffeec7,#ffda92 52%,#ffe4b4);
+ box-shadow:inset 0 3px #fff6,inset 0 -4px #b370291f,0 4px #162653;
+}
+#board.five .guide:after{content:"";position:absolute;background:#915923;border-radius:50%;width:14%;aspect-ratio:1}
+#board.five .cell:enabled:active,#board.flip .cell:enabled:active{background:#fff5be;box-shadow:none;transform:none}
+#board.four{
+ background:linear-gradient(147deg,#667cff,#4759da 48%,#3944ac);
+ box-shadow:inset 0 3px #fff5,inset 0 -5px #1424514f,0 4px #162653
+}
+#board.four .slot{box-shadow:inset 0 4px 0 #121b5b88,0 1.5px #fff4}
+#board.four .recent:not(.hot) .stone:after{width:24%;background:#fff;border:1px solid #162653}
+#board.four .column:enabled:is(:active,:focus-visible) .land{background:var(--bg);outline:2px solid var(--c)}
+.streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+#board.five .streaks{inset:5px;width:calc(100% - 10px);height:calc(100% - 10px)}
+#board.four .streaks{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.streaks path{stroke:#162653;stroke-linecap:round;stroke-width:1.55;stroke-dasharray:1 1;filter:drop-shadow(0 .45px #fffa)}
+#board.xo .streaks path{stroke-width:2.1}
+#board.four.played .streaks path{animation-delay:.33s}
+#board.played .streaks path{animation:win-stroke .39s .12s cubic-bezier(.15,.55,.3,1) both}
+@keyframes win-stroke{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+/* Коридор. Стрелки остаются видны на свободных клетках финиша. */
+#board.run{touch-action:none}
+#board.run .square{background-image:linear-gradient(#fff2,transparent);box-shadow:inset 0 -3px #122c610e,inset 0 1px #fff7}
+#board.run .square:is(.to-red,.to-green):empty:not(.can):before{
+ content:"";width:21%;aspect-ratio:1;border:solid #ae4c31a3;border-width:2px 2px 0 0;
+ transform:translateY(17%) rotate(-45deg);border-radius:1px
+}
+#board.run .square.to-green:empty:not(.can):before{transform:translateY(-17%) rotate(135deg);border-color:#12755fa8}
+#board.run .square.can:after{background:var(--shade);box-shadow:0 0 0 4px var(--bg),0 0 0 5px #fff}
+#board.run .square.can.jump:after{width:53%;background:white;border:3px solid var(--shade);box-shadow:0 0 0 2px var(--bg)}
+#board.run .square.can:active{background-color:#fff1ac}
+#board.run .anchor,#board.run .wall-dim{touch-action:none}
+#board.run .anchor:disabled{pointer-events:none}
+#board.run .anchor.valid:before{width:30%;border-width:1.5px;box-shadow:0 1px 3px #17256285}
+#board.run .anchor.valid:active:before{transform:scale(1.3);background:#ffda5b}
+#board.run .wall.preview{z-index:5;box-shadow:0 0 0 2px white,0 0 0 4px #17254e66,inset 0 1px #fff9}
+#board.run .wall.preview:is(.dragging,.blocked){animation:none}
+#board.run .wall.preview.blocked{border-style:dashed;background:#ed5757;opacity:.92}
+#board.run:has(.wall.dragging),#board.run:has(.wall.dragging) .anchor{cursor:grabbing}
+#board.run .anchor.valid:focus-visible{outline-offset:-3px;border-radius:8px}
+
+/* Маркеры результатов не перехватывают касания. */
+#board.flip{background:linear-gradient(145deg,#c8d6ff,#98ace8)}
+#board.flip .cell{background:#edf1ff;box-shadow:inset 0 -2px #1725540a}
+#board:is(.flip,.boxes) .gain,#board.kalah .extra-turn{
+ display:grid;place-items:center;position:absolute;pointer-events:none;border-radius:50%;
+ background:#4656ce;color:white;font:800 clamp(10px,3.8cqw,15px)/1 Manrope,Arial,sans-serif;
+ border:1.5px solid #162653;box-shadow:0 1.5px #162653;
+}
+#board.flip .gain{width:74%;aspect-ratio:1;letter-spacing:-.03em}
+#board.boxes:before{
+ content:"";position:absolute;inset:-7%;border-radius:9%;background:linear-gradient(145deg,#fff,#f8faff);
+ border:2px solid #162653;box-shadow:0 4px #162653,inset 0 -4px #dce5fc;pointer-events:none
+}
+#board.boxes .gain,#board.kalah .extra-turn{width:clamp(18px,7cqw,25px);aspect-ratio:1;color:#162653;background:#ffda5b;z-index:1}
+#board.boxes .pin{background:linear-gradient(#fff 55%,#c9daf5 55%)}
+#board.boxes .edge:enabled:active:before{background:#4054d6}
+#board.draughts .dark{background:linear-gradient(155deg,#6377ac,#485c90)}
+#board.draughts .origin{background:#879ae0}
+#board.draughts .selected{background:#ffde6e}
+#board.draughts .option:after{background:#ffdf66;box-shadow:0 0 0 2px #162653,0 0 0 5px #ffeda463}
+#board.draughts .target .stone{outline:2px dashed #ffe478;outline-offset:1px}
+#board.draughts .selected .stone{transform:translateY(-7%);box-shadow:0 3px 0 #16265380,inset 0 -3px var(--shade)}
+#board.kalah .pit{box-shadow:inset 0 3px 1px #372f6726,0 1px #fff6}
+#board.kalah .extra-turn{top:-3px;right:-3px;width:clamp(15px,5.6cqw,21px)}
+#board.kalah .pit:enabled:active{background:#fff5bf}
+
+#board.pairs .memory:not(.face){
+ background-image:radial-gradient(circle,#fff3 1px,transparent 1.5px),linear-gradient(155deg,#7484f7,#4656d6 63%,#3345bd);
+ background-size:10px 10px,100% 100%;box-shadow:0 3px #162653,inset 0 -3px #16265333,inset 0 2px #fff4
+}
+#board.pairs .memory:not(.face):before{content:"";position:absolute;inset:7%;border:1.5px solid #fff7;border-radius:14%}
+#board.pairs .memory:not(.face) span{font-size:clamp(18px,8cqw,34px);transform:rotate(8deg)}
+#board.pairs .memory:not(.face):enabled:active{transform:translateY(2px);box-shadow:0 1px #162653}
+#board.pairs .memory.owned-card .motif{width:68%;height:68%}
+#board.pairs .memory.owned-card:after{content:"";position:absolute;bottom:3%;width:26%;height:4%;border-radius:6px;background:var(--shade)}
+#board.nim .pile{box-shadow:inset 0 -3px #1626530a,0 1px #15245120;background:linear-gradient(#fff,#f6f9ff)}
+#board.nim .pile.chosen{border-color:#5364dd;background:#e8ebff;box-shadow:inset 0 0 0 1px #5364dd}
+#board.nim .jewel.marked:after{background:#4051d9}
+#game .take-count{display:grid;grid-template-columns:var(--control) minmax(0,1fr) var(--control);gap:8px}
+#game .take-count .btn:not(.primary){font-size:19px;line-height:1;padding:0}
+@media (hover:hover){
+ #board.four .column:enabled:hover .land{background:var(--bg);outline:2px solid var(--c)}
+ #board.flip .cell:enabled:hover .gain{transform:scale(1.1);background:#3040cc}
+ #board.run .anchor:enabled:hover:before{background:#ffda5b}
+}
+@media (prefers-reduced-motion:reduce){
+ #board.played .streaks path{animation:none}
+}

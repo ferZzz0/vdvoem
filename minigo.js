@@ -1,0 +1,156 @@
+// Мини-го на 49 пересечениях. Ход 49 — пас, все остальные коды совпадают
+// с индексами точек на доске. Просмотр площади локален и в журнал не попадает.
+export const info={
+  minigo:['Мини-го','Тактика','5–12 мин','Окружите больше территории на доске 7×7.',
+    'Коралл начинает. Ставьте по камню на свободное пересечение. Соседние по горизонтали или вертикали камни одного цвета образуют группу. Займите последнюю свободную точку рядом с чужой группой, чтобы снять её с доски.',
+    'Нельзя оставить свою группу без свободных соседей, если ход не снимает чужие камни. В этой версии действует суперко. Запрещено повторять любую прежнюю расстановку. Крестики показывают недоступные точки.',
+    'Вверху видно число камней на доске. Каждый даёт одно очко. Нажмите «Площадь», чтобы увидеть итог с учётом территории. Каждый цветной квадрат отмечает дополнительное очко за пустую точку в области, которая граничит только с вашим цветом. Спорные области и снятые камни очков не дают.',
+    'Завершите все захваты до подсчёта. Нажмите «Пас», если больше не хотите ставить камни. После двух пасов подряд игра заканчивается. При равной площади объявляется ничья.']
+};
+export const statNames={minigo:'Очки'};
+const N=7,PASS=N*N,points=Array.from({length:PASS},(_,i)=>i);
+const empty=()=>Array(PASS).fill(-1);
+const near=points.map(i=>[i-N,i+N,i%N?i-1:-1,i%N<N-1?i+1:-1].filter(j=>j>=0&&j<PASS));
+const coord=i=>'ABCDEFG'[i%N]+(N-Math.floor(i/N));
+const names=['Коралл','Мята'];
+
+// Одинаковый обход и для цепочки камней, и для пустой области.
+function region(board,start){
+  const cells=new Set([start]),border=new Set();
+  for(const i of cells)for(const j of near[i]){
+    if(board[j]===board[start])cells.add(j);
+    else border.add(board[j]);
+  }
+  return {cells,border};
+}
+function stoneCount(board){
+  const score=[0,0];
+  for(const v of board)if(v!==-1)score[v]++;
+  return score;
+}
+function area(board){
+  const score=stoneCount(board),territory=empty(),seen=new Set();
+  for(const i of points){
+    if(board[i]!==-1||seen.has(i))continue;
+    const {cells,border}=region(board,i);
+    const owner=border.size===1?[...border][0]:-1;
+    for(const j of cells){seen.add(j);territory[j]=owner}
+    if(owner!==-1)score[owner]+=cells.size;
+  }
+  return {score,territory};
+}
+function placement(m,i){
+  if(m.board[i]!==-1)return null;
+  const b=m.board.slice(),p=m.turn,removed=[];
+  b[i]=p;
+  for(const j of near[i]){
+    if(b[j]!==1-p)continue;
+    const {cells,border}=region(b,j);
+    if(!border.has(-1))for(const k of cells){b[k]=-1;removed.push(k)}
+  }
+  // Сначала снимаем группы соперника. Они могут освободить точку для нас.
+  if(!region(b,i).border.has(-1))return null;
+  const key=b.join('');
+  if(m.seen.has(key))return null;
+  return {b,key,removed};
+}
+export const rules={minigo:{
+  init(m){
+    m.board=empty();m.passes=0;m.lastStone=-1;
+    m.seen.set(m.board.join(''),1);
+  },
+  legal(m){return [...points.filter(i=>placement(m,i)),PASS]},
+  valid(m,i){return i===PASS||!!placement(m,i)},
+  act(m,i){
+    if(i===PASS){
+      m.passes++;
+      if(m.passes===2){m.score=area(m.board).score;m.tally()}
+      return;
+    }
+    const {b,key,removed}=placement(m,i);
+    m.seen.set(key,1);m.passes=0;m.board=b;m.changed=removed;m.lastStone=i;
+    m.score=stoneCount(b);
+  }
+}};
+
+const ink='#162653';
+const circle=(x,y,r,c,s=ink,w=2)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>';
+const stroke=(d,c,w)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-linecap="round"/>';
+const place=(x,y,s,body)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>';
+const gems=[0,1].map(p=>
+  circle(0,1.9,17,p?'#12997e':'#c84339')+
+  circle(0,-.8,16.9,p?'#4ae4bf':'#ff785f')+
+  stroke('M-13 4Q-7 14 4 12Q11 10 13 4','#16265328',3.3)+
+  stroke('M-12 -5Q-10 -11 -4 -12','#fff9',3.4)+
+  circle(1,-12,1.6,'#fffa','none')+
+  (p?circle(0,-.5,6.1,'none','#0f6e6766',1.8):circle(0,-.5,3.8,'#932e2e57','none'))
+);
+const spark='<path d="M0 -12Q2 -2 10 0Q2 2 0 12Q-2 2 -10 0Q-2 -2 0 -12Z" fill="#ffda5b" stroke="'+ink+'" stroke-width="2"/>';
+const coverGrid=Array.from({length:5},(_,k)=>{
+  const i=k*23-46;
+  return stroke('M'+i+' -46V46M-46 '+i+'H46','#885622',1.7);
+}).join('');
+export const colors={minigo:'#b5e3fc'};
+export const covers={minigo:
+  '<ellipse cx="121" cy="135" rx="76" ry="7" fill="#12295726"/>'+
+  '<g transform="translate(119 75) rotate(-10) skewX(-5)" stroke-linejoin="round">'+
+    '<rect x="-63" y="-55" width="126" height="122" rx="12" fill="#c98747" stroke="'+ink+'" stroke-width="3"/>'+
+    '<rect x="-63" y="-62" width="126" height="122" rx="12" fill="#ffd997" stroke="'+ink+'" stroke-width="3"/>'+
+    stroke('M-55 -51Q-55 -55 -50 -55H51','#fff1c9',3)+coverGrid+
+    [[0,-23,0],[23,0,0],[-23,0,0],[0,0,1],[0,23,0],[-23,-23,1],[23,23,1]].map(([x,y,p])=>place(x,y,.59,gems[p])).join('')+
+  '</g>'+place(61,105,1.72,gems[0])+place(175,46,1.52,gems[1])+
+  place(39,44,1,spark)+place(198,107,.85,spark)+place(211,77,.49,spark)
+};
+const lines=Array.from({length:N},(_,k)=>{
+  const n=20+40*k;
+  return 'M20 '+n+'H260M'+n+' 20V260';
+}).join('');
+const grid='<svg class="minigo-grid" viewBox="0 0 280 280" aria-hidden="true">'+
+  stroke(lines,'#81583b',1.45)+
+  [8,12,24,36,40].map(i=>circle(20+40*(i%N),20+40*Math.floor(i/N),i===24?4.1:3.3,'#59422e','none')).join('')+
+  '</svg>';
+const gem=(p,cl)=>'<svg class="minigo-gem '+cl+'" viewBox="-21 -21 42 42" aria-hidden="true">'+gems[p]+'</svg>';
+const mapIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 3V21M15 3V21M3 9H21M3 15H21"/></svg>';
+const passIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H17M11 6L17 12L11 18M21 5V19"/></svg>';
+export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
+  const key=m.round+'/'+m.seq;
+  if(ctx.minigoKey!==key){ctx.minigoKey=key;ctx.minigoShow=m.passes>0}
+  const show=ctx.minigoShow||m.finished,estimate=show?area(m.board):null;
+  const legal=new Set(m.legal());
+  table.className='table minigo minigo-side'+m.turn+(fresh&&m.last!==PASS?' minigo-fresh':'');
+  const cells=points.map(i=>{
+    const p=m.board[i],last=i===m.lastStone,owner=estimate?.territory[i]??-1;
+    const captured=m.changed.includes(i),allowed=legal.has(i);
+    const forbidden=p===-1&&!allowed&&!lock;
+    let body='',label=coord(i);
+    if(p!==-1){
+      body=gem(p,last?'minigo-last':'');
+      label+=', '+names[p]+(last?', последний камень':'');
+    }else{
+      if(owner!==-1)body='<i class="minigo-mark minigo-mark'+owner+'"></i>';
+      if(forbidden)body+='<i class="minigo-ban"></i>';
+      if(captured&&fresh)body+=gem(m.turn,'minigo-gone');
+      label+=owner!==-1?', территория, '+names[owner]:', свободно';
+      if(forbidden)label+=', ход запрещён';
+    }
+    return '<button type="button" class="minigo-point'+(last?' minigo-recent':'')+'" data-play="'+i+'" aria-label="'+label+'"'+(allowed&&!lock?'':' disabled')+'>'+body+'</button>';
+  }).join('');
+  table.innerHTML='<div class="minigo-map">'+grid+cells+'</div>';
+  const off=lock?' disabled':'';
+  aid.innerHTML=m.finished?'':'<div class="minigo-actions">'+
+    '<button type="button" data-play="area" aria-pressed="'+show+'"'+off+'>'+mapIcon+(show?'Скрыть':'Площадь')+'</button>'+
+    '<button type="button" data-play="'+PASS+'"'+off+'>'+passIcon+(m.passes?'Пас и итог':'Пас')+'</button></div>';
+  hint.textContent=m.finished?'Площадь · '+m.score.join(' : '):
+    ctx.stale?'Восстанавливаем связь…':
+    show?(m.passes?'Пас · ':'')+'Площадь '+estimate.score.join(' : '):
+    m.passes?'Ещё один пас завершит партию':
+    m.changed.length?coord(m.lastStone)+' · Снято камней '+m.changed.length:
+    wait?'Ход соперника':legal.size===1?'Ходов нет, нажмите «Пас»':'Поставьте камень на пересечение';
+  table.onclick=aid.onclick=e=>{
+    const el=e.target.closest('button[data-play]');
+    if(!el||el.disabled||lock||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
+    const code=el.dataset.play;
+    if(code==='area'){ctx.minigoShow=!show;redraw();return}
+    if(legal.has(Number(code)))play(Number(code));
+  };
+}
