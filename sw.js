@@ -1,9 +1,9 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const CACHE = PREFIX + '1.0.0';
+const CACHE = PREFIX + '2.0.0';
 const ASSETS = [
-  'index.html','app.js','style.css','links.js','board.js','scan.js','paper.js','manifest.webmanifest',
+  'index.html','app.js','style.css','links.js','board.js','art.js','table.js','club.css','scan.js','paper.js','manifest.webmanifest',
   'assets/app-180.png','assets/app-192.png','assets/app-512.png','assets/app-maskable.png',
   'assets/duel.svg','assets/qr.js','assets/readqr.js','assets/mqtt.js',
   'assets/manrope-cyrillic-600.woff2',
@@ -45,6 +45,7 @@ self.addEventListener('fetch',event=>{
   })());
 });
 self.addEventListener('message',event=>{
+  if(event.data==='update'){ event.waitUntil(self.skipWaiting());return; }
   if (event.data!=='ready?' || !event.ports[0]) return;
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);

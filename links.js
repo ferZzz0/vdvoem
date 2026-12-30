@@ -61,12 +61,12 @@ async function makeTicket(sdp, host, session) {
     payload = await transform(payload, new CompressionStream('deflate'));
     codec = 'Z';
   }
-  return `VD1.${host?'A':'B'}${codec}.${session}.${encode(payload)}`;
+  return `VD2.${host?'A':'B'}${codec}.${session}.${encode(payload)}`;
 }
 
 export async function readTicket(raw, host, session) {
   const code = raw.replace(/\s+/g,'');
-  const match = /^VD1\.([AB])([TZ])\.([A-HJ-NP-Z2-9]{12})\.([a-zA-Z0-9_-]{80,22000})$/.exec(code);
+  const match = /^VD2\.([AB])([TZ])\.([A-HJ-NP-Z2-9]{12})\.([a-zA-Z0-9_-]{80,22000})$/.exec(code);
   if (!match) throw Error('Это не код игры «Вдвоём». Проверьте код и попробуйте ещё раз.');
   const [,kind,codec,id,body] = match;
   if (host && (kind !== 'B' || id !== session)) throw Error('Нужен ответный QR-код именно этой партии.');
@@ -100,11 +100,11 @@ export class Nearby {
     this.pc.oniceconnectionstatechange = () => {
       if (this.pc.iceConnectionState === 'failed') this.fail(this.opened ? LOST : LOCAL_FAIL);
     };
-    if (host) this.bind(this.pc.createDataChannel('vd1',{ordered:true}));
+    if (host) this.bind(this.pc.createDataChannel('vd2',{ordered:true}));
     else this.pc.ondatachannel = e => this.bind(e.channel);
   }
   bind(channel) {
-    if (this.stopped || this.dc || channel.label !== 'vd1') { channel.close(); return; }
+    if (this.stopped || this.dc || channel.label !== 'vd2') { channel.close(); return; }
     this.dc = channel;
     channel.onmessage = e => { if (!this.stopped) this.events.data(e.data); };
     channel.onclose = channel.onerror = () => this.fail(this.opened ? LOST : LOCAL_FAIL);
@@ -169,7 +169,7 @@ export class Online {
     this.id=encode(ticket.slice(0,8));
     this.key=await crypto.subtle.importKey('raw',ticket.slice(8),'AES-GCM',false,['encrypt','decrypt']);
     if(this.stopped) return;
-    const topic='vdxo/v1/'+this.id+'/';
+    const topic='vdxo/v2/'+this.id+'/';
     const incoming=topic+(this.host?'host':'guest');
     this.outgoing=topic+(this.host?'guest':'host');
     this.timer=setTimeout(()=>this.fail(BROKER),16000);

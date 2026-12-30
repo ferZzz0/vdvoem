@@ -8,12 +8,13 @@
   <meta name="apple-mobile-web-app-title" content="Вдвоём">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Крестики-нолики на двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
-  <title>Вдвоём · Крестики-нолики</title>
+  <meta name="description" content="Десять игр для двоих. Играйте по Wi-Fi, через интернет или на одном экране.">
+  <title>Вдвоём · Игры для двоих</title>
   <link rel="icon" href="./assets/app-192.png">
   <link rel="apple-touch-icon" href="./assets/app-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./club.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -39,13 +40,24 @@
   <div id="shell">
     <header>
       <div class="brand"><img src="./assets/app-180.png" alt="" width="37" height="37">Вдвоём</div>
-      <button class="round" id="help" aria-label="Как играть">?</button>
+      <div class="top-tools"><button class="link enter-fast" id="fast"><svg><use href="#i-enter"/></svg>По приглашению</button>
+      <button class="round" id="help" aria-label="Как играть">?</button></div>
     </header>
     <main>
-      <section id="home" class="view">
+      <section id="library" class="view">
+        <h1 class="visually-hidden">Игры для двоих</h1>
+        <div id="feature"></div>
+        <div class="catalog-head"><h2>Все игры</h2><button class="link" id="random"><svg viewBox="0 0 24 24"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 4-4h3m-3-3 3 3-3 3"/></svg>Случайная</button></div>
+        <nav id="filters" aria-label="Подборки"></nav>
+        <div id="shelf"></div>
+      </section>
+      <section id="home" class="view" hidden>
         <div class="hero">
-          <img class="players" src="./assets/duel.svg" alt="" width="420" height="242">
-          <h1>Крестики-нолики</h1>
+          <button id="all" class="link"><svg><use href="#i-back"/></svg>Все игры</button>
+          <div class="poster" id="poster"></div>
+          <h1 id="game-title"></h1>
+          <p id="subtitle"></p>
+          <button id="rules" class="link">Правила игры</button>
         </div>
         <div class="choices">
           <div class="switch" role="group" aria-label="Способ подключения">
@@ -69,13 +81,16 @@
           <button class="link signal" id="meter"><svg><use href="#i-sig"/></svg><span id="delay">Проверка…</span></button>
           <span id="single-label" hidden>Один экран</span>
         </div>
+        <h1 id="playing"></h1>
         <div class="score">
-          <div class="player" id="red"><svg><use href="#i-xmark"/></svg><b id="redname">Вы</b></div>
+          <div class="player" id="red"><svg><use href="#i-xmark"/></svg><b id="redname">Вы</b><small id="stat0"></small></div>
           <div><div class="points"><span id="px">0</span><i>:</i><span id="po">0</span></div><div id="round"></div></div>
-          <div class="player" id="mint"><svg><use href="#i-omark"/></svg><b id="mintname">Друг</b></div>
+          <div class="player" id="mint"><svg><use href="#i-omark"/></svg><b id="mintname">Друг</b><small id="stat1"></small></div>
         </div>
         <h2 id="turn" aria-live="polite"></h2>
         <div id="board" role="group" aria-label="Игровое поле"></div>
+        <div id="actions"></div>
+        <p id="move-info" aria-live="polite"></p>
         <div id="exchange" hidden>
           <button class="btn primary" id="read-move"><svg><use href="#i-qr"/></svg>Принять ход</button>
           <button class="link" id="show-move">Показать мой код</button>
@@ -87,7 +102,10 @@
       </section>
       <noscript>Чтобы запустить игру, включите JavaScript в браузере.</noscript>
     </main>
-    <footer><button class="link" id="install"><svg id="cache-icon" hidden><use href="#i-check"/></svg><span id="cache-text">Загружаем игру…</span></button></footer>
+    <footer>
+      <button class="btn primary" id="upgrade" hidden>Обновить игры</button>
+      <button class="link" id="install"><svg id="cache-icon" hidden><use href="#i-check"/></svg><span id="cache-text">Загружаем игру…</span></button>
+    </footer>
   </div>
   <dialog id="modal" aria-labelledby="modal-title">
     <div class="dialogtop"><h2 id="modal-title"></h2><button class="round" id="close" aria-label="Закрыть"><svg><use href="#i-cross"/></svg></button></div>

@@ -1,48 +1,287 @@
-// Индекс игрока 0 — создатель, 1 — гость. Первым всегда ходит X.
-// После реванша игроки меняются фигурами, счёт остаётся за игроком.
-const lines = [
-  [0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]
-];
-export class Match {
-  constructor() {
-    this.round=0;
-    this.wins=[0,0];
-    this.reset();
+// Идентификаторы игр и числовые коды ходов едины для всех способов подключения.
+// Цвет 0 начинает раунд. Номер телефона и цвет меняются местами при реванше.
+export const games = {
+  run: ['Коридор','Тактика','5–10 мин','Доберитесь до противоположного края раньше соперника.',
+    'Коралл идёт к верхнему краю, мята — к нижнему. Шагайте на соседнюю клетку по прямой. Через соперника можно перепрыгнуть. Если за ним стена или край, разрешён обход по диагонали.',
+    'Вместо шага можно поставить одну из пяти стен. Выберите направление, коснитесь стыка клеток и подтвердите. Нельзя пересекать стены и отрезать кому-либо путь к финишу.',
+    'У каждого есть один рывок за раунд. Он позволяет сделать два шага по прямой через свободную клетку. При третьем повторении позиции или после 150 ходов засчитывается ничья.'],
+  four:['Четыре в ряд','Быстрые','3–5 мин','Соберите линию из четырёх фишек.',
+    'Нажмите на любой столбец. Фишка упадёт в нижнюю свободную ячейку. Соберите четыре своего цвета по вертикали, горизонтали или диагонали. Если поле заполнено и ряда нет, это ничья.'],
+  xo:['Крестики-нолики','Быстрые','1–2 мин','Поставьте три знака в ряд.',
+    'Ходите по очереди в пустые клетки. Крестики начинают. Соберите три своих знака по горизонтали, вертикали или диагонали. Если все клетки заняты и победителя нет, это ничья.'],
+  draughts:['Шашки','Тактика','10–15 мин','Возьмите все шашки соперника или лишите его хода.',
+    'Английские шашки. Простая шашка ходит по диагонали на одну клетку вперёд и бьёт только вперёд. Коралл идёт вверх, мята вниз. На дальней линии шашка становится дамкой и заканчивает ход.',
+    'Выберите шашку, затем подсвеченную клетку. Взятие обязательно. Если можно бить ещё, продолжите той же шашкой. Дамки ходят на одну клетку и бьют в обе стороны. Три одинаковые позиции или 80 ходов без взятий и продвижения простых шашек дают ничью.'],
+  pairs:['Пары','На память','2–4 мин','Откройте больше пар одинаковых карт.',
+    'Откройте две карты. Если рисунки совпали, пара ваша и вы ходите ещё раз. При промахе оба рисунка ненадолго остаются на экране, а ход получает соперник. Побеждает тот, у кого больше пар.'],
+  flip:['Реверси','Тактика','8–12 мин','Завершите партию с большинством фишек.',
+    'Ставьте фишку так, чтобы замкнуть между ней и своей фишкой непрерывный ряд чужих. Срабатывают все восемь направлений. Захваченные фишки меняют цвет.',
+    'Если ходов нет, очередь автоматически переходит к сопернику. Когда оба не могут ходить, побеждает игрок с большим числом фишек.'],
+  boxes:['Точки','Тактика','5–8 мин','Замкните больше квадратов.',
+    'Касайтесь промежутков между соседними точками. За каждую линию, которая закрывает квадрат, получите очко и дополнительный ход. Одна линия может закрыть два квадрата. Победит тот, кто соберёт больше.'],
+  five:['Пять в ряд','Тактика','4–8 мин','Постройте цепочку из пяти камней.',
+    'Кладите камни своего цвета на свободные места. Выигрывает непрерывный ряд из пяти или более камней в любом направлении, включая диагональ. Полное поле без победителя означает ничью.'],
+  nim:['Ним','Быстрые','1–3 мин','Заберите последний кристалл.',
+    'За ход можно забрать сколько угодно кристаллов из одного ряда, но хотя бы один. Нажмите на кристалл, чтобы выбрать его и все справа, затем подтвердите. Победит тот, кто заберёт последний кристалл.'],
+  kalah:['Калах','Тактика','6–10 мин','Соберите больше камней в своей копилке.',
+    'Коралл играет снизу и движется вправо, мята сверху и влево. Выберите непустую лунку своего ряда. Камни раскладываются по одному против часовой стрелки, пропуская чужую копилку.',
+    'Последний камень в своей копилке даёт ещё ход. Попадание в свою пустую лунку напротив непустой чужой переносит оба содержимых в вашу копилку. Как только один ряд опустел, второй игрок забирает остаток своего ряда.']
+};
+export const ids=Object.keys(games);
+export const range=n=>Array.from({length:n},(_,i)=>i);
+const fill=(n,k=-1)=>Array(n).fill(k);
+const count=(a,p)=>a.filter(v=>v===p).length;
+const other=p=>1-p;
+function neighbor(i,dx,dy,n) {
+  const x=i%n+dx,y=Math.floor(i/n)+dy;
+  return x<0 || y<0 || x>=n || y>=n ? -1 : y*n+x;
+}
+const axes=[[1,0],[0,1],[1,1],[1,-1]];
+const dirs=axes.flatMap(([x,y])=>[[x,y],[-x,-y]]);
+const cardinal=dirs.slice(0,4);
+function winLine(m,i,n,k) {
+  for(const [x,y] of axes){
+    const hits=[i];
+    for(const dir of [1,-1]){
+      let j=i;
+      while((j=neighbor(j,x*dir,y*dir,n))>=0 && m.board[j]===m.turn) hits.push(j);
+    }
+    if(hits.length>=k) return hits;
   }
-  reset() {
-    this.board=Array(9).fill('');
-    this.seq=0;
-    this.line=null;
-    this.winner=null;
-    this.finished=false;
-    this.votes=[false,false];
-    this.last=-1;
+}
+function lineGame(n,k,rows=n){
+  return {
+    init(m){m.board=fill(n*rows)},
+    legal(m){return range(rows===n?n*n:n).filter(i=>m.board[i]<0)},
+    act(m,i){
+      if(rows!==n) while(m.board[i+n]===-1) i+=n;
+      m.board[i]=m.turn;m.last=i;
+      m.line=winLine(m,i,n,k);
+      if(m.line) m.end(m.turn);
+      else if(!m.board.includes(-1)) m.end(null);
+    }
+  };
+}
+// Одна стена лежит на двух рёбрах соседних клеток.
+export function wallEdges(w){
+  const k=w%36,a=7*Math.floor(k/6)+k%6;
+  return w<36 ? [[a,a+7],[a+1,a+8]] : [[a,a+1],[a+7,a+8]];
+}
+function openRoad(m,p,blocks){
+  const q=[m.pawns[p]],seen=new Set(q);
+  for(const i of q){
+    if(Math.floor(i/7)===p*6) return true;
+    for(const [x,y] of cardinal){
+      const j=neighbor(i,x,y,7);
+      if(j>=0&&!seen.has(j)&&!blocks.has(i*49+j)){seen.add(j);q.push(j)}
+    }
   }
-  get x(){ return this.round%2; }
-  get next(){ return (this.x+this.seq)%2; }
-  apply(action,player) {
-    if (action.round!==this.round || (player!==0 && player!==1)) return false;
-    if (action.type==='again' && this.finished && !this.votes[player]) {
-      this.votes[player]=true;
-      if (this.votes.every(Boolean)) {
-        this.round++;
-        this.reset();
+  return false;
+}
+function edgeSet(walls) {
+  const s=new Set();
+  for(const w of walls) for(const [a,b] of wallEdges(w)){s.add(a*49+b);s.add(b*49+a)}
+  return s;
+}
+export function canWall(m,w) {
+  if(!Number.isInteger(w)||w<0||w>71||m.walls.some(f=>f%36===w%36)||!m.stock[m.turn])return false;
+  const blocks=edgeSet(m.walls);
+  for(const [a,b] of wallEdges(w)){
+    if(blocks.has(a*49+b))return false;
+    blocks.add(a*49+b);blocks.add(b*49+a);
+  }
+  return openRoad(m,0,blocks)&&openRoad(m,1,blocks);
+}
+export function steps(m) {
+  const p=m.turn,i=m.pawns[p],rival=m.pawns[1-p],blocks=edgeSet(m.walls),out=[];
+  const step=(a,x,y)=>{const b=neighbor(a,x,y,7);return b<0||blocks.has(a*49+b)?-1:b};
+  for(const [x,y] of cardinal){
+    const j=step(i,x,y);
+    if(j<0)continue;
+    const k=step(j,x,y);
+    if(j!==rival){
+      out.push(j);
+      if(m.boost[p] && k>=0 && k!==rival) out.push(50+k);
+    }else if(k>=0)out.push(k);
+    else for(const sign of [-1,1]){
+      const l=step(j,y*sign,x*sign);
+      if(l>=0)out.push(l);
+    }
+  }
+  return out;
+}
+const run={
+  init(m){
+    m.pawns=[45,3];m.stock=[5,5];m.boost=[true,true];m.walls=[];m.owners=[];
+  },
+  legal(m){return steps(m).concat(range(72).filter(w=>canWall(m,w)).map(w=>100+w))},
+  valid(m,i){return i>=100?canWall(m,i-100):steps(m).includes(i)},
+  act(m,i){
+    if(i>=100){m.walls.push(i-100);m.owners.push(m.turn);m.stock[m.turn]--}
+    else{
+      if(i>=50)m.boost[m.turn]=false;
+      m.pawns[m.turn]=i%50;
+      if(Math.floor(i%50/7)===6*m.turn)m.end(m.turn);
+    }
+  },
+  key(m){return [m.pawns.join(','),m.boost.join(','),m.walls.join(','),m.turn].join('/')},
+  limit:150
+};
+function flips(m,i,p){
+  if(m.board[i]!==-1)return [];
+  const all=[];
+  for(const [x,y] of dirs){
+    let j=neighbor(i,x,y,8),row=[];
+    while(j>=0&&m.board[j]===1-p){row.push(j);j=neighbor(j,x,y,8)}
+    if(j>=0&&m.board[j]===p)all.push(...row);
+  }
+  return all;
+}
+const flip={
+  init(m){
+    m.board=fill(64);m.board[27]=m.board[36]=1;m.board[28]=m.board[35]=0;m.score=[2,2];
+  },
+  legal(m,p=m.turn){return range(64).filter(i=>flips(m,i,p).length)},
+  act(m,i){
+    m.changed=flips(m,i,m.turn);
+    for(const j of [i,...m.changed])m.board[j]=m.turn;
+    m.score=[count(m.board,0),count(m.board,1)];
+    if(!this.legal(m,1-m.turn).length){
+      if(!this.legal(m).length)m.tally();
+      else {m.repeat=true;m.note='Соперник пропускает ход'}
+    }
+  }
+};
+export function squareEdges(k){
+  const y=k>>2,x=k%4;
+  return [k,k+4,20+y*5+x,21+y*5+x];
+}
+const boxes={
+  init(m){m.board=fill(40);m.squares=fill(16)},
+  legal(m){return range(40).filter(i=>m.board[i]<0)},
+  act(m,i){
+    m.board[i]=m.turn;m.changed=[];
+    for(const k of range(16)){
+      if(m.squares[k]<0 && squareEdges(k).every(e=>m.board[e]>=0)){
+        m.squares[k]=m.turn;m.score[m.turn]++;m.changed.push(k);m.repeat=true;
       }
+    }
+    if(!m.squares.includes(-1))m.tally();
+  }
+};
+const nim={
+  init(m){m.board=[1,3,5,7]},
+  legal(m){return m.board.flatMap((n,r)=>range(n).map(k=>r*8+k))},
+  act(m,i){m.board[i>>3]=i%8;if(!m.board.some(Boolean))m.end(m.turn)}
+};
+const kalah={
+  init(m){m.board=fill(14,4);m.board[6]=m.board[13]=0},
+  legal(m,p=m.turn){return range(6).map(i=>i+p*7).filter(i=>m.board[i]>0)},
+  act(m,i){
+    const b=m.board,p=m.turn,store=p*7+6;
+    let n=b[i];b[i]=0;
+    while(n){i=(i+1)%14;if(i===13-7*p)continue;b[i]++;n--}
+    m.last=i;
+    if(i===store)m.repeat=true;
+    else if(i>=p*7&&i<store&&b[i]===1&&b[12-i]){
+      const gain=b[12-i]+1;b[store]+=gain;b[i]=b[12-i]=0;m.note='Захват +'+gain;
+    }
+    const done=!this.legal(m,0).length||!this.legal(m,1).length;
+    if(done)for(const who of [0,1]) for(const j of this.legal(m,who)){b[who*7+6]+=b[j];b[j]=0}
+    m.score=[b[6],b[13]];if(done)m.tally();
+  }
+};
+const pairs={
+  init(m){
+    m.board=fill(16);m.deck=range(16).map(i=>i%8);m.reveal=[];
+    let seed=((m.seed+1)*73129+(m.round+1)*104729)>>>0;
+    for(let i=15;i>0;i--){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const j=Math.floor(seed/4294967296*(i+1));
+      [m.deck[i],m.deck[j]]=[m.deck[j],m.deck[i]];
+    }
+  },
+  legal(m){
+    const cards=range(16).filter(i=>m.board[i]<0);
+    return cards.flatMap(i=>cards.filter(j=>i!==j).map(j=>i*16+j));
+  },
+  act(m,v){
+    const a=v>>4,b=v%16;
+    m.reveal=[a,b];
+    if(m.deck[a]===m.deck[b]){
+      m.board[a]=m.board[b]=m.turn;m.score[m.turn]++;m.repeat=true;
+      if(!m.board.includes(-1))m.tally();
+    }
+  }
+};
+// Короткая дамка, обязательное взятие и продолжение серии одной шашкой.
+function draughtMoves(m,side,locked=-1){
+  const simple=[],jumps=[],b=m.board;
+  for(const i of range(64)){
+    if(b[i]<0||b[i]%2!==side||(locked>=0&&i!==locked)) continue;
+    for(const y of (b[i]>=2?[1,-1]:[side?1:-1]))for(const x of [-1,1]){
+      const j=neighbor(i,x,y,8),k=neighbor(i,x*2,y*2,8);
+      if(j<0)continue;
+      if(b[j]===-1)simple.push(i*64+j);
+      else if(b[j]%2!==side&&b[k]===-1)jumps.push(i*64+k);
+    }
+  }
+  return jumps.length||locked!==-1?jumps:simple;
+}
+const draughts={
+  init(m){
+    m.board=range(64).map(i=>((i%8+Math.floor(i/8))%2?(i<24?1:i>=40?0:-1):-1));
+    m.lock=-1;m.score=[12,12];m.quiet=0;
+  },
+  legal(m){return draughtMoves(m,m.turn,m.lock)},
+  act(m,v){
+    const a=v>>6,b=v%64,raw=m.board[a],side=m.turn;
+    const hit=Math.abs(a-b)>9,promote=raw<2&&Math.floor(b/8)===side*7;
+    m.board[a]=-1;m.board[b]=promote?raw+2:raw;m.last=b;
+    if(hit){m.board[(a+b)/2]=-1;m.score[1-side]--}
+    m.lock=-1;
+    if(hit&&!promote&&draughtMoves(m,side,b).length){m.repeat=true;m.lock=b;m.note='Продолжите взятие'}
+    m.quiet=hit||raw<2?0:m.quiet+1;
+    if(!m.repeat&&!draughtMoves(m,1-side).length)m.end(side);
+    else if(m.quiet>=80)m.end(null);
+  },
+  key(m){return m.board.join('')+'/'+m.turn+'/'+m.lock}
+};
+const rules={run,four:lineGame(7,4,6),xo:lineGame(3,3),five:lineGame(9,5),flip,boxes,nim,pairs,draughts,kalah};
+export class Match{
+  constructor(id='xo',seed=1) {
+    if(!ids.includes(id))throw Error('Неизвестная игра');
+    this.id=id;this.seed=seed;this.round=0;this.wins=[0,0];this.reset();
+  }
+  get x(){return this.round%2}
+  get next(){return this.turn^this.x}
+  reset(){
+    this.turn=0;this.seq=0;this.score=[0,0];this.votes=[false,false];this.note='';
+    this.last=-1;this.finished=false;this.line=null;this.winner=null;this.board=[];
+    this.changed=[];this.repeat=false;this.seen=new Map();this.history='';
+    const r=rules[this.id];r.init(this);if(r.key)this.seen.set(r.key(this),1);
+  }
+  end(p){this.finished=true;this.winner=p===null?null:p^this.x;if(p!==null)this.wins[this.winner]++}
+  tally(){const [a,b]=this.score;this.end(a===b?null:a>b?0:1)}
+  legal(){return this.finished?[]:rules[this.id].legal(this)}
+  apply(msg,player){
+    if(!msg||msg.round!==this.round||(player!==0&&player!==1))return false;
+    if(msg.type==='again'&&this.finished&&!this.votes[player]){
+      this.votes[player]=true;
+      if(this.votes.every(Boolean)){this.round++;this.reset()}
       return true;
     }
-    const i=action.cell;
-    if (action.type!=='move' || this.finished || action.seq!==this.seq ||
-        player!==this.next || !Number.isInteger(i) || i<0 || i>=9 || this.board[i]) return false;
-    const mark=player===this.x?'x':'o';
-    this.board[i]=mark;
-    this.seq++;
-    this.last=i;
-    this.line=lines.find(line=>line.every(pos=>this.board[pos]===mark));
-    if (this.line) {
-      this.winner=player;
-      this.wins[player]++;
+    const i=msg.cell,r=rules[this.id];
+    if(msg.type!=='move'||this.finished||msg.seq!==this.seq||player!==this.next||
+      !Number.isInteger(i)||i<0||i>4095||!(r.valid?r.valid(this,i):this.legal().includes(i)))return false;
+    this.last=i;this.repeat=false;this.note='';this.changed=[];
+    this.seq++;this.history+=i.toString(36)+'.';
+    r.act(this,i);
+    if(!this.repeat)this.turn^=1;
+    if(!this.finished&&r.key){
+      const key=r.key(this),n=(this.seen.get(key)||0)+1;this.seen.set(key,n);
+      if(n===3||this.seq>=r.limit)this.end(null);
     }
-    this.finished=Boolean(this.line)||this.seq===9;
     return true;
   }
 }

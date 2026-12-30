@@ -1,6 +1,8 @@
 import {Nearby, Online, readTicket, roomFormat, LOCAL_FAIL, CLOUD_FAIL} from './links.js';
 import {renderCode, scanPhoto, scanCamera} from './scan.js';
-import {Match} from './board.js';
+import {Match,ids,games} from './board.js';
+import {cover,colors} from './art.js';
+import {badge,paintTable} from './table.js';
 import {initPaper} from './paper.js';
 
 const $ = id=>document.getElementById(id);
@@ -8,10 +10,52 @@ const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
 const modal=$('modal');
 let mode='near', current=null, stopCamera=null, noteTimer, unread=0;
+let chosen='run',filter='Все',catalogScroll=0;
+const clock='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function catalog(){
+  $('feature').innerHTML=`<button data-game="run" class="run-hero" aria-label="Играть в Коридор">
+      <span class="banner-copy"><strong>Коридор</strong><span>Перекройте путь сопернику и обгоните его.</span>
+      <span class="play-hero"><svg viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></svg>Играть</span></span>
+      ${cover('run')}</button>`;
+  $('filters').innerHTML=['Все','Быстрые','Тактика','На память'].map(v=>`<button data-type="${v}" aria-pressed="${filter===v}">${v}</button>`).join('');
+  $('shelf').innerHTML=ids.filter(g=>filter==='Все'?g!=='run':games[g][1]===filter).map(g=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]}">
+    <span class="cover-img">${cover(g)}</span><strong>${games[g][0]}</strong>
+    <span class="minutes">${clock}${games[g][2]}</span></button>`).join('');
+}
+function selectTitle(id){
+  chosen=id;
+  $('poster').innerHTML=cover(id);
+  $('poster').style.setProperty('--tile',colors[id]);
+  $('game-title').textContent=games[id][0];
+  $('subtitle').textContent=games[id][3];
+}
+function lobby(id){
+  catalogScroll=window.scrollY;
+  selectTitle(id);
+  screen('home');
+}
+$('library').onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  if(btn.dataset.game)lobby(btn.dataset.game);
+  else if(btn.dataset.type){filter=btn.dataset.type;catalog();}
+  else if(btn.id==='random')lobby(ids[Math.floor(Math.random()*ids.length)]);
+};
+$('fast').onclick=()=>{choose('net');begin('net',false)};
+$('all').onclick=()=>{screen('library');window.scrollTo(0,catalogScroll)};
+$('rules').onclick=()=>rules(chosen);
+function rules(id){
+  const [name,,time,goal,...paras]=games[id];
+  showDialog(name,`<div class="rule-art" style="--tile:${colors[id]}">${cover(id)}</div>
+    <p><b>${goal}</b></p>${paras.map(t=>'<p>'+t+'</p>').join('')}
+    <p>Партия занимает примерно ${time}. После реванша первый ход переходит к другому игроку.</p>
+    <button class="btn" id="modes">Как подключиться</button>`);
+  $('modes').onclick=help;
+}
 const tips = {
   near:'Подключитесь к одной сети Wi-Fi или к точке доступа одного из телефонов.',
-  paper:'Без Wi-Fi и интернета. Передавайте каждый ход QR-кодом или пятью цифрами.',
-  net:'Пригласите друга по ссылке. Для игры через ConnectMQ обоим нужен интернет.'
+  paper:'Без сети. Передавайте каждый ход QR-кодом или вводите цифры вручную.',
+  net:'Пригласите друга по ссылке. Для игры через интернет используем тестовый сервер ConnectMQ.'
 };
 function choose(value) {
   mode=value;
@@ -48,10 +92,10 @@ function notify(text) {
 }
 function help() {
   showDialog('Как играть',`
-    <p>Поставьте три своих знака в ряд по вертикали, горизонтали или диагонали. Крестики начинают. В следующем раунде игроки меняются знаками.</p>
+    <p>Выберите игру. Создатель ходит первым. После реванша игроки меняются сторонами.</p>
     <p><b>Рядом.</b> Подключитесь к одной сети Wi-Fi. Первый игрок создаёт игру. Второй нажимает «Присоединиться» и сканирует код первого. Затем первый сканирует ответный код. Для сканирования нужна камера.</p>
     <p>Если один из iPhone раздаёт Wi-Fi, Safari может не установить прямую связь. В таком случае попробуйте режим «По QR».</p>
-    <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» и сканирует код хода или вводит пять цифр. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
+    <p><b>По QR.</b> Когда общей сети нет, первый игрок создаёт игру и делает ход. Второй нажимает «Присоединиться» в той же игре и сканирует код хода или вводит цифры. Затем по очереди передавайте каждый ход кнопкой «Принять ход». В конце нажмите «Сыграть ещё» на обоих телефонах.</p>
     <p><b>Онлайн.</b> Первый игрок отправляет другу ссылку или код комнаты. Второй открывает ссылку или вводит код. Связь идёт через публичный тестовый сервер ConnectMQ. Мы шифруем ходы и сообщения на устройстве. В приглашении есть ключ, передавайте его только другу. Держите игру открытой.</p>
     <p><b>На одном экране.</b> Ходите по очереди на одном телефоне. Сеть не нужна.</p>
     <button class="btn" id="howinstall">Установка на iPhone</button>`);
@@ -66,7 +110,7 @@ function installation() {
   $('done').onclick=()=>modal.close();
 }
 $('install').onclick=installation;
-$('help').onclick=help;
+$('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
 async function saveOffline() {
   const missing='Для офлайн-игры откройте сайт по HTTPS';
   if (!window.isSecureContext || !('serviceWorker' in navigator)) {
@@ -81,6 +125,21 @@ async function saveOffline() {
   try {
     await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
     const reg=await navigator.serviceWorker.ready;
+    function offerUpdate() {
+      if (!reg.waiting || !navigator.serviceWorker.controller) return;
+      $('upgrade').hidden=false;
+      $('upgrade').onclick=()=>{
+        if(current) return;
+        if(!reg.waiting){location.reload();return}
+        navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+        reg.waiting.postMessage('update');
+      };
+    }
+    function watchInstall(){
+      const installing=reg.installing;
+      installing?.addEventListener('statechange',()=>{if(installing.state==='installed')offerUpdate()});
+    }
+    offerUpdate();watchInstall();reg.addEventListener('updatefound',watchInstall);
     const channel=new MessageChannel();
     channel.port1.onmessage=e=>{clearTimeout(timer); status(e.data===true); channel.port1.close();};
     reg.active.postMessage('ready?',[channel.port2]);
@@ -89,7 +148,10 @@ async function saveOffline() {
 
 function screen(view) {
   for (const section of document.querySelectorAll('.view')) section.hidden=section.id!==view;
-  $('install').hidden=view!=='home';
+  $('install').hidden=!['home','library'].includes(view);
+  $('fast').hidden=view!=='library';
+  document.body.dataset.view=view;
+  document.title=(view==='library'?'Игры для двоих':games[chosen][0])+' · Вдвоём';
   $('notice').hidden=true;
   if (modal.open) modal.close();
   window.scrollTo(0,0);
@@ -111,6 +173,8 @@ function clear() {
   current=null;
   stopScan();
   if(ctx) {
+    ctx.closed=true;
+    clearTimeout(ctx.flipTimer);
     clearInterval(ctx.tick);
     clearTimeout(ctx.deadline);
     clearTimeout(ctx.deliveryTimer);
@@ -148,7 +212,7 @@ function deadline(ctx,ms,message) {
 }
 function begin(kind,host,invite='') {
   clear();
-  const ctx=current={kind,host,side:host?0:1,local:kind==='single',match:new Match(),
+  const ctx=current={kind,host,side:host?0:1,local:kind==='single',match:new Match(chosen,10+crypto.getRandomValues(new Uint8Array(1))[0]%90),
     messages:[],playing:false,queue:[],outOrder:0,inOrder:0};
   if (ctx.local) { play(ctx); return; }
   if (kind==='paper') {
@@ -311,7 +375,7 @@ function enterRoom(ctx,invite) {
 }
 function shareRoom(ctx,id) {
   const invitation = new URL('./',location.href);
-  invitation.hash='room='+id;
+  invitation.hash='room='+id+'&game='+ctx.match.id;
   step('Пригласите друга','Отправьте ссылку одному человеку. Другу достаточно открыть её и нажать «Войти».',`
     <div class="box invite"><canvas id="code" aria-label="QR-код онлайн-приглашения" role="img"></canvas></div>
     <button class="btn primary" id="send-invite">${icon('share')}${navigator.share?'Поделиться ссылкой':'Скопировать ссылку'}</button>
@@ -326,7 +390,7 @@ function shareRoom(ctx,id) {
   $('send-invite').onclick=async()=>{
     try {
       if (!navigator.share) return copy(invitation.href,$('room-code'));
-      await navigator.share({title:'Вдвоём',text:'Сыграем в крестики-нолики?',url:invitation.href});
+      await navigator.share({title:'Вдвоём',text:'Сыграем вместе?',url:invitation.href});
     } catch(e) { if(e.name!=='AbortError') notify('Не удалось отправить ссылку. Скопируйте код.'); }
   };
   $('copy-room').onclick=()=>copy(id,$('room-code'));
@@ -344,7 +408,7 @@ async function startOnline(ctx,code) {
 function transmit(ctx, obj) {
   if(ctx!==current) return false;
   try {
-    ctx.link.send(JSON.stringify({...obj,v:1,room:ctx.link.id}));
+    ctx.link.send(JSON.stringify({...obj,v:2,room:ctx.link.id}));
     return true;
   } catch {
     fail(ctx,'Не получилось отправить данные. Создайте игру заново.');
@@ -378,7 +442,7 @@ function ping(ctx) {
   const n=++ctx.num;
   ctx.sent.set(n,performance.now());
   if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
-  send(ctx,{type:'ping',n,side:ctx.side});
+  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed});
 }
 function connected(ctx) {
   if(ctx.ready) return;
@@ -411,9 +475,16 @@ function receive(ctx,data) {
   if(typeof data!=='string' || data.length>2048 || !ctx.ready) return;
   let m;
   try {m=JSON.parse(data);} catch {return;}
-  if (!m || m.room!==ctx.link.id || m.v!==1) return;
+  if (!m || m.room!==ctx.link.id || m.v!==2) return;
   if (m.type==='bye') { fail(ctx,'Друг вышел из игры.'); return; }
   if(m.type==='ping' && Number.isSafeInteger(m.n) && m.side===1-ctx.side) {
+    if(!ctx.host&&!ctx.heard){
+      if(!ids.includes(m.game)||!Number.isInteger(m.seed)||m.seed<10||m.seed>99){
+        fail(ctx,'На телефонах разные версии игры. Обновите приложение и попробуйте снова.');return;
+      }
+      selectTitle(m.game);
+      ctx.match=new Match(m.game,m.seed);
+    }
     ctx.heard=true;
     send(ctx,{type:'pong',n:m.n,side:ctx.side});
     if (ctx===current && ctx.echoes && !ctx.playing) play(ctx);
@@ -480,12 +551,11 @@ function play(ctx) {
   $('single-label').hidden=!!ctx.link;
   $('single-label').textContent=ctx.paper?'По QR':'Один экран';
   $('exchange').hidden=!ctx.paper;
-  $('board').replaceChildren();
-  for(let i=0;i<9;i++){
-    const cell=document.createElement('button');
-    cell.className='cell';
-    cell.onclick=()=>move(ctx,i);
-    $('board').append(cell);
+  const id=ctx.match.id;
+  $('playing').textContent=games[id][0];
+  for(const [index,name] of ['red','mint'].entries()){
+    const player=$(name);
+    player.firstElementChild.outerHTML=badge(id,index);
   }
   screen('game');
   if(ctx.link) meter(ctx);
@@ -499,33 +569,32 @@ function move(ctx,i) {
   if(m.apply(msg,ctx.local?m.next:ctx.side) && (ctx.local||send(ctx,msg))) paint(ctx);
 }
 function paint(ctx) {
-  const m=ctx.match, ownX=ctx.side===m.x;
-  $('redname').textContent=ctx.local?'Крестики':ownX?'Вы':'Друг';
-  $('mintname').textContent=ctx.local?'Нолики':ownX?'Друг':'Вы';
+  const m=ctx.match,id=m.id;
+  const labels=id==='xo'?['Крестики','Нолики']:['Коралл','Мята'];
+  for(const side of [0,1]){
+    const me=ctx.side===(side^m.x);
+    const el=$(side?'mint':'red');
+    el.classList.toggle('on',!m.finished&&side===m.turn);
+    $(side?'mintname':'redname').textContent=ctx.local?labels[side]:me?'Вы':'Друг';
+    const extra=$('stat'+side);
+    extra.textContent=id==='run'?'Стен '+m.stock[side]+(m.boost[side]?' · Рывок':''):
+      ['boxes','pairs','kalah','draughts','flip'].includes(id)?({boxes:'Квадраты',pairs:'Пары',draughts:'Шашки',kalah:'Камни',flip:'Фишки'})[id]+' '+m.score[side]:'';
+    extra.hidden=!extra.textContent;
+  }
   $('px').textContent=m.wins[m.x];
   $('po').textContent=m.wins[1-m.x];
   $('round').textContent='Раунд '+(m.round+1);
   let title;
   if(m.finished) {
-    if(m.winner===null) title='Ничья!';
-    else if(ctx.local) title=m.winner===m.x?'Крестики победили!':'Нолики победили!';
+    if(m.winner===null)title='Ничья!';
+    else if(ctx.local) title=id==='xo'?labels[m.winner^m.x]+' победили!':'Победа · '+labels[m.winner^m.x];
     else title=m.winner===ctx.side?'Вы выиграли!':'Друг выиграл!';
   } else if (ctx.stale) title='Ждём связи…';
-  else if (ctx.local) title=m.next===m.x?'Ход крестиков':'Ход ноликов';
+  else if(ctx.local)title=id==='xo'?(m.turn?'Ход ноликов':'Ход крестиков'):'Ход · '+labels[m.turn];
   else title=m.next===ctx.side?'Ваш ход':'Ход друга';
   $('turn').textContent=title;
-  for (const [i,cell] of Array.from($('board').children).entries()) {
-    const mark=m.board[i];
-    if (cell.dataset.mark!==mark) {
-      cell.dataset.mark=mark;
-      cell.innerHTML=mark?icon(mark+'mark'):'';
-    }
-    cell.setAttribute('aria-label',`Ряд ${Math.floor(i/3)+1}, клетка ${i%3+1}, ${mark==='x'?'крестик':mark==='o'?'нолик':'пусто'}`);
-    cell.disabled=Boolean(ctx.stale || mark || m.finished || (!ctx.local && m.next!==ctx.side));
-    cell.classList.toggle('hot', !!m.line?.includes(i));
-    cell.classList.toggle('faint', !!m.line && !m.line.includes(i));
-    cell.classList.toggle('last',!m.finished && m.last===i);
-  }
+  $('turn').classList.toggle('done',m.finished);
+  paintTable(ctx,move,paint);
   $('again').hidden=!m.finished;
   $('again').disabled=!!ctx.stale || m.votes[ctx.side];
   $('again').innerHTML=icon('again')+(m.votes[ctx.side]?'Ждём друга…':'Сыграть ещё');
@@ -595,17 +664,19 @@ $('talk').onclick=()=>{
   };
 };
 function handleLink() {
-  const code=new URLSearchParams(location.hash.slice(1)).get('room');
+  const params=new URLSearchParams(location.hash.slice(1));
+  const code=params.get('room');
   if(!code || !roomFormat.test(code)) return;
   history.replaceState(null,'',location.pathname+location.search);
   if(current) {notify('Выйдите из текущей игры перед входом по ссылке');return;}
+  if(ids.includes(params.get('game')))selectTitle(params.get('game'));
   choose('net');
   begin('net',false,code);
 }
 window.addEventListener('hashchange',handleLink);
 window.addEventListener('pagehide',()=>{ if (current) clear(); });
-window.addEventListener('pageshow',e=>{ if(e.persisted && !current) home(); });
-choose('near');
+window.addEventListener('pageshow',e=>{ if(e.persisted && !current) screen('library'); });
+catalog();selectTitle('run');screen('library');choose('near');
 handleLink();
 saveOffline();
 
