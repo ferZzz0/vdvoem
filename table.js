@@ -143,7 +143,7 @@ function lineSummary(ctx,table){
  return who+' · '+linePoint(i,8)+' · перевёрнуто '+m.changed.length;
 }
 function lineSnapshot(ctx,table){
- if(ctx.study)return !ctx.forward;
+ if(ctx.study||ctx.replay)return !ctx.forward;
  const m=ctx.match;
  if(ctx.key!==undefined||!m.seq||!['four','five','xo','flip','pairs'].includes(m.id))return false;
  if(ctx.stale&&table.hasAttribute?.('inert')){
@@ -280,12 +280,12 @@ export function paintTable(ctx,move,paint) {
  const key=m.round+'/'+m.seq,fresh=key!==ctx.key&&m.seq>0&&!lineSnapshot(ctx,table);
  if(key!==ctx.key){
    // При продолжении сохранённой партии не показываем прошлый промах повторно.
-   const restoredPairs=m.id==='pairs'&&!fresh&&!ctx.study;
+   const restoredPairs=m.id==='pairs'&&!fresh&&!ctx.study&&!ctx.replay;
    ctx.key=key;ctx.sel=null;ctx.mode=0;ctx.preview=null;
    clearTimeout(ctx.flipTimer);
    if(m.id==='pairs')ctx.pairFocus=null;
    ctx.peek=m.id==='pairs'&&!restoredPairs&&m.reveal.length&&m.board[m.reveal[0]]===-1;
-   if(ctx.peek){
+   if(ctx.peek&&!ctx.study&&!ctx.replay){
      const duration=pairWindow;
      ctx.peekUntil=performance.now()+duration;
      ctx.flipTimer=setTimeout(()=>{
@@ -831,7 +831,7 @@ export function paintTable(ctx,move,paint) {
     // для ввода. Призыв к следующему ходу вернётся с обычной перерисовкой.
     if(!ctx.stale)$('turn').textContent='Запомните карты';
     table.style.setProperty('--pair-window',pairWindow+'ms');
-    table.style.setProperty('--pair-left',Math.max(0,ctx.peekUntil-performance.now())+'ms');
+    if(ctx.peekUntil)table.style.setProperty('--pair-left',Math.max(0,ctx.peekUntil-performance.now())+'ms');
    }
    // Одна и та же рубашка у всех карт. Рисунок попадает в DOM только при открытии.
    const back='<i class="pair-back" aria-hidden="true">'+artSvg(

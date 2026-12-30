@@ -1,10 +1,10 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const RELEASE = '3.0.0';
+const RELEASE = '3.1.0';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
-  'school-art.css','school-art.js',
+  'school-art.css','school-art.js','archive.js','cinema.js','cinema.css',
   'lessons.js','study.css','study.js',
   'journal.js','journal.css',
   'skyline.css','skyline.js','room.js','room.css','circuit.js','profile.js','medals.js','acoustic.js',

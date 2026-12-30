@@ -185,6 +185,34 @@ const opening=`<div class="dk-empty"><span aria-hidden="true">${marks.map(s=>'<i
 const backs=`<div class="dk-pack" aria-hidden="true">${[0,1,2].map(()=>`<span class="dk-back">${cardBack}</span>`).join('')}</div>`;
 
 const cardID=code=>code<100?code:(code-100)%36;
+// Общий телефон. В повторе видны только размеры рук, даже при перемотке.
+// Цвета здесь обозначают места за столом, уже с учётом раунда.
+export function replayCounts(m,actor){
+  const seats=[0,1].map(p=>{
+    const n=m.hands[p].length;
+    const backs=Array.from({length:Math.min(n,3)},()=>'<i>'+cardBack+'</i>').join('');
+    return `<div class="cr-seat t${p}${actor===p?' cr-last':''}">
+      <span class="cr-fan" aria-hidden="true">${backs}</span>
+      <span class="cr-amount"><span>${seat(p)}</span><b>${n}</b></span>
+    </div>`;
+  });
+  return '<div class="cr-counts">'+seats.join('')+'</div>';
+}
+function replayHand(m,ctx,viewer,attacking,label){
+  const p=m.turn;
+  const next=m.finished?m.winner===null?'Ничья':'Без карт · '+label(m.winner^m.x):
+    (!attacking?'Защита':m.board.length?'Подкидка':'Атака')+' · '+label(p);
+  if(ctx.local){
+    return '<div class="dk-row"><span>Карты на руках</span><span>'+next+'</span></div>'+replayCounts(m,ctx.actor);
+  }
+  // Без страниц и кнопок. Большая рука целиком укладывается в несколько рядов.
+  const order=c=>c+(suit(c)===m.trump?40:0);
+  const cards=[...m.hands[viewer]].sort((a,b)=>order(a)-order(b));
+  const n=cards.length,rows=n<=6?1:Math.max(2,Math.ceil(n/9));
+  const faces=cards.map(c=>`<span role="img" aria-label="${name(c)}${suit(c)===m.trump?', козырь':''}">${card(c,m.trump)}</span>`).join('');
+  return `<div class="dk-row"><span class="dk-owner t${viewer}">Ваши карты · ${n}</span><span>${next}</span></div>
+    <div class="cr-hand${rows>1?' cr-compact':''}" style="--cr-cols:${Math.max(1,Math.ceil(n/rows))};--cr-rows:${rows}">${faces||'Нет карт'}</div>`;
+}
 const inside=(r,x,y)=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
 const middle=(r,axis)=>axis==='x'?r.left+r.width/2:r.top+r.height/2;
 function slide(el,from,to,ms){
@@ -320,9 +348,9 @@ export function cardControls({ctx,m,table,viewer,legal,play,pageBy,defend=false}
 export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
   const rival=ctx.training?'Бот':'Друг';
-  lock=lock||ctx.stale||wait||viewer!==m.turn;
+  lock=ctx.replay||lock||ctx.stale||wait||viewer!==m.turn;
   const key=m.round+'/'+m.seq;
-  let ui=ctx.durak;
+  let ui=ctx.replay?{key,target:-1}:ctx.durak;
   const fresh=!ui||ui.key!==key;
   if(fresh){
     const handoff=ctx.local&&(!ui||ui.viewer!==viewer||ui.round!==m.round);
@@ -353,6 +381,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const defence=m.last>=100;
     marked=m.last===TAKE||defence?1-m.lead:m.lead;
     if(m.last===TAKE)caption=label(marked)+(ctx.local||marked!==viewer?' берёт карты':' берёте карты');
+    else if(ctx.replay&&m.last===PASS)caption=label(marked)+' · передача хода';
     else if(defence){
       const attack=m.board[Math.floor((m.last-100)/36)][0];
       caption=label(marked)+' · защита '+short(attack)+' → '+short((m.last-100)%36);
@@ -367,9 +396,16 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const choose=defending&&targets.length>1&&targets.includes(i);
     const label=name(a)+(d>=0?', бита '+name(d):previous?', взята':', для защиты');
     const placed=m.last===(d>=0?cover(i,d):a)||m.last===PASS&&i===m.board.length-1;
+    if(ctx.replay)return `<span role="img" class="dk-duo${d>=0?' dk-done':''}${placed&&m.last!==PASS?' dk-placed':''}" aria-label="${label}">${card(a)}${d>=0?card(d):''}</span>`;
     return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${selected?' dk-focus':''}${placed?' dk-placed':''}" data-target="${i}" aria-label="${label}" ${choose?'aria-pressed="'+selected+'"':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
   }).join('');
   const desk=`<div class="dk-desk${previous?' dk-previous':''}">${caption?`<span class="dk-caption t${marked}" role="status">${caption}</span>`:''}${tableCards||opening}</div>`;
+  if(ctx.replay){
+    table.innerHTML=status+desk+replayHand(m,ctx,viewer,attacking,label);
+    if(ctx.forward&&m.last!==PASS)table.classList.add('dk-deal');
+    aid.innerHTML=hint.textContent='';
+    return;
+  }
   const codeFor=c=>attacking?c:cover(Math.max(0,ui.target),c);
   const playable=c=>legal.includes(codeFor(c));
   const order=c=>(suit(c)===m.trump?40:0)+c;

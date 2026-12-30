@@ -19,6 +19,7 @@ import {guestEntry,gameTicket,countdown} from './room.js';
 import {nextButton,gameChanges} from './circuit.js';
 import {journal,flagJournal,rewardLink} from './journal.js';
 import {school,lessonButton} from './study.js';
+import {attachBookmark} from './cinema.js';
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
@@ -196,8 +197,26 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='3.0.0';
-$('journal').onclick=()=>journal(showDialog);
+const RELEASE='3.1.0';
+$('journal').onclick=()=>journal(showDialog,null,null,openFilm);
+function openFilm(record){
+  if(current)return;
+  const {match,side,kind,key}=record;
+  catalogScroll=window.scrollY;
+  selectTitle(match.id);
+  const ctx=current={
+    match,side,kind,archive:key,local:kind==='single',training:kind==='easy'||kind==='hard',
+    hard:kind==='hard',messages:[],checkpoints:[],host:side===0,brain:{}
+  };
+  play(ctx);
+  const tape=ctx.tape=timeline(match);
+  openReplay(ctx,tape,[$('redname').textContent,$('mintname').textContent]);
+}
+function closeFilm(ctx){
+  if(current!==ctx||!ctx.archive)return;
+  clear();catalog();screen('library');window.scrollTo(0,catalogScroll);
+  if(!updatePending)journal(showDialog,null,null,openFilm,ctx.archive);
+}
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen);flagJournal()}});
 let updatePending='',reloading=false,retryInvite=null;
 function restartIfReady(){
@@ -804,15 +823,16 @@ function changeGame(old,id,seed){
 function play(ctx) {
   clearTimeout(ctx.deadline);
   ctx.playing=true;
-  device.visit(ctx.match.id);
+  if(!ctx.archive)device.visit(ctx.match.id);
   stopScan();
   $('step').replaceChildren();
-  $('meter').hidden=$('talk').hidden=ctx.local || ctx.training || !!ctx.paper;
+  $('meter').hidden=$('talk').hidden=ctx.local || ctx.training || !!ctx.paper || !!ctx.archive;
   $('single-label').hidden=!!ctx.link;
   $('single-label').textContent=ctx.training?'Тренировка · '+(ctx.hard?'Сильный':'Лёгкий'):ctx.paper?'По QR':'Один экран';
   $('exchange').hidden=!ctx.paper;
   const id=ctx.match.id;
-  ctx.switcher=gameChanges(ctx,{dialog:showDialog,send,notify,current:()=>current,change:changeGame});
+  if(ctx.archive)$('single-label').textContent='Сохранённая партия';
+  else ctx.switcher=gameChanges(ctx,{dialog:showDialog,send,notify,current:()=>current,change:changeGame});
   ctx.sendLive=payload=>{if(ctx===current&&id==='hockey'&&!ctx.stale)transmit(ctx,{type:'live',payload,leg:ctx.leg||0})};
   $('playing').textContent=games[id][0];
   $('game').style.setProperty('--tile',colors[id]);
@@ -826,7 +846,7 @@ function play(ctx) {
   paint(ctx);
 }
 function move(ctx,i) {
-  if(ctx!==current || ctx.stale || ctx.review) return;
+  if(ctx!==current || ctx.stale || ctx.review || ctx.archive) return;
   const m=ctx.match;
   const msg={type:'move',cell:i,round:m.round,seq:m.seq};
   if(ctx.paper) {ctx.paper.move(msg);return;}
@@ -867,7 +887,7 @@ function paint(ctx) {
     stopReplay(ctx);
   }
   const changed=ctx.key!==m.round+'/'+m.seq;
-  if(changed){
+  if(changed&&!ctx.archive){
     if(ctx.tape&&modal.open&&$('dialogbody').querySelector('.round-report,.journal-view,.medal-detail,.pick-next'))modal.close();
     ctx.tape=null;
     if(ctx.training)observe(m,ctx.brain,(1-ctx.side)^m.x);
@@ -923,7 +943,7 @@ function paint(ctx) {
     ctx.paper.paint();
     return;
   }
-  if(changed&&m.seq){
+  if(changed&&m.seq&&!ctx.archive){
     const calm=device.option('still')==='yes'||matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(!calm)$('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
     if(m.finished&&m.winner!==null&&(ctx.local||m.winner===ctx.side)){
@@ -939,7 +959,10 @@ function paint(ctx) {
   $('rematch-text').hidden= ctx.detached || !m.finished || !m.votes[1-ctx.side];
   $('rematch-text').textContent='Друг предлагает реванш';
   ctx.paper?.paint();
-  if(ctx.training)scheduleBot(ctx);
+  if(ctx.archive){
+    $('again').disabled=false;
+    $('again').innerHTML=icon('back')+'К повторам';
+  }else if(ctx.training)scheduleBot(ctx);
 }
 function showTotals(ctx){
   ctx.stopAward?.();
@@ -948,33 +971,75 @@ function showTotals(ctx){
   const tape=ctx.tape??=timeline(m);
   const names=[$('redname').textContent,$('mintname').textContent];
   showDialog('Итоги партии',reportCard(m,tape,names,$('turn').textContent)+rewardLink(ctx.earned)+(ctx.switcher?nextButton(ctx):''));
+  const hero=$('dialogbody').querySelector('.recap-hero');
+  if(m.winner===null){
+    hero.classList.add('tied');
+    hero.querySelector('.trophy').outerHTML=`<svg class="trophy" aria-hidden="true" viewBox="0 0 110 86" stroke="#142451" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
+      <path d="M47 6h16l-2 9H49Z" fill="#ffcd56"/>
+      <path d="M55 14v56M20 24h70M20 24 6 51m14-27 14 27m56-27L76 51m14-27 14 27" fill="none"/>
+      <path d="M4 50h32c-2 18-30 18-32 0Z" fill="#ff816c"/>
+      <path d="M74 50h32c-2 18-30 18-32 0Z" fill="#57e5c4"/>
+      <path d="M34 79q0-9 12-9h18q12 0 12 9Z" fill="#ffe17b"/>
+      <circle cx="55" cy="24" r="13" fill="#ffe17b"/>
+      <path d="M49 21h12m-12 6h12"/>
+    </svg>`;
+  }else if(ctx.local||ctx.side===m.winner){
+    const calm=device.option('still')==='yes'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    hero.classList.add('won');
+    if(!calm){
+      hero.insertAdjacentHTML('beforeend',`<button type="button" id="encore" title="Повторить победную сцену" aria-label="Повторить победную сцену"><span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 2v12l10-6Z"/></svg>16 с</span></button>`);
+      $('encore').onclick=()=>{
+        if(ctx!==current||ctx.closed||ctx.review||!m.finished||ctx.match!==m)return;
+        modal.close();
+        const team=m.winner^m.x;
+        celebrate(ctx,team,ctx.local?names[team]:'Вы',false);
+      };
+    }
+  }
   if($('earned-now'))$('earned-now').onclick=()=>journal(showDialog,ctx.earned[0],()=>{if(ctx===current&&m.finished)showTotals(ctx)});
   if($('next-game'))$('next-game').onclick=ctx.switcher.choose;
-  if(tape.playable)$('review').onclick=()=>{
-    if(ctx!==current||ctx.tape!==tape)return;
-    modal.close();
-    ctx.review={round:m.round,tape,names,index:0,running:false};
-    ctx.stopAward?.();
-    $('game').classList.add('reviewing');
-    $('playback').hidden=false;
-    $('board').setAttribute('inert','');
-    $('seek').max=String(tape.size);
-    $('leave').innerHTML=icon('back')+'Назад';
-    seek(ctx,0);
-    playback(ctx,device.option('still')!=='yes'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
-  };
+  if(tape.playable){
+    if(ctx.archive){
+      $('dialogbody').insertAdjacentHTML('beforeend','<button id="go-films" class="btn">К сохранённым повторам</button>');
+      $('go-films').onclick=()=>closeFilm(ctx);
+    }else attachBookmark(ctx);
+    $('review').onclick=()=>openReplay(ctx,tape,names);
+  }
+}
+function openReplay(ctx,tape,names){
+  if(ctx!==current||ctx.tape!==tape)return;
+  if(modal.open)modal.close();
+  ctx.review={round:ctx.match.round,tape,names,index:0,running:false,rate:1};
+  ctx.stopAward?.();
+  $('game').classList.add('reviewing');
+  $('playback').hidden=false;
+  $('board').setAttribute('inert','');
+  $('seek').max=String(tape.size);
+  $('rate').textContent='1×';
+  $('leave').innerHTML=icon('back')+'Назад';
+  seek(ctx,0);
+  playback(ctx,device.option('still')!=='yes'&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 $('totals').onclick=()=>showTotals(current);
 modal.addEventListener('close',()=>current?.switcher?.closed());
 function stopReplay(ctx){
   if(!ctx.review)return;
   clearTimeout(ctx.review.timer);
-  ctx.review.shadow.closed=true;
+  discardFrame(ctx.review.shadow);
   ctx.review=null;
   $('game').classList.remove('reviewing');
   $('playback').hidden=true;
   $('board').removeAttribute('inert');
   $('leave').innerHTML=icon('back')+'Выйти';
+}
+function discardFrame(shadow){
+  if(!shadow)return;
+  shadow.closed=true;
+  clearTimeout(shadow.flipTimer);
+  for(const part of [shadow.echo,shadow.puzzle]){
+    clearTimeout(part?.timer);
+    part?.stopPreview?.();
+  }
 }
 function finishReplay(ctx){
   stopReplay(ctx);
@@ -985,15 +1050,17 @@ function finishReplay(ctx){
 function seek(ctx,index){
   const r=ctx.review;
   if(!r)return;
+  discardFrame(r.shadow);
+  const forward=index===r.index+1;
   r.index=Math.min(r.tape.size,Math.max(0,index));
   const m=r.tape.seek(r.index),p=r.tape.actors[r.index-1];
-  if(r.shadow)r.shadow.closed=true;
-  r.shadow={match:m,side:ctx.side,host:ctx.host,local:ctx.local,training:ctx.training,stale:true};
+  r.shadow={match:m,side:ctx.side,host:ctx.host,local:ctx.local,training:ctx.training,stale:true,
+    actor:p,replay:true,forward,seriesBefore:r.tape.sequences?.[r.index-1]??null};
   $('game').dataset.active=String(p??-1);
   $('game').classList.toggle('finished',m.finished);
   $('turn').textContent=r.index?'Ход '+r.index+' · '+r.names[p]:'Начало партии';
   $('turn').classList.toggle('done',m.finished);
-  $('round').textContent='Повтор';
+  $('round').textContent=ctx.archive?'Запись':'Повтор';
   for(const i of [0,1]){
     $(i?'mint':'red').classList.toggle('on',i===p);
     const stat=$('stat'+i);
@@ -1021,10 +1088,18 @@ function playback(ctx,running){
     if(ctx!==current||ctx.review!==r||!r.running)return;
     if(modal.open||document.hidden){playback(ctx,false);return}
     seek(ctx,r.index+1);
-    if(r.running)r.timer=setTimeout(tick,920);
+    if(r.running)r.timer=setTimeout(tick,delay/r.rate);
   };
-  r.timer=setTimeout(tick,800);
+  const delay=['echo','pairs','dice','darts','curling','bowling','hoops','golf','vaults'].includes(ctx.match.id)?1780:920;
+  r.timer=setTimeout(tick,Math.min(delay,1100)/r.rate);
 }
+$('rate').onclick=()=>{
+  const ctx=current,r=ctx?.review;
+  if(!r)return;
+  r.rate=r.rate===1 ? 2 : r.rate===2 ? 0.5 : 1;
+  $('rate').textContent=String(r.rate).replace('.',',')+'×';
+  if(r.running)playback(ctx,true);
+};
 function stepTape(next){
   if(!current?.review)return;
   playback(current,false);
@@ -1038,6 +1113,7 @@ $('seek').oninput=e=>stepTape(Number(e.target.value));
 $('end-tape').onclick=()=>{if(current?.review)finishReplay(current)};
 $('again').onclick=()=>{
   const ctx=current, m=ctx.match;
+  if(ctx.archive){closeFilm(ctx);return}
   if(ctx.switcher?.busy){ctx.switcher.choose();return}
   if(ctx.review||!m.finished)return;
   if(ctx.detached){home();return}
@@ -1053,6 +1129,7 @@ $('again').onclick=()=>{
 };
 $('leave').onclick=()=>{
   const ctx=current;
+  if(ctx.archive){closeFilm(ctx);return}
   if(ctx.school){home();return}
   if(ctx.review){finishReplay(ctx);return}
   if(ctx.detached){home();return}

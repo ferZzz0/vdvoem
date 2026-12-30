@@ -219,10 +219,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
  }else if(id==='fleet'){
    // Только у владельца отдельного экрана есть доступ к своему размещению.
    // На общем телефоне даже сохранённый переключатель не открывает корабли.
-   const privateBoard=ctx.local===false&&!m.finished&&!ctx.paper?.waiting;
+   const privateBoard=!ctx.replay&&ctx.local===false&&!m.finished&&!ctx.paper?.waiting;
    const deckKey=m.round+'/'+viewer;
    const defense=privateBoard&&ctx.fwDeck===deckKey;
-   const shooter=defense?1-viewer:viewer;
+   const shooter=ctx.replay?(ctx.actor??0):defense?1-viewer:viewer;
    const shots=m.shots[shooter],safe=m.safe[shooter],log=m.fleetLog[shooter],last=m.lastShot[shooter];
    const alphabet='АБВГДЕЖЗИК';
    const fired=m.repeat?p:1-p,own=fired===shooter;
@@ -424,7 +424,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      return a===(side?r:l)?b:a;
    };
    const arranged=(tile,side)=>side?[r,exposes(tile,1)]:[exposes(tile,0),l];
-   const log=n<=4?total:'<details class="dm-log"><summary>'+total+'<em>Закрыть</em></summary>'+
+   const log=ctx.replay||n<=4?total:'<details class="dm-log"><summary>'+total+'<em>Закрыть</em></summary>'+
      '<div class="dm-archive"><strong>Цепочка слева направо</strong><div style="--columns:'+columns+';--lines:'+Math.ceil(n/columns)+'">'+
      m.chain.map((v,i)=>'<span class="dm-mini'+(i===newest?' dm-fresh':'')+'" role="img" aria-label="'+(i+1)+'. '+v.join(' и ')+(i===newest?', последний ход':'')+'">'+bone(v)+'</span>').join('')+
      '</div></div></details>';
@@ -452,6 +452,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    if(m.finished){
      const points=m.hands.map(hand=>hand.reduce((sum,i)=>sum+bones[i][0]+bones[i][1],0));
      content+='<div class="dm-result">Осталось точек<div>'+points.map((total,i)=>'<span class="t'+i+'">'+name(i)+' <b>'+total+'</b></span>').join('')+'</div></div>';
+   }else if(ctx.replay&&ctx.local){
+     content+='<div class="dm-result">На руках<div>'+m.hands.map((hand,i)=>'<span class="t'+i+'">'+team(i)+' <b>'+hand.length+'</b></span>').join('')+'</div></div>';
    }else if(!joined||ctx.local&&!ctx.handOpen){
      const backs='<div class="backs" aria-hidden="true">'+range(Math.min(h.length,7)).map(i=>{
        const offset=i-(Math.min(h.length,7)-1)/2;

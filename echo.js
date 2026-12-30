@@ -91,7 +91,58 @@ const plural=n=>n+(n<5?' вспышки':' вспышек');
 const rays='<path d="M-31-23L-36-27M-34-16L-40-18M32 20L40 25M30 26L34 32" stroke="white" stroke-width="2.8" stroke-linecap="round"/>';
 const facets='<path fill="#fff" d="M-27-33Q-26-26-20-25Q-26-24-27-17Q-28-24-34-25Q-28-26-27-33ZM27 10Q28 15 33 16Q28 17 27 22Q26 17 21 16Q26 15 27 10Z"/>';
 const icons=stones.map(s=>'<svg viewBox="-42 -40 84 82" aria-hidden="true">'+s+'</svg>');
+
+// Для повтора берём образец до хода. В самом матче m.series уже может
+// содержать новую задачу, а в последнем ходе не содержит добавленный камень.
+function replayEcho(ctx,m,table,hint){
+ const before=ctx.seriesBefore;
+ const report=Array.isArray(before)&&before.length?m.echoResult:null;
+ const hits=[],rail=[];
+ let title='Первая серия',award='',text='';
+ function bead(gem,which='',pressed=true){
+  if(pressed)hits.push(gem);
+  // Ошибка и исправление относятся к одному нажатию.
+  return '<i class="echo-bead '+which+'" style="--echo-color:'+shades[gem]+';--echo-lag:'+(hits.length-1)*140+'ms">'+icons[gem]+'</i>';
+ }
+ if(report){
+  const who=report.point;
+  const name=ctx.local?(who?'Мята':'Коралл'):(who^m.x)===ctx.side?'Вы':ctx.training?'Бот':'Друг';
+  award='<b class="echo-award t'+who+'">'+name+' +1</b>';
+  // После первой ошибки касаний нет. Не выдаём остаток образца за ответ.
+  const prefix=before.slice(0,report.correct?before.length:report.step-1);
+  for(const gem of prefix)rail.push(bead(gem));
+  text=prefix.map(gem=>names[gem]).join(', ');
+  if(report.correct){
+   title='Серия верна';
+   if(report.added!=null){
+    rail.push('<b>+</b>',bead(report.added,'echo-extra'));
+    text+='. Добавлен '+names[report.added];
+   }
+  }else{
+   title='Ошибка на шаге '+report.step;
+   rail.push(bead(report.actual,'echo-wrong'),'<b>→</b>',bead(report.expected,'echo-right',false));
+   text+=(text?'. ':'')+'Выбрано «'+names[report.actual]+'», нужно «'+names[report.expected]+'»';
+  }
+  text+='. '+name+' +1';
+ }else{
+  // У начала партии нет выполненного хода. Видна только длина серии.
+  for(let k=1;k<=3;k++)rail.push('<i class="echo-blank">'+k+'</i>');
+ }
+ const moving=!!(ctx.forward&&report);
+ table.className='table echo echo-replay'+(report&&!report.correct?' echo-error':'')+(moving?' echo-forward':'');
+ table.onclick=null;
+ table.innerHTML=gems.map(i=>{
+  const match=report?.expected===i?' echo-good':report?.actual===i?' echo-bad':report?.added===i?' echo-added':'';
+  const pulses=moving?hits.map((gem,k)=>gem===i?'<i class="echo-pulse" style="--echo-lag:'+k*140+'ms"></i>':'').join(''):'';
+  return '<div class="echo-gem'+match+'" style="--echo-color:'+shades[i]+'" aria-hidden="true">'+
+   '<svg viewBox="-42 -40 84 82">'+stones[i]+'<g class="echo-polish">'+facets+'</g></svg><span>'+names[i]+'</span>'+pulses+'</div>';
+ }).join('')+'<div class="echo-strip" role="img" aria-label="'+title+(text?'. '+text:'')+'">'+
+  '<div class="echo-caption">'+title+award+'</div><div class="echo-trace" aria-hidden="true">'+rail.join('')+'</div></div>';
+ hint.textContent=title+(text?'. '+text:'');
+}
+
 export function render({ctx,m,table,hint,wait,lock,play}){
+ if(ctx.replay)return replayEcho(ctx,m,table,hint);
  const key=keyOf(m),n=m.series.length,report=m.echoResult;
  ctx.echo?.stopPreview?.();
  if(ctx.echo?.key!==key){

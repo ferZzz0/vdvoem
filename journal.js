@@ -2,6 +2,7 @@ import {games,ids} from './board.js';
 import {cover,colors} from './art.js';
 import {medal} from './medals.js';
 import {loadProfile} from './profile.js';
+import {mountCollection} from './cinema.js';
 import {option,setOption,stats,trainingStats} from './personal.js';
 
 const $=id=>document.getElementById(id);
@@ -93,7 +94,7 @@ function historyPanel(p,total){
        ${list.map(id=>gameRecord(id,p.games[id])).join('')}`:`<div class="empty-record">${medal('first')}<b>Здесь появятся результаты</b><p>Завершите партию, чтобы увидеть статистику по игре.</p></div>`}
     ${old>0?`<p class="journal-hint">В прежних версиях сыграно ${old}. Эти партии входят в общий счёт. Названия игр тогда не сохранялись.</p>`:''}`;
 }
-export function journal(dialog,key,back){
+export function journal(dialog,key,back,open,focusKey){
   const profile=loadProfile(),total=totals(profile),awards=Object.keys(profile.awards),old=seen();
   const unread=awards.filter(k=>!old.includes(k));
   function mark(keys){
@@ -116,24 +117,30 @@ export function journal(dialog,key,back){
     $('all-medals').onclick=()=>panel(false,id);
     if(goBack)$('back-medals').onclick=goBack;
   }
-  function panel(history=false,focus=''){
-    if(!history)mark(awards);
+  function panel(history=false,focus='',library=false){
+    if(!history&&!library)mark(awards);
     dialog('Мои игры',`<div class="journal-view">
-      <div class="switch" role="group" aria-label="Личные результаты">
-        <button id="medal-tab" aria-pressed="${!history}">Награды</button>
+      <div class="switch ${open?'film-tabs':''}" role="group" aria-label="Личные результаты">
+        <button id="medal-tab" aria-pressed="${!history&&!library}">Награды</button>
         <button id="record-tab" aria-pressed="${history}">Статистика</button>
+        ${open?`<button id="films-tab" aria-pressed="${library}">Повторы</button>`:''}
       </div>
-      ${history?historyPanel(profile,total):awardsPanel(profile,total,unread)}
+      ${library?'<div id="saved-films"></div>':history?historyPanel(profile,total):awardsPanel(profile,total,unread)}
       ${back?'<button id="back-medals" class="btn">К итогам партии</button>':''}
     </div>`);
     if(back)$('back-medals').onclick=back;
-    $('medal-tab').onclick=()=>{if(history)panel(false)};
+    $('medal-tab').onclick=()=>{if(history||library)panel(false)};
     $('record-tab').onclick=()=>{if(!history)panel(true)};
+    if(open)$('films-tab').onclick=()=>{if(!library)panel(false,'',true)};
+    if(library){
+      mountCollection({dialog,open,focus,back:id=>panel(false,id,true)});
+      return;
+    }
     for(const node of $('dialogbody').querySelectorAll('[data-medal]'))node.onclick=()=>detail(node.dataset.medal,back);
     if(focus){
       const button=$('dialogbody').querySelector('[data-medal="'+focus+'"]');
       button?.focus({preventScroll:true});button?.scrollIntoView({block:'nearest'});
     }
   }
-  if(key&&Object.hasOwn(marks,key))detail(key,back);else panel();
+  if(key&&Object.hasOwn(marks,key))detail(key,back);else panel(false,focusKey,!!focusKey);
 }

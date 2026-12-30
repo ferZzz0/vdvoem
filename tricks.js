@@ -1,4 +1,4 @@
-import {cardArt,cardBack,fan,cardControls} from './durak.js';
+import {cardArt,cardBack,fan,cardControls,replayCounts} from './durak.js';
 // Девять взяток. Код хода — сама сыгранная карта (0–35).
 export const info={tricks:[
   'Взятки','Карты','3–5 мин','Заберите больше взяток из девяти. В каждой взятке по две карты.',
@@ -92,7 +92,7 @@ const color=s=>s%2?' tr-red':'';
 function face(c,trump){
   return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><span class="fc-index"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}</span>${cardArt(rank(c)+6,suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
-function cardsOnTable(m,viewer,{local,training},legal){
+function cardsOnTable(m,viewer,{local,training,replay},legal){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
   const leader=previous?previous.leader:m.board.length?1-m.turn:m.turn;
   const label=p=>local?seat(p):p===viewer?'Вы':training?'Бот':'Друг';
@@ -113,6 +113,7 @@ function cardsOnTable(m,viewer,{local,training},legal){
     if(local)caption=previous.winner?'Мята взяла':'Коралл взял';
     else caption=previous.winner===viewer?'Ваша взятка':training?'Взятка бота':'Взятка друга';
   }
+  if(replay)caption='<span>'+caption.replace(' ','<br>')+'</span>';
   const badge=previous?crownIcon:`<svg class="tr-arrow" viewBox="0 0 46 22" aria-hidden="true"><path d="${leader?'M44 11H4M14 2L4 11L14 20':'M2 11H42M32 2L42 11L32 20'}"/></svg>`;
   // Места на столе всегда соответствуют шапке и истории. Меняется направление хода.
   return `<div class="tr-duel">${slot(0)}<div class="tr-result">${badge}${caption}</div>${slot(1)}</div>`;
@@ -145,6 +146,27 @@ function hintFor(m,legal){
 export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const viewer=ctx.local?m.turn:ctx.side^m.x;
   const key=m.round+'/'+m.seq;
+  if(ctx.replay){
+    // У повтора нет игровых жестов, кнопки показа руки или отдельной истории.
+    const status=ctx.local&&m.finished?'Итог · '+m.score.join(' ∶ '):'Сыграно '+m.tricks.length+' из 9';
+    const head=`<div class="tr-head"><span>${status}</span><span class="tr-trump">Козырь <b class="${color(m.trump)}">${symbol(m.trump)}${suits[m.trump]}</b></span></div>`;
+    const points=progress(m,viewer,ctx);
+    let lower;
+    if(ctx.local){
+      lower='<div class="tr-bar"><span>Карты на руках</span>'+points+'</div>'+replayCounts(m,ctx.actor);
+    }else if(m.finished){
+      lower=`<div class="tr-final">${points}<strong>${m.score.join(' ∶ ')}</strong>Все взятки разыграны</div>`;
+    }else{
+      const weight=c=>c+(trumped(c,m.trump)?36:0);
+      const cards=[...m.hands[viewer]].sort((a,b)=>weight(a)-weight(b));
+      const faces=cards.map((c,i)=>`<span class="tr-play" role="img" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" style="${cards.length<=5?fan(i,cards.length):''}">${face(c,m.trump)}</span>`).join('');
+      lower=`<div class="tr-bar"><span class="tr-player tr-seat${viewer}">Ваши карты · ${cards.length}</span>${points}</div><div class="tr-hand${cards.length>5?' tr-two':''}">${faces||'Нет карт'}</div>`;
+    }
+    table.className='table tricks'+(ctx.forward?' tr-new':'');
+    table.innerHTML=head+cardsOnTable(m,viewer,ctx,[])+lower;
+    aid.innerHTML=hint.textContent='';
+    return;
+  }
   const old=ctx.tricks;
   if(!old||old.key!==key){
     const hidden=ctx.local&&(!old||old.viewer!==viewer||old.round!==m.round);

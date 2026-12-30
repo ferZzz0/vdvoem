@@ -45,7 +45,7 @@ for(const id of ids){
     again(m);
   }
 }
-assert.equal(total,100);assert.equal(replays,56);
+assert.equal(total,100);assert.equal(replays,98);
 const run=new Match('run');
 for(const i of [67,3,58,12,49,21,40,30,31,39,22,48,13,57,4])play(run,i);
 assert.deepEqual(timeline(run).rows[0].values,[8,7]);

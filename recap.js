@@ -1,5 +1,4 @@
 import {Match} from './board.js';
-import {rewindable} from './trainer.js';
 import {bones,sides} from './extra.js';
 
 const both=fn=>[fn(0),fn(1)];
@@ -140,7 +139,7 @@ export function timeline(source){
   const codes=source.history.split('.').slice(0,-1).map(token=>parseInt(token,36));
   const stats={actions:blank(),bonus:blank(),high:blank(),special:blank(),direction:blank(),
     streak:blank(),current:blank(),cleans:blank(),takes:blank(),checks:blank()};
-  const actors=[];
+  const actors=[],sequences=[];
   let copy;
   function seek(index,collect=false){
     index=Math.max(0,Math.min(codes.length,index));
@@ -150,6 +149,7 @@ export function timeline(source){
     }
     while(copy.seq<index){
       const cell=codes[copy.seq],p=copy.turn,old=copy.score.slice();
+      if(collect&&id==='echo')sequences.push(copy.series.slice());
       if(!copy.apply({type:'move',round,seq:copy.seq,cell},copy.next))throw Error('Ошибка повтора '+id);
       if(collect){
         actors.push(id==='hockey'?cell:p);
@@ -160,7 +160,7 @@ export function timeline(source){
   }
   const end=seek(codes.length,true);
   if(!end.finished||end.winner!==source.winner||end.seq!==source.seq)throw Error('Итог не совпал');
-  return {seek,actors,rows:metrics(end,stats),playable:rewindable.has(id),size:codes.length};
+  return {seek,actors,sequences,rows:metrics(end,stats),playable:id!=='hockey',size:codes.length};
 }
 
 const prize=`<svg class="trophy" aria-hidden="true" viewBox="0 0 110 86" stroke="#162653" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
