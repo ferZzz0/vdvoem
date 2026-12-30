@@ -143,13 +143,14 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   legend.textContent=resume?'Шаг '+(state.at+1)+' из '+n:ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
   // До окончания показа не оставляем цветных подсказок. При вводе
   // показываем только уже сделанные касания игрока.
-  progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>{
+  progress.innerHTML=ctx.study?m.series.map(i=>'<i class="echo-note" style="--echo-color:'+shades[i]+'">'+icons[i]+'</i>').join(''):(m.finished||wait)?'':m.series.map((_,i)=>{
    if(canType&&i<state.at){
     const chosen=(state.code>>>(2*i))&3;
     return '<i class="echo-note" style="--echo-color:'+shades[chosen]+'">'+icons[chosen]+'</i>';
    }
    return '<i data-beat="'+(i+1)+'" class="'+(i<state.at?'echo-filled':i===state.at&&(canType||state.light>=0)?'echo-now':'')+'"></i>';
   }).join('')+(add?'<strong>+</strong>':'');
+  if(ctx.study)legend.textContent='Серия';
   // В паузе между вспышками сохраняем подпись до следующего кристалла.
   if(show&&state.light<0&&state.at>0&&!state.resuming){
     hint.textContent=names[m.series[state.at-1]]+' · '+state.at+' из '+n;

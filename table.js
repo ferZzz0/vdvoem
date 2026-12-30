@@ -143,6 +143,7 @@ function lineSummary(ctx,table){
  return who+' · '+linePoint(i,8)+' · перевёрнуто '+m.changed.length;
 }
 function lineSnapshot(ctx,table){
+ if(ctx.study)return !ctx.forward;
  const m=ctx.match;
  if(ctx.key!==undefined||!m.seq||!['four','five','xo','flip','pairs'].includes(m.id))return false;
  if(ctx.stale&&table.hasAttribute?.('inert')){
@@ -279,7 +280,7 @@ export function paintTable(ctx,move,paint) {
  const key=m.round+'/'+m.seq,fresh=key!==ctx.key&&m.seq>0&&!lineSnapshot(ctx,table);
  if(key!==ctx.key){
    // При продолжении сохранённой партии не показываем прошлый промах повторно.
-   const restoredPairs=m.id==='pairs'&&!fresh;
+   const restoredPairs=m.id==='pairs'&&!fresh&&!ctx.study;
    ctx.key=key;ctx.sel=null;ctx.mode=0;ctx.preview=null;
    clearTimeout(ctx.flipTimer);
    if(m.id==='pairs')ctx.pairFocus=null;

@@ -47,6 +47,8 @@
   <link rel="stylesheet" href="./skyline.css">
   <link rel="stylesheet" href="./room.css">
   <link rel="stylesheet" href="./journal.css">
+  <link rel="stylesheet" href="./study.css">
+  <link rel="stylesheet" href="./school-art.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -156,6 +158,16 @@
        <div class="game-controls">
         <div id="actions"></div>
         <p id="move-info" aria-live="polite"></p>
+         <div id="study-panel" hidden>
+           <div id="study-bars" aria-hidden="true"></div>
+           <p id="study-note" aria-live="polite"></p>
+           <div class="study-buttons">
+             <button class="btn" id="study-prev" aria-label="Предыдущий шаг"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+             <button class="btn" id="study-play" aria-label="Смотреть автоматически"></button>
+             <button class="btn primary" id="study-next"></button>
+           </div>
+         </div>
+         <button class="btn primary" id="practice-done" hidden>К игре</button>
         <div id="exchange" hidden>
           <button class="btn primary" id="read-move"><svg><use href="#i-qr"/></svg>Принять ход</button>
           <button class="link" id="show-move">Показать мой код</button>
@@ -181,7 +193,7 @@
         <div class="game-status">
           <button class="link signal" id="meter"><svg><use href="#i-sig"/></svg><span id="delay">Проверка…</span></button>
           <span id="single-label" hidden>Один экран</span>
-          <button class="link" id="talk"><svg><use href="#i-chat"/></svg>Сообщения<span id="badge" hidden></span></button>
+          <button class="link" id="talk"><svg><use href="#i-chat"/></svg>Сообщения<span id="badge" role="status" aria-live="polite" hidden></span></button>
         </div>
        </div>
       </section>

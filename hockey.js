@@ -100,7 +100,7 @@ export function stepRink(s){
   }
   s.x+=s.vx*STEP;s.y+=s.vy*STEP;
   for(const b of s.bats)contact(s,b.x,b.y,BAT,b.vx,b.vy);
-  if((s.x-s.bats[0].x)**2+(s.y-s.bats[0].y)**2<GAP**2)splitBats(s);
+  if(s.bats.length>1&&(s.x-s.bats[0].x)**2+(s.y-s.bats[0].y)**2<GAP**2)splitBats(s);
   for(const gy of [TOP,H-TOP]){
     contact(s,POST,gy,5);
     contact(s,W-POST,gy,5);
@@ -133,7 +133,8 @@ export function stepRink(s){
     else if(s.y===END||s.y===H-END)slideAlongRail(s,b,false);
   }
   const speed=Math.hypot(s.vx,s.vy);
-  if(!speed){s.vy=s.drop*150}
+  // На тренировке до первого касания шайба лежит неподвижно.
+  if(!speed){if(s.bats.length>1)s.vy=s.drop*150}
   else{
     const k=clamp(speed*.9992,127,MAX_SHOT)/speed;
     s.vx*=k;s.vy*=k;
@@ -587,6 +588,201 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     globalThis.addEventListener?.('resize',resize);
     frame=requestAnimationFrame(tick);
   }
+}
+
+// Поле свободных ударов не создаёт матч и не использует каналы связи.
+const schools=new WeakMap();
+export function rinkSchool(table,hint){
+  schools.get(table)?.();
+  const previousClass=table.className,previousHint=hint.textContent;
+  const field=document.createElement('button');
+  field.type='button';
+  field.className='ah-field';
+  field.setAttribute('aria-label','Бейте шайбу в верхние ворота. Ведите биту пальцем, мышью или стрелками.');
+  field.innerHTML=turf+'<span class="ah-status" role="status" hidden></span>';
+  const get=name=>field.querySelector('.ah-'+name);
+  // Здесь пустые ворота. Огоньки счёта заменены симметричной разметкой борта.
+  get('top').remove();
+  get('timer').remove();
+  for(const el of field.querySelectorAll('[class^="ah-lamp-"]'))el.remove();
+  get('own').insertAdjacentHTML('beforebegin',`
+    <g class="ah-school-goal">
+      <path d="M89 13l-5-6m-6 6-5-6m-6 6-5-6m-6 6-5-6m-6 6-5-6" stroke="${mint}" stroke-width="3.5"/>
+      <path d="M271 443l5 6m6-6 5 6m6-6 5 6m6-6 5 6m6-6 5 6" stroke="${red}" stroke-width="3.5"/>
+      <path d="M120 12h120" stroke="#fff9b9" stroke-width="4"/>
+      <path d="M166 38l14-9 14 9m-24 8 10-6 10 6" stroke="#fff8ad" stroke-width="3.8"/>
+    </g>`);
+  const status=get('status'),flash=get('goal'),puck=get('puck'),own=get('own'),bat=get('bottom');
+  const aim=get('aim'),grip=get('grip'),guide=get('launch'),impact=get('hit');
+  const trail=get('trail'),core=get('core'),tail=get('tail');
+  field.style.setProperty('--ah-color',red);
+  field.style.setProperty('--ah-scorer',gold);
+  table.className='table hockey ah-school';
+  table.replaceChildren(field);
+
+  // Тот же шаг и те же столкновения, что и в матче. Вместо подачи —
+  // неподвижная шайба, по которой можно ударить в любой момент.
+  const s=createRink({seq:0,seed:1,round:0});
+  s.bats.length=1;
+  const b=s.bats[0];
+  const media=matchMedia('(prefers-reduced-motion: reduce)');
+  const calm=()=>media.matches||document.documentElement.classList.contains('still');
+  const history=[];
+  let stopped=false,frame=0,last=0,acc=0,hand=null;
+  let returnAt=0,away=null,bank=false,waiting=true;
+  const show=(node,on)=>node.setAttribute('visibility',on?'visible':'hidden');
+  function clearTail(){
+    history.length=0;
+    trail.setAttribute('points','');core.setAttribute('points','');tail.setAttribute('d','');
+  }
+  function placePuck(){
+    if(returnAt&&bank&&!status.hidden)hint.textContent='Сместите биту, чтобы изменить угол';
+    returnAt=0;away=null;waiting=true;bank=false;acc=0;
+    // Не помещаем шайбу на биту, если игрок удерживает её у средней линии.
+    const mid=W/2,y=H/2+68;
+    s.x=b.y<y+GAP+16&&Math.abs(b.x-mid)<64?mid+(b.x<mid?74:-74):mid;
+    if(!hand)target(b,0,mid,H-ZONE);
+    s.y=y;s.vx=0;s.vy=0;s.serve=0;s.hit=null;
+    show(flash,false);
+    status.hidden=true;status.textContent='';
+    field.dataset.scored='no';
+    clearTail();
+    put(guide,s.x-mid,y-157);
+    put(puck,s.x,y);
+  }
+  function finish(now,scored){
+    returnAt=now+(scored?860:300);
+    if(!hand)target(b,0,W/2,H-ZONE);
+    if(scored){
+      put(get('origin'),s.x,16);
+      show(flash,!calm());
+      field.dataset.scored=status.dataset.scored='yes';
+      status.textContent='Гол!';status.hidden=false;
+      hint.textContent=bank?'Точный удар от борта!':'Попробуйте забить от борта';
+    }else hint.textContent='Подведите биту к шайбе снизу';
+  }
+  function trace(now,h){
+    if(h&&history.length)history.push([now-1,h.x,h.y]);
+    if(!returnAt)history.push([now,s.x,s.y]);
+    const span=clamp(100000/(Math.hypot(s.vx,s.vy)+135),75,145);
+    while(history.length&&(history.length>16||now-history[0][0]>span))history.shift();
+    const points=history.map(([,x,y])=>q(x)+','+q(y));
+    trail.setAttribute('points',points.join(' '));
+    core.setAttribute('points',points.slice(points.length>>1).join(' '));
+    // Сужаем след к его началу. На рикошете учитываем точку удара между кадрами.
+    let left='',right='';
+    for(let i=0;i<history.length;i++){
+      const [,x,y]=history[i],a=history[Math.max(i-1,0)],z=history[Math.min(i+1,history.length-1)];
+      const dx=z[1]-a[1],dy=z[2]-a[2],w=10*i/history.length/Math.max(1,Math.hypot(dx,dy));
+      left+=(i?'L':'M')+q(x-dy*w)+' '+q(y+dx*w);
+      right='L'+q(x+dy*w)+' '+q(y-dx*w)+right;
+    }
+    tail.setAttribute('d',history.length>1?left+right+'Z':'');
+  }
+  function draw(now){
+    put(bat,b.x,b.y);own.setAttribute('cx',b.x);own.setAttribute('cy',b.y);
+    put(puck,s.x,s.y);
+    show(guide,waiting&&Math.hypot(b.x-s.x,b.y-s.y)>73);
+    show(grip,!!hand);if(hand)put(grip,b.x,b.y);
+    const aimed=!!hand&&Math.hypot(b.tx-b.x,b.ty-b.y)>32;
+    show(aim,aimed);if(aimed)put(aim,b.tx,b.ty);
+    const h=s.hit;s.hit=null;
+    if(calm()){if(history.length)clearTail();return}
+    if(h){
+      const angle=Math.atan2(h.ny,h.nx)*180/Math.PI;
+      impact.setAttribute('transform',`translate(${q(h.x-R*h.nx)} ${q(h.y-R*h.ny)}) rotate(${q(angle)}) scale(${q(.57+.45*h.power)})`);
+      impact.setAttribute('color',h.side===0?red:'#ffe476');
+      impact.animate?.([{opacity:1},{opacity:0}],{duration:145+90*h.power});
+      if(h.side===0)get('strike-0').animate?.([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.48)'}],{duration:235,easing:'ease-out'});
+    }
+    if(!waiting&&(!returnAt||history.length))trace(now,h);
+  }
+  function tick(now){
+    frame=0;
+    if(stopped||!field.isConnected){stop();return}
+    if(document.hidden)return;
+    acc+=clamp((now-last)/1000,0,.07);last=now;
+    if(returnAt&&now>=returnAt)placePuck();
+    while(acc>=STEP){
+      acc-=STEP;
+      if(returnAt){moveBat(b,false);continue}
+      const end=stepRink(s);
+      if(s.vx||s.vy)waiting=false;
+      if(s.hit?.side===0)bank=false;
+      else if(s.hit&&(s.hit.x===EDGE||s.hit.x===W-EDGE))bank=true;
+      if(end>=0){finish(now,end===0);break}
+    }
+    // Кромка биты может достать край шайбы даже чуть выше центра поля.
+    if(!returnAt&&s.y<H/2+BAT+2-GAP){
+      away??=now;
+      if(now-away>=3000){placePuck();hint.textContent='Шайба вернулась · бейте вверх'}
+    }else away=null;
+    draw(now);
+    if(!waiting||returnAt||b.x!==b.tx||b.y!==b.ty)frame=requestAnimationFrame(tick);
+  }
+  function wake(){
+    if(!stopped&&!frame&&!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
+  }
+  function drag(e){
+    if(!hand||e.pointerId!==hand.id)return;
+    const r=hand.rect;
+    target(b,0,(e.clientX-r.left)*W/r.width+hand.dx,(e.clientY-r.top)*H/r.height+hand.dy);
+    wake();
+  }
+  function press(e){
+    if(hand||e.isPrimary===false||e.button!==0||document.hidden)return;
+    const rect=field.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
+    if(y<H/2)return;
+    const near=Math.hypot(b.x-x,b.y-y)<38;
+    const offset=e.pointerType==='touch'?-clamp(26*W/rect.width,23,35):0;
+    hand={id:e.pointerId,rect,dx:near?b.x-x:0,dy:near?b.y-y:offset};
+    field.setPointerCapture?.(e.pointerId);
+    drag(e);
+  }
+  function release(e){
+    if(!hand||e.pointerId!==hand.id)return;
+    if(e.type==='pointerup')drag(e);
+    hand=null;wake();
+  }
+  function key(e){
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d)return;
+    e.preventDefault();target(b,0,b.tx+d[0]*19,b.ty+d[1]*19);wake();
+  }
+  function resize(){if(hand)hand.rect=field.getBoundingClientRect()}
+  function letGo(){
+    if(hand&&field.hasPointerCapture?.(hand.id))field.releasePointerCapture(hand.id);
+    hand=null;
+  }
+  function visibility(){
+    if(!document.hidden){wake();return}
+    letGo();cancelAnimationFrame(frame);frame=0;away=null;acc=0;
+    b.tx=b.x;b.ty=b.y;
+    clearTail();
+  }
+  const events=[[field,'pointerdown',press],[field,'pointermove',drag],[field,'keydown',key],
+    ...['pointerup','lostpointercapture','pointercancel'].map(type=>[field,type,release]),
+    [document,'visibilitychange',visibility],[globalThis,'resize',resize]];
+  function stop(){
+    if(stopped)return;
+    stopped=true;
+    cancelAnimationFrame(frame);
+    for(const [el,type,fn] of events)el.removeEventListener(type,fn);
+    letGo();
+    for(const a of field.getAnimations?.({subtree:true})||[])a.cancel();
+    if(field.parentElement===table){
+      field.remove();
+      table.className=previousClass;
+      hint.textContent=previousHint;
+    }
+    schools.delete(table);
+  }
+  for(const [el,type,fn] of events)el.addEventListener(type,fn);
+  schools.set(table,stop);
+  hint.textContent='Ведите биту снизу вверх к шайбе';
+  placePuck();draw(performance.now());
+  return stop;
 }
 
 

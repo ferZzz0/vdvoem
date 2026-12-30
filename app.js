@@ -18,6 +18,7 @@ import {scenery} from './skyline.js';
 import {guestEntry,gameTicket,countdown} from './room.js';
 import {nextButton,gameChanges} from './circuit.js';
 import {journal,flagJournal,rewardLink} from './journal.js';
+import {school,lessonButton} from './study.js';
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const delayText = $('delay');
@@ -56,7 +57,18 @@ $('all').onclick=()=>{catalog();screen('library');window.scrollTo(0,catalogScrol
 $('rules').onclick=()=>rules(chosen);
 $('match-help').onclick=()=>rules(chosen);
 function rules(id){
+  current?.school?.pause();
   showDialog(games[id][0],guide(id,games[id],cover(id),colors[id],!!current?.playing));
+  if(current?.school)$('rule-back').textContent=id==='hockey'?'К броскам':'К разбору';
+  if(!current){
+    $('dialogbody').querySelector('.objective').insertAdjacentHTML('afterend',lessonButton(id));
+    $('learn').onclick=()=>{
+      if(current)return;
+      const ctx=current={kind:'study',playing:true,match:new Match(id,42),messages:[]};
+      screen('game');
+      ctx.school=school(ctx,()=>home());
+    };
+  }
   $('rule-back').onclick=()=>modal.close();
   if($('modes'))$('modes').onclick=help;
 }
@@ -184,7 +196,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.9.0';
+const RELEASE='3.0.0';
 $('journal').onclick=()=>journal(showDialog);
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen);flagJournal()}});
 let updatePending='',reloading=false,retryInvite=null;
@@ -335,6 +347,7 @@ function clear() {
   retryInvite=null;
   stopScan();
   if(ctx) {
+    ctx.school?.close();
     ctx.switcher?.reset();
     ctx.cancelCountdown?.();
     ctx.stopAward?.();
@@ -438,6 +451,7 @@ function callbacks(ctx) {
     },
     restored: ()=>{
       if(ctx!==current) return;
+      ctx.sent.clear();
       ping(ctx);
       if(ctx.queue.length) transmit(ctx,ctx.queue[0]);
     },
@@ -709,7 +723,11 @@ function receive(ctx,data) {
     if(m.type==='ack') {
       if(ctx.queue.length && m.order===ctx.queue[0].order) {
         clearTimeout(ctx.deliveryTimer);
-        ctx.queue.shift();
+        const received=ctx.queue.shift();
+        if(received.type==='text'){
+          const item=ctx.messages.find(entry=>entry.order===received.order);
+          if(item){item.delivered=true;markChat(item)}
+        }
         if(ctx.queue.length) deliver(ctx);
       }
       return;
@@ -748,7 +766,7 @@ $('meter').onclick=()=>{
     <p>${ctx.kind==='near'?'Телефоны обменялись данными напрямую. В этой партии не используются внешние серверы связи.':'Ходы и сообщения шифруются в браузере и передаются через тестовый сервер ConnectMQ. Не отправляйте конфиденциальные данные.'}</p>
     <p id="diagnosis"></p>
     <button class="btn primary" id="ping">Проверить ещё раз</button>`);
-  if(ctx.stale) $('diagnosis').textContent='Ждём ответа второго телефона…';
+    if(ctx.stale) $('diagnosis').textContent=ctx.link?.restoring?'Восстанавливаем соединение. Ходы в очереди отправятся автоматически.':'Ждём ответа второго телефона…';
   else meter(ctx);
   $('ping').onclick=()=>{ $('diagnosis').textContent='Отправляем запрос…'; ping(ctx); };
 };
@@ -772,7 +790,7 @@ function changeGame(old,id,seed){
   const ctx=current={
     match:new Match(id,seed),leg:(old.leg||0)+1,canChange:true,
     local:false,training:false,host:old.host,side:old.side,kind:old.kind,
-    messages:old.messages,link:old.link,ready:true,heard:true,echoes:old.echoes,
+    messages:old.messages,chatDraft:old.chatDraft,link:old.link,ready:true,heard:true,echoes:old.echoes,
     rtt:old.rtt,last:performance.now(),num:old.num,sent:new Map(),
     queue:old.queue,outOrder:old.outOrder,inOrder:old.inOrder
   };
@@ -1035,6 +1053,7 @@ $('again').onclick=()=>{
 };
 $('leave').onclick=()=>{
   const ctx=current;
+  if(ctx.school){home();return}
   if(ctx.review){finishReplay(ctx);return}
   if(ctx.detached){home();return}
   const note=ctx.match.finished?
@@ -1059,53 +1078,91 @@ $('leave').onclick=()=>{
     home();
   };
 };
+const faces=['👍','👏','😅','🔥','🤝'];
+const phrases=['Привет!','Удачи!','Отличный ход!','Секунду…','Сыграем ещё?','Спасибо за игру!'];
+function markChat(item){
+  if(!modal.open||!$('messages'))return;
+  const li=$('messages').querySelector('[data-order="'+item.order+'"]');
+  if(!li)return;
+  li.dataset.sent=item.delivered?'yes':'no';
+  li.title=item.delivered?'Доставлено':'Отправляем…';
+  li.setAttribute('aria-label',item.body+'. '+li.title);
+}
 function pushChat(ctx,body,my) {
-  ctx.messages.push({body,my});
+  const item={body,my};
+  if(my&&ctx.kind==='net')item.order=ctx.outOrder;
+  ctx.messages.push(item);
   if(ctx.messages.length>40) ctx.messages.shift();
-  if(modal.open && $('messages')) drawChat(ctx);
+  if(modal.open && $('messages')) drawChat(ctx,my);
   else if(!my) {
     device.feedback('chat');
-    $('badge').hidden=false;
-    $('badge').textContent=String(++unread);
-    notify('Получено сообщение');
+    const badge=$('badge');
+    badge.hidden=false;
+    badge.textContent=String(++unread);
+    if(device.option('still')!=='yes'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      badge.animate?.([{transform:'scale(.72)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
   }
 }
-function drawChat(ctx) {
+function drawChat(ctx,follow=true) {
   const ul=$('messages');
+  const top=ul.scrollTop,bottom=ul.scrollHeight-top-ul.clientHeight<30;
   ul.replaceChildren();
-  if(!ctx.messages.length) ul.innerHTML='<li class="empty">Отправьте короткое сообщение второму игроку, чтобы проверить связь.</li>';
-  for (const {body,my} of ctx.messages) {
+  if(!ctx.messages.length)ul.innerHTML=`<li class="empty">${icon('chat')}<b>Чат на двоих</b><span>После выхода из комнаты переписка исчезнет.</span></li>`;
+  for (const item of ctx.messages) {
     const li=document.createElement('li');
-    if(my) li.className='my';
-    li.textContent=body;
+    if(item.my)li.className='my';
+    if(faces.includes(item.body))li.classList.add('face');
+    li.textContent=item.body;
     ul.append(li);
+    if(item.order){li.dataset.order=item.order;markChat(item)}
   }
-  ul.scrollTop=ul.scrollHeight;
+  ul.scrollTop=follow||bottom?ul.scrollHeight:top;
 }
 $('talk').onclick=()=>{
   const ctx=current;
+  if(!ctx?.link||ctx.detached)return;
   unread=0;
   $('badge').hidden=true;
-  showDialog('Сообщения',`
+  showDialog('Сообщения',`<div class="game-chat">
     <ul id="messages" role="log" aria-live="polite"></ul>
-    <div class="reactions" aria-label="Быстрые сообщения">${['👍','👏','😅','🔥','🤝'].map(r=>`<button aria-label="Отправить ${r}">${r}</button>`).join('')}</div>
+    <div class="reactions" aria-label="Быстрые сообщения">${faces.map(r=>`<button aria-label="Отправить ${r}">${r}</button>`).join('')}
+      <button id="say" aria-controls="phrases" aria-label="Быстрые фразы" aria-expanded="false">${icon('chat')}</button>
+    </div>
+    <div id="phrases" hidden>${phrases.map(t=>`<button aria-label="Отправить фразу «${t}»">${t}</button>`).join('')}</div>
     <form id="chat-form">
-      <input id="chat-input" aria-label="Сообщение" maxlength="160" placeholder="Написать другу" autocomplete="off" required>
+      <input id="chat-input" aria-label="Сообщение" maxlength="160" placeholder="Написать другу" autocomplete="off" enterkeyhint="send" required>
       <button class="btn primary" aria-label="Отправить">${icon('send')}</button>
-    </form>`);
+    </form>
+    <p id="chat-status" role="status" hidden></p>
+  </div>`);
+  const input=$('chat-input');
+  input.value=ctx.chatDraft||'';
+  input.oninput=()=>{ctx.chatDraft=input.value};
   drawChat(ctx);
-  for(const btn of $('dialogbody').querySelectorAll('.reactions button'))btn.onclick=()=>{
-    if(ctx!==current)return;
-    const body=btn.textContent;
-    if(send(ctx,{type:'text',body}))pushChat(ctx,body,true);
+  function post(body){
+    if(ctx!==current||!body)return false;
+    if(!send(ctx,{type:'text',body})){
+      if($('chat-status')){
+        $('chat-status').hidden=false;
+        $('chat-status').textContent='Подождите, пока доставятся предыдущие сообщения.';
+      }
+      return false;
+    }
+    $('chat-status').hidden=true;
+    pushChat(ctx,body,true);
+    return true;
+  }
+  function toggle(show){
+    $('phrases').hidden=!show;
+    $('say').setAttribute('aria-expanded',String(show));
+  }
+  $('say').onclick=()=>toggle($('phrases').hidden);
+  for(const btn of $('dialogbody').querySelectorAll('.reactions button:not(#say),#phrases button'))btn.onclick=()=>{
+    if(post(btn.textContent))toggle(false);
   };
   $('chat-form').onsubmit=e=>{
     e.preventDefault();
-    const text=$('chat-input').value.trim();
-    if(text && send(ctx,{type:'text',body:text})) {
-      pushChat(ctx,text,true);
-      $('chat-input').value='';
-    }
+    if(post(input.value.trim())){ctx.chatDraft=input.value='';toggle(false)}
   };
 };
 function handleLink() {

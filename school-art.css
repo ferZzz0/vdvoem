@@ -1,0 +1,933 @@
+/* Свободные удары. Размер стола, бита, шайба и вспышка общие с матчем. */
+#board.ah-school .ah-field{user-select:none;-webkit-user-select:none}
+#board.ah-school .ah-school-goal{pointer-events:none}
+#board.ah-school .ah-field[data-scored=yes] .ah-school-goal{opacity:.4}
+#board.ah-school .ah-field[data-scored=yes] .ah-puck{opacity:.18}
+#board.ah-school .ah-launch path{stroke:#fff0a3;stroke-width:4}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #board.ah-school .ah-puck{transition:opacity .22s ease-out}
+  html:not(.still) #board.ah-school .ah-field[data-scored=yes] .ah-puck{opacity:0;transition-duration:.18s}
+}
+
+
+/* Урок показывает завершившийся удар, даже если на игровом поле уже
+   приготовлен следующий. Слой живёт внутри исходного SVG поля. */
+#game.studying #board .ta-layer {
+  pointer-events: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#game.studying #board .ta-intro :is(.arc-zone,.arc-last,.arc-power,.arc-takeoff,.arc-burst),
+#game.studying #board .ta-shot.gf-field > polyline,
+#game.studying #board .ta-shot.gf-field :is(.gf-ball-0,.gf-ball-1) > circle[fill="none"]:is([r="16"],[r="18"]),
+#game.studying #board .ta-shot .arc-rink .arc-last,
+#game.studying #board.arc-hoops .ta-shot :is(.arc-current,.arc-guide,.arc-power,.arc-target),
+#game.studying #board.arc-bowling .ta-shot .arc-current {
+  display: none;
+}
+
+
+/* Уроки. Золото показывает действие, пунктир отмечает доступное продолжение. */
+#game.studying #board .tc-guide{
+ position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;
+ pointer-events:none;fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round;
+ --tc-gold:#ffda50;--tc-ink:#192955;--tc-mint:#007064;--tc-red:#ad2441
+}
+#game.studying #board.chess .tc-guide{
+ left:var(--axis);top:3px;right:auto;bottom:auto;
+ width:calc(100% - var(--axis) - 3px);height:calc(100% - var(--axis) - 3px);z-index:3
+}
+#game.studying #board :is(.tc-guide,.tc-guide *){pointer-events:none}
+#game.studying #board .tc-guide .tc-halo{stroke:var(--tc-ink);stroke-width:11}
+#game.studying #board .tc-guide .tc-light{stroke:var(--tc-gold);stroke-width:6}
+#game.studying #board .tc-guide .tc-warning{--tc-ink:#8f1d33;--tc-gold:#ffb6a1}
+#game.studying #board .tc-guide .tc-shield{--tc-ink:#005b60;--tc-gold:#9ffbdf}
+#game.studying #board .tc-guide .tc-dots{stroke-width:6;stroke-dasharray:6 13}
+#game.studying #board .tc-guide .tc-danger{stroke:var(--tc-red)}
+#game.studying #board .tc-guide .tc-support{stroke:var(--tc-mint)}
+#game.studying #board .tc-guide .tc-deny circle,
+#game.studying #board .tc-guide .tc-ko circle{fill:#fff6de;stroke:var(--tc-red);stroke-width:4}
+#game.studying #board .tc-guide .tc-deny path,
+#game.studying #board .tc-guide .tc-ko path{stroke:var(--tc-red);stroke-width:6}
+#game.studying #board .tc-guide .tc-outline{stroke:var(--tc-ink);stroke-width:14}
+#game.studying #board .tc-guide .tc-core{stroke:var(--tc-gold);stroke-width:7}
+#game.studying #board .tc-guide :is(.tc-tip,.tc-tail){stroke:var(--tc-ink);stroke-width:5;fill:var(--tc-gold)}
+
+#game.studying #board.chess .tile.ch-source:before,
+#game.studying #board.minigo.tc-start .minigo-recent:after,
+#game.studying #board.minigo .minigo-cleared:after,
+#game.studying #board.mill.tc-start .mill-arrived .coin:after{display:none}
+#game.studying #board.chess.tc-start .tile.ivory{background:linear-gradient(140deg,#fffbe9,#f9edcf);box-shadow:none}
+#game.studying #board.chess.tc-start .tile.ebony{background:linear-gradient(140deg,#95cdbc,#70aba2);box-shadow:none}
+#game.studying #board.chess.tc-start .tile .ch-axis{color:#eff4ff;background:none}
+#game.studying #board.tc-start .ch-slide>.royal,
+#game.studying #board.tc-start .minigo-gem,
+#game.studying #board.tc-start .coin,
+#game.studying #board.tc-start .sim-spark{animation:none}
+
+#game.studying #board.minigo .minigo-point{z-index:1}
+#game.studying #board.minigo .tc-group path{stroke:#8a491d;stroke-width:101}
+#game.studying #board.minigo .tc-group path+path{stroke:#ffe737;stroke-width:94}
+#game.studying #board.minigo .tc-free{--tc-ink:#62361b;--tc-gold:#fff17a}
+#game.studying #board.minigo .tc-free .tc-halo{stroke-width:17}
+#game.studying #board.minigo .tc-free .tc-light{stroke-width:11}
+#game.studying #board.mill.tc-start .joint.new-piece{box-shadow:none}
+#game.studying #board.mill .tc-group path{stroke:#834611;stroke-width:131}
+#game.studying #board.mill .tc-group path+path{stroke:#ffe737;stroke-width:123}
+#game.studying #board.mill .joint.tc-target:before{
+ background:radial-gradient(circle,#fffbd4 0 48%,#ffda48 50%);box-shadow:0 1px #fffada
+}
+#game.studying #board.mill .joint.mill-removed:after{
+ content:"";position:absolute;inset:33%;border-radius:50%;
+ background:linear-gradient(45deg,transparent 41%,#fff5dc 43% 57%,transparent 59%),
+ linear-gradient(-45deg,transparent 41%,#fff5dc 43% 57%,transparent 59%)
+}
+#game.studying #board.mill .tc-mill-bar{stroke:#fff792;stroke-width:25;filter:drop-shadow(0 1px 3px #a35411)}
+#game.studying #board.mill .tc-guide .tc-outline{stroke-width:19}
+#game.studying #board.mill .tc-guide .tc-core{stroke-width:11}
+#game.studying #board.mill .tc-guide .tc-danger{stroke-width:9;stroke-dasharray:10 16}
+
+#game.studying #board.sim .tc-muted{opacity:.42}
+#game.studying #board.sim.tc-start .sim-glow{display:none}
+#game.studying #board.sim.tc-start .sim-end span{box-shadow:inset 0 -3px #adbee8,0 2px #0c1935,0 0 0 2px #dceaff42}
+#game.studying #board.sim .tc-guide .tc-option-bg{stroke:#101f48;stroke-width:22}
+#game.studying #board.sim .tc-guide .tc-option{stroke:#ffed96;stroke-width:10;stroke-dasharray:12 23}
+#game.studying #board.sim .tc-guide .tc-trap{fill:#88ffe82c}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #game.studying #board.chess.played:not(.tc-start) .ch-slide>.royal{
+  animation-duration:.41s;animation-timing-function:cubic-bezier(.22,.6,.35,1)
+ }
+ html:not(.still) #game.studying #board.chess.played .ch-taken{animation-duration:.4s}
+ html:not(.still) #game.studying #board .tc-vertical{--tc-bx:var(--ch-x);--tc-by:0%}
+ html:not(.still) #game.studying #board .tc-horizontal{--tc-bx:0%;--tc-by:var(--ch-y)}
+ html:not(.still) #game.studying #board.chess.played :is(.tc-vertical,.tc-horizontal)>.royal{
+  animation-name:tc-leap;animation-fill-mode:both
+ }
+ html:not(.still) #game.studying #board .tc-stem{
+  stroke-dasharray:1;animation:tc-write .39s .04s cubic-bezier(.27,.53,.42,1) both
+ }
+ html:not(.still) #game.studying #board .tc-tip{animation:tc-show .12s .28s both}
+ html:not(.still) #game.studying #board .tc-explain{animation:tc-show .24s .13s both}
+ html:not(.still) #game.studying #board.chess:not(.tc-start) .tc-explain{animation-delay:.28s}
+ html:not(.still) #game.studying #board .tc-dots{animation:tc-dash .52s .17s ease-out both}
+ html:not(.still) #game.studying #board .tc-group{animation:tc-show .28s .09s both}
+ html:not(.still) #game.studying #board .tc-rim circle{
+  transform-box:fill-box;transform-origin:center;animation:tc-ring .32s ease-out both
+ }
+ html:not(.still) #game.studying #board.mill .tc-mill-bar{animation:tc-show .26s ease-out}
+}
+@keyframes tc-leap{
+ from{transform:translate(var(--ch-x),var(--ch-y))}
+ 60%{transform:translate(var(--tc-bx),var(--tc-by)) scale(1.09)}
+ to{transform:translate(0,0)}
+}
+@keyframes tc-write{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes tc-show{from{opacity:0}to{opacity:1}}
+@keyframes tc-dash{from{stroke-dashoffset:35}}
+@keyframes tc-ring{from{opacity:.25;transform:scale(1.2)}to{opacity:1;transform:scale(1)}}
+
+
+/* Метки учебных позиций. Геометрия привязана к полю и его ячейкам. */
+#game.studying #board .tcr-gain{
+  position:absolute;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);
+  pointer-events:none;padding:.18em .38em;border-radius:1em;
+  white-space:nowrap;font:900 clamp(11px,min(4.2cqw,5.4cqh),16px)/1 Manrope,sans-serif;
+  color:#142451;background:linear-gradient(#fff7c5,#ffd657);
+  border:1.5px solid #142451;box-shadow:0 1.5px #142451,inset 0 1px #ffffffe0
+}
+
+/* Коридор. У каждой стрелки цвет той фишки, которая может прыгнуть. */
+#game.studying #board.run .square.departed:before{display:none}
+#game.studying #board.run .square:is(.runner,.rival){
+  background-color:var(--run-tile);box-shadow:inset 0 1px #fff9,inset 0 -3px #16265314
+}
+#game.studying #board.run .square.tcr-focus{
+  background-color:var(--bg);box-shadow:inset 0 0 0 2px var(--shade),inset 0 -5px #16265324
+}
+#game.studying #board.run .tcr-route{
+  position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;
+  fill:var(--c);stroke:#142451;stroke-width:5;stroke-linejoin:round;
+  filter:drop-shadow(0 1px 0 #fff9)
+}
+#game.studying #board.run .tcr-stroke{
+  fill:none;stroke-linecap:round;stroke-width:10;stroke:var(--shade)
+}
+#game.studying #board.run .tcr-option .tcr-stroke{stroke-dasharray:10 15;stroke-width:8}
+#game.studying #board.run .wall.latest{box-shadow:0 0 0 2px #ffda5a,0 2px 4px #14245177}
+:root[data-theme=night] #game.studying #board.run .tcr-stroke{stroke:var(--c)}
+
+/* Калах. Выделяем источник и каждую пройденную лунку. */
+#game.studying[data-active="-1"] #board.kalah .pit.recent{outline:none}
+#game.studying #board.kalah .tcr-source{outline:2px dashed #ffecac;outline-offset:-4px}
+#game.studying #board.kalah .tcr-seed-count,
+#game.studying #board.kalah .tcr-collect{
+  display:grid;position:absolute;inset:0;place-items:center;
+  color:#fff3c4;font:900 clamp(13px,min(5.1cqw,6.1cqh),19px)/1 Manrope,sans-serif;
+  text-shadow:0 1px 2px #35121f
+}
+#game.studying #board.kalah .tcr-collect{font-size:clamp(17px,min(7cqw,8cqh),28px)}
+#game.studying #board.kalah .tcr-source .tcr-seed-count{
+  display:flex;justify-content:center;align-items:center;gap:.12em
+}
+#game.studying #board.kalah .tcr-source .tcr-seed-count:after{
+  content:"";width:.76em;height:.7em;background:currentColor;
+  clip-path:polygon(0 40%,56% 40%,34% 14%,49% 0,100% 50%,49% 100%,34% 86%,56% 60%,0 60%)
+}
+#game.studying #board.kalah .tcr-to-bank:after{transform:rotate(90deg)}
+#game.studying #board.kalah .tcr-drop:not(.bank):not(.recent){outline:2px solid #ffd0579c;outline-offset:-3px}
+#game.studying #board.kalah .tcr-taken{outline:2px dashed #69ffe3;outline-offset:-4px}
+#game.studying #board.kalah .tcr-gain{left:0;top:48%;animation-delay:var(--tcr-delay)}
+#game.studying #board.kalah .tcr-bank{outline:2px solid #fff5b5;outline-offset:-3px}
+
+/* Точки. Рамка отмечает открытую клетку, штрихи — недостающую линию. */
+#game.studying[data-active="-1"] #board.boxes .edge.recent:before{box-shadow:none}
+#game.studying #board.boxes .edge.recent{z-index:1}
+#game.studying #board.boxes .tcr-end{background:#ffda57}
+#game.studying #board.boxes .tcr-ready{
+  position:absolute;width:25%;height:25%;pointer-events:none;
+  background:radial-gradient(ellipse,#ffdd7329,#ffcf4659);border-radius:9%;
+  outline:1.5px dashed #ae7613a8;outline-offset:-6px
+}
+#game.studying #board.boxes .edge.tcr-gap:before{--guide:#db9025}
+:root[data-theme=night] #game.studying #board.boxes .tcr-ready{outline-color:#ffd15fa8}
+:root[data-theme=night] #game.studying #board.boxes .edge.tcr-gap:before{--guide:#ffda74}
+
+/* Ним. Показываем исчезнувшую группу, сохраняя видимость пустых гнёзд. */
+#game.studying #board.nim .tcr-missing:before{
+  background:linear-gradient(135deg,transparent 43%,#14245190 45% 55%,transparent 57%),var(--c);
+  opacity:.57
+}
+:root[data-theme=night] #game.studying #board.nim .tcr-missing:before{opacity:.84}
+#game.studying #board.nim .tcr-missing{overflow:visible}
+#game.studying #board.nim .tcr-missing .tcr-gain{z-index:2}
+@media(min-height:450px){
+  #game.studying #board.nim .tcr-missing:before{transform:translateY(41%)}
+  #game.studying #board.nim .tcr-missing .tcr-gain{top:26%}
+}
+#game.studying #board.nim .tcr-equal{
+  box-shadow:inset 0 0 0 1px #8690ff,0 2px var(--under);
+  border-color:#8690ff
+}
+
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #game.studying #board .tcr-gain{
+    animation:tcr-award .26s .17s ease-out backwards
+  }
+  html:not(.still) #game.studying #board.run .tcr-route{
+    animation:tcr-in .31s .13s ease-out backwards
+  }
+  html:not(.still) #game.studying #board.run .tcr-option .tcr-stroke{
+    animation:tcr-dash .76s .13s ease-out
+  }
+  html:not(.still) #game.studying #board.run .tcr-route:not(.tcr-option) .tcr-stroke{
+    stroke-dasharray:300 300;
+    animation:tcr-trace .4s .1s ease-out backwards
+  }
+  html:not(.still) #game.studying #board.run .tcr-head,
+  html:not(.still) #game.studying #board.boxes .tcr-ready{
+    animation:tcr-in .26s .24s ease-out backwards
+  }
+  html:not(.still) #game.studying #board.kalah .tcr-drop:not(.bank){
+    animation:tcr-sow .44s var(--tcr-delay) ease-out backwards
+  }
+  html:not(.still) #game.studying #board.nim .tcr-missing:before{
+    animation:tcr-in .2s var(--tcr-delay) ease-out backwards
+  }
+}
+@keyframes tcr-in{from{opacity:0}}
+@keyframes tcr-dash{from{stroke-dashoffset:50}}
+@keyframes tcr-trace{from{stroke-dashoffset:300}}
+@keyframes tcr-sow{0%{outline-color:transparent}44%{outline:3px solid #fff6b5;outline-offset:-4px}}
+@keyframes tcr-award{from{opacity:0;transform:translate(-50%,-35%) scale(.7)}}
+
+
+/* Подсказки в разборе. Все размеры привязаны к элементам самого поля. */
+#game.studying #board.domino .dm-log summary:after{display:none}
+#game.studying #board.domino .td-bone .bone{
+  outline:2px solid #65ffe1;outline-offset:1px;box-shadow:var(--dm-rim),0 0 10px #50ffbf80;
+}
+#game.studying #board.domino .td-pair{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:.32em;margin-inline:.45em;
+  font:900 1.4em/1 var(--display);color:#fff29c;
+}
+#game.studying #board.domino .td-pair:before,
+#game.studying #board.domino .td-pair:after{content:"";flex:1;border-top:1.5px dashed #fff29caa}
+#game.studying #board.domino .dm-ends .td-fit b,
+#game.studying #board.domino .td-draw{
+  background:#7affda;color:#113350;box-shadow:0 0 0 2px #007965,0 0 0 3px #b2ffed;
+}
+#game.studying #board.domino .chain:has(.td-fit) .dm-latest .bone{outline-color:#ffdf78}
+#game.studying #board.domino .dm-piece.td-fit:first-child .pips:first-child,
+#game.studying #board.domino .dm-piece.td-fit:last-child .pips:last-child{
+  background:#7affda;box-shadow:0 0 0 2px #7affda;
+}
+#game.studying #board.domino .td-draw{position:relative}
+#game.studying #board.domino .td-draw:after{
+  position:absolute;left:calc(100% + .6em);content:"−1";color:#ffec8c;font-weight:900;
+}
+
+/* Грани и строка, которую выгодно заполнить. */
+#game.studying #board.fd-board .td-held>svg:first-child{transform:translateY(-4%) scale(.94)}
+#game.studying #board.fd-board .td-held>svg>g>rect:first-child{fill:#d48828}
+#game.studying #board.fd-board .td-held>svg>g>rect:nth-child(2){fill:#ffbc3d}
+#game.studying #board.fd-board .td-held>svg>g>rect:nth-child(3){fill:#ffe383}
+#game.studying #board.fd-board .td-triple>svg:first-child{
+  filter:drop-shadow(0 0 2px #ffdf78) drop-shadow(0 0 3px #ffdf78);
+}
+#game.studying #board.fd-board .td-score .fd-val:nth-child(2){
+  color:#fff;background:#253d87;
+  box-shadow:inset 0 0 0 2px #ffc74b,inset 0 -5px #121f59;
+}
+
+/* Сохранённые очки и очки, которыми игрок рискует, остаются раздельными. */
+#game.studying #board.pig .pg-target{white-space:nowrap}
+#game.studying #board.pig .pg-target:before,
+#game.studying #board.pig .pg-target:after{flex:1}
+#game.studying #board.pig .td-message{color:#ffedac;font-variant-numeric:tabular-nums}
+#game.studying #board.pig .td-run .pg-line{box-shadow:0 0 0 1px #fffe}
+#game.studying #board.pig .pg-line .td-lost{
+  display:block;animation:none;
+  background:repeating-linear-gradient(-45deg,#ff927f 0 2px,#722e50 2px 5px);
+}
+
+/* Перспективные тройки. Пунктир отличает ещё свободные числа от взятых. */
+#game.studying #board.sum .td-goal{
+  --td-stroke:#a73a2d;--td-paper:#ffd9b3;
+  background:linear-gradient(160deg,#fffbee,var(--td-paper));
+  outline:2px dashed var(--td-stroke);outline-offset:-5px;
+}
+#game.studying #board.sum .td-side1{--td-stroke:#007260;--td-paper:#b3ffe8}
+#game.studying #board.sum .td-goal .sm-dots{display:none}
+#game.studying #board.sum .td-goal>span{transform:translateY(-14%) scale(.88)}
+#game.studying #board.sum .td-goal:before{
+  content:attr(data-sum);position:absolute;bottom:11%;left:0;right:0;
+  color:var(--td-stroke);font:900 clamp(10px,min(4cqw,4cqh),15px)/1.05 Manrope,sans-serif;
+  letter-spacing:0;white-space:nowrap;text-align:center;
+}
+@container (height < 245px){
+  #game.studying #board.sum .td-goal:before{display:none}
+  #game.studying #board.sum .td-goal>span{transform:none}
+}
+
+/* Пунктирные пути к ещё пустым клеткам. Готовые SOS рисует сама игра. */
+#game.studying #board.sos .td-route{
+  fill:none;stroke:#6046b9;stroke-width:1;stroke-linecap:round;stroke-dasharray:1.15 2.2;
+}
+#game.studying #board.sos .td-space{
+  background:linear-gradient(150deg,#fff,#e4ddff);outline:1.5px dashed #745cd2;outline-offset:-4px;
+}
+
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #game.studying .domino .dm-ends :is(.td-fit,.td-open) b,
+  html:not(.still) #game.studying .domino .td-draw,
+  html:not(.still) #game.studying .fd-board .td-score .fd-val:nth-child(2){
+    animation:td-imprint .42s .12s ease-out;
+  }
+  html:not(.still) #game.studying .fd-board .td-rolled>svg:first-child{
+    animation:td-toss .32s ease-out;
+  }
+  html:not(.still) #game.studying #board.pig .td-run .pg-line i:not(.td-lost){
+    transform-origin:left;animation:td-fill .4s ease-out;
+  }
+  html:not(.still) #game.studying #board.sos .ss-lines .ss-hit{
+    stroke-dasharray:1;animation:td-write .36s ease-out backwards;
+  }
+  html:not(.still) #game.studying #board.sos .ss-lines .ss-hit+.ss-hit{animation-delay:.28s}
+  html:not(.still) #game.studying #board.sos .td-route,
+  html:not(.still) #game.studying #board.sos .td-space,
+  html:not(.still) #game.studying #board.domino .td-pair,
+  html:not(.still) #game.studying #board.sum .td-goal:before{
+    animation:td-ink .3s .16s ease-out backwards;
+  }
+}
+@keyframes td-imprint{45%{transform:scale(1.09)}}
+@keyframes td-toss{0%{transform:rotate(-14deg) scale(.82)}60%{transform:rotate(7deg) scale(1.05)}}
+@keyframes td-fill{from{transform:scaleX(var(--pg-before,0))}}
+@keyframes td-write{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes td-ink{from{opacity:0}}
+
+
+/* Середины клеток совпадают с разметкой SVG, включая зазоры между рядами. */
+#game.studying #board>.td-guide{
+ position:absolute;grid-area:1 / 1 / -1 / -1;inset:calc(var(--gap,0px) / -2);
+ display:block;place-self:stretch;pointer-events:none;z-index:9
+}
+#game.studying #board>.td-guide>svg{
+ display:block;width:100%;height:100%;fill:none;stroke:none;
+ stroke-linejoin:round;stroke-linecap:round;pointer-events:none;overflow:visible
+}
+/* При движении фигура проходит над линией, а подсветка остаётся на поле. */
+/* Во время полёта шашки движок временно задаёт z-index самой клетке. */
+#game.studying #board.draughts .square.recent{z-index:auto!important}
+#game.studying #board.more:is(.race,.ataxx,.stacks) .tile.new-piece{z-index:auto}
+#game.studying #board.more:is(.race,.ataxx,.stacks) .new-piece :is(.st-token,.st-air),
+#game.studying #board.draughts .square.recent>.stone,
+#game.studying #board.corners :is(.crn-latest,.crn-origin) .crn-peg{z-index:11}
+#game.studying #board.draughts .st-step,
+#game.studying #board.draughts .origin:before,
+#game.studying #board.race .st-foot,
+#game.studying #board.corners .crn-road{display:none}
+#game.studying #board.corners .crn-latest,
+#game.studying #board.more.ataxx .tile.new-piece:not(.picked),
+#game.studying #board.more.stacks .tile.new-piece:not(.picked){box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #game.studying .td-guide .td-path{
+  stroke-dasharray:100 100;animation:td-draw .23s var(--td-time) ease-out both
+ }
+ html:not(.still) #game.studying .td-guide .td-tip{
+  animation:td-arrive .19s var(--td-time) ease-out both
+ }
+ html:not(.still) #game.studying .td-guide .td-halo{
+  animation:td-land .33s var(--td-time) ease-out both
+ }
+}
+@keyframes td-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes td-arrive{from{opacity:0;transform:scale(.65)}to{opacity:1;transform:scale(1)}}
+@keyframes td-land{0%{opacity:0;transform:scale(.9)}60%{opacity:1;transform:scale(1.05)}100%{transform:scale(1)}}
+
+
+/* Золотая рамка остаётся и при отключённых эффектах. Все отметки
+   привязаны к самим картам и полю, без измерений при повороте. */
+#game.studying #board:is(.durak,.tricks,.twenty,.penalty,.rps){
+  --tdk-gold:#ffdd70;--tdk-ink:#142446;
+}
+#game.studying #board :is(.tdk-focus,.tdk-ready){
+  position:relative;z-index:1;
+  border-color:#fff4b0;outline:2px solid var(--tdk-gold);outline-offset:0;
+  box-shadow:0 3px #c78421,0 0 12px #ffd2678c,inset 0 0 0 1px #ffd260;
+}
+#game.studying #board.durak .dk-duo.dk-done .tdk-focus{position:absolute}
+#game.studying #board.durak .dk-card.tdk-ready,
+#game.studying #board.tricks .tr-card.tdk-ready,
+#game.studying #board .dk-previous .dk-card.tdk-focus{
+  background:linear-gradient(148deg,#fffef4 53%,#ffe7ab);
+}
+#game.studying #board .tdk-linked{outline:2px solid #ffdf80;outline-offset:0}
+#game.studying #board .tdk-ready{translate:0 -5%}
+#game.studying #board .tdk-ready .fc-index,
+#game.studying #board .tdk-focus .fc-index{background:#ffe499;border-radius:4px;box-shadow:0 0 0 1px #ffe499}
+#game.studying #board.durak .tdk-taken{color:#aaffdb}
+#game.studying #board .tdk-pass:after{
+  content:"";width:1.3em;height:.86em;background:#8ff8dd;
+  clip-path:polygon(0 40%,65% 40%,45% 0,66% 0,100% 50%,66% 100%,45% 100%,65% 60%,0 60%);
+}
+#game.studying #board.durak .dk-play .dk-card,
+#game.studying #board.tricks .tr-play .tr-card{animation:none}
+@container fc-card (max-height:49.99px) and (min-width:32px){
+  #game.studying #board.durak .dk-done .dk-card:last-child .fc-index{
+    font-size:clamp(14px,39cqw,19px);
+  }
+}
+#game.studying #board.tricks .tr-final .tr-points{gap:clamp(6px,2cqw,9px)}
+#game.studying #board.tricks .tdk-pairs{
+  display:grid;justify-items:center;gap:clamp(6px,2.5cqh,12px);color:#ede7ff;
+}
+#game.studying #board.tricks .tdk-pairs :is(div,span){
+  display:flex;align-items:center;gap:4cqw;
+}
+#game.studying #board.tricks .tdk-pairs span{gap:1.6cqw;padding:.5em .65em;background:#1e144749;border-radius:12px}
+#game.studying #board .tdk-pairs i{font:800 1.25em/1 Manrope,sans-serif;color:#ffdd80}
+#game.studying #board .tdk-pairs b{
+  display:grid;place-items:center;border-radius:6px;background:var(--tr-face);
+  width:clamp(29px,10cqw,46px);height:clamp(32px,min(15cqw,16cqh),63px);
+  font-size:1.15em;color:var(--tdk-ink);box-shadow:0 2px var(--tdk-ink);
+}
+#game.studying #board .tdk-pairs b:first-child{outline:2px solid var(--tdk-gold)}
+#game.studying #board .tdk-pairs b.tdk-red{color:#b32438}
+#game.studying #board.twenty .tdk-sum{
+  font-variant-numeric:tabular-nums;font-size:1.04em;letter-spacing:.015em;
+}
+#game.studying #board.twenty .hand.tdk-before .facecard:last-child{
+  border-color:var(--tdk-ink);box-shadow:0 2px var(--tdk-ink);
+}
+#game.studying #board.twenty .tdk-value{
+  color:#18254a;background:var(--tdk-gold);box-shadow:0 0 0 1px #975e0a;
+  min-width:1.4em;text-align:center;
+}
+@container fc-card (min-width:54px) and (min-height:60px){
+  #game.studying #board.twenty .tdk-value.fc-repriced:before{content:"11 → "}
+}
+#game.studying #board .tdk-stop{padding-inline:.6em;border-radius:1em;background:var(--tdk-gold);color:var(--tdk-ink)}
+#game.studying #board .tdk-total{outline:2px solid var(--tdk-gold)}
+#game.studying #board .tdk-run{outline:2px solid var(--tdk-gold);outline-offset:1px}
+#game.studying #board .tdk-equal{box-shadow:0 5px var(--tdk-ink),inset 0 0 0 4px #ffe990}
+#game.studying #board .tdk-zone{
+  stroke:#fffbbd;stroke-width:2.3;stroke-dasharray:5 6;stroke-opacity:.78;
+  fill:#fff68a;fill-opacity:.07;pointer-events:none;
+}
+#game.studying #board .tdk-shot{fill-opacity:.19;stroke:#ffdd70;stroke-dasharray:none;stroke-width:4;stroke-opacity:1}
+#game.studying #board .tdk-dive{stroke:#73ffe1;fill:#32ebb6;fill-opacity:.15}
+#game.studying #board .tdk-repeats{
+  display:flex;align-items:center;gap:.65em;color:#fff;white-space:nowrap;
+}
+#game.studying #board .tdk-repeats b{
+  display:inline-flex;align-items:center;gap:.4em;padding:.27em .73em;
+  border-radius:30px;color:#a7ffe6;background:#0e284c;
+}
+#game.studying #board .tdk-repeats b:before{
+  content:"";width:.65em;height:.65em;border-radius:50%;background:#49ddbc;
+}
+@container (height < 240px){
+  #game.studying #board .tdk-pairs{font-size:10px}
+  #game.studying #board .tdk-repeats{font-size:10px}
+  #game.studying #board .fc-foot:has(.tdk-repeats){flex-direction:column}
+}
+@media (prefers-reduced-motion:no-preference){
+  html:not(.still) #game.studying #board .tdk-ready{animation:tdk-ready .48s ease-out backwards}
+  html:not(.still) #game.studying #board .tdk-pass:after{animation:tdk-fly .45s ease-out}
+  html:not(.still) #game.studying #board :is(.tdk-value,.tdk-total,.tdk-run,.tdk-equal){
+    animation:tdk-notice .47s .15s ease-out;
+  }
+  html:not(.still) #game.studying #board .tdk-zone{animation:tdk-zone .43s ease-out backwards}
+  html:not(.still) #game.studying #board .tdk-shot,
+  html:not(.still) #game.studying #board .tdk-dive{animation-delay:.25s}
+}
+@keyframes tdk-ready{0%{translate:0 0}55%{translate:0 -8%}}
+@keyframes tdk-fly{from{translate:-40% 0;opacity:0}}
+@keyframes tdk-notice{50%{scale:1.1}}
+@keyframes tdk-zone{from{opacity:0;stroke-dashoffset:22}}
+
+
+/* Уроки. Акценты прикреплены к клеткам, не зависят от размера телефона. */
+#game.studying #board .wf-tip{
+ position:absolute;display:block;inset:14%;pointer-events:none;border-radius:50%;
+ box-shadow:0 0 0 1px #11295a,inset 0 0 0 1px #142b59;z-index:3;
+ border:clamp(2px,.65cqw,2.4px) solid #ffe46d;
+}
+#game.studying #board .splash .wf-tip{inset:3%}
+#game.studying #board .wf-sight{
+ inset:5%;background:#14315fbf;border-style:dashed;display:grid;place-items:center;
+}
+#game.studying #board .wf-sight:before{
+ content:'';width:35%;height:35%;background:#fff69c;
+ clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%);
+}
+
+/* Две ветви моста и пересечение путей. */
+#game.studying #board .wf-pass{fill:#fff0a5;stroke:#ffe05a;stroke-width:.4}
+#game.studying #board .wf-span{
+ stroke:#bc362b;stroke-width:1.1;stroke-dasharray:2.4 1.45;
+}
+#game.studying #board .wf-mint{stroke:#007666;stroke-width:1.45}
+#game.studying #board .wf-hole{
+ stroke:#162959;stroke-width:.65;stroke-dasharray:1.5 1.65;fill:#fffef0;
+}
+
+/* Знак в центре принадлежит игроку, маленький значок на углу — захваченному цвету. */
+#game.studying #board.flood .fw-symbol{opacity:.68}
+#game.studying #board.flood .wf-choice .fw-symbol{
+ opacity:1;width:70%;height:70%;filter:drop-shadow(0 1px 0 #ffffffa6);
+}
+#game.studying #board.flood .wf-taken .fw-gain{display:none}
+#game.studying #board.flood .paint.wf-taken{
+ outline:clamp(1.5px,.59cqw,2.4px) solid #ffec78;outline-offset:-1px;z-index:2;
+}
+#game.studying #board.flood .paint .wf-stamp{
+ position:absolute;bottom:-1%;right:-1%;width:42%;height:42%;background:#ffed87;
+ fill:#172653;border-radius:50%;box-shadow:0 0 0 1.3px #142555;z-index:1;
+}
+/* В подготовленной позиции нет учебного хода. Не отвлекаем на предыдущий захват. */
+#game.studying[data-active="-1"] #board.flood .paint.captured .fw-owner{
+ width:45%;height:45%;padding:0;background:#ffffff59;box-shadow:none;color:#122750;
+}
+
+/* Пройденная часть пути и последний переход. */
+#game.studying #board .wf-dashes{
+ fill:none;stroke:#fff4a8;stroke-width:1.46;stroke-dasharray:.8 2.56;stroke-linecap:round;
+}
+#game.studying #board .wf-trail{opacity:.62}
+#game.studying #board :is(.wf-arrow,.wf-port){
+ fill:#ffe268;stroke:#152957;stroke-width:.6;stroke-linejoin:round;
+}
+#game.studying #board .wf-gate{z-index:3}
+#game.studying #board .wf-open{fill:#8fffe0;stroke:#152957;stroke-width:.48}
+#game.studying #board .wf-exit{
+ fill:none;stroke:#152957;stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;
+}
+#game.studying #board .wf-stop{fill:#b82746;stroke:#fff;stroke-width:.5}
+#game.studying #board .wf-cross{stroke:white;stroke-width:.9;stroke-linecap:round}
+#game.studying #board.treasure .tr-map{overflow:visible}
+#game.studying #board.treasure .wf-chest:before{
+ box-shadow:0 0 0 var(--tr-edge) #fff49d,0 0 0 calc(var(--tr-edge) * 1.5) #152651,0 4px #163c686b;
+}
+#game.studying #board.treasure .wf-before .tr-gain{display:none}
+#game.studying #board.treasure .tr-active:not(.tr-won):after{display:none}
+#game.studying #board.treasure .tr-float{display:none}
+
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #game.studying #board :is(.wf-tip,.wf-stamp){
+  animation:wf-point .4s var(--wf-delay,.22s) ease-out backwards;
+ }
+ html:not(.still) #game.studying #board .wf-span{animation:wf-span .72s ease-out}
+ html:not(.still) #game.studying #board .wf-leg .wf-dashes{animation:wf-course .48s ease-out}
+ html:not(.still) #game.studying #board .wf-leg .wf-arrow{animation:wf-ink .22s .2s ease-out backwards}
+ html:not(.still) #game.studying #board :is(.wf-stop,.wf-cross){animation:wf-ink .22s .35s ease-out backwards}
+}
+@keyframes wf-point{from{transform:scale(.62);opacity:.2}65%{transform:scale(1.12)}}
+@keyframes wf-span{from{stroke-dashoffset:11.1;opacity:.15}}
+@keyframes wf-course{from{stroke-dashoffset:13.44;opacity:.15}}
+@keyframes wf-ink{from{opacity:0}}
+
+
+/* Узоры в учебных позициях. Сетка внутри рамки остаётся той же,
+   что у выигрышной линии, в том числе при повороте телефона. */
+#game.studying #board .tp-guide {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  z-index:6;
+  pointer-events:none;
+  box-sizing:border-box;
+  font-style:normal;
+}
+#game.studying #board .tp-map {
+  display:block;
+  inset:var(--rail) var(--rim) var(--rim) var(--rail);
+  width:calc(100% - var(--rail) - var(--rim));
+  height:calc(100% - var(--rail) - var(--rim));
+  overflow:visible;
+}
+#game.studying #board .tp-fall path { stroke-dasharray:6 28 }
+#game.studying #board .tp-spot { transform-origin:0 0 }
+#game.studying[data-title=five] #study-note { text-wrap:balance }
+
+/* Призрачные знаки на свободных клетках. */
+#game.studying #board.xo .tp-guide {
+  inset:26%;
+  background:#fffae7;
+  border-radius:25%;
+  border:2px dashed #a3650d;
+  box-shadow:0 0 0 3px #fee056;
+}
+#game.studying #board.xo .tp-side {
+  inset:31%;
+  background:#cafff2;
+  box-shadow:0 0 0 2px #fff;
+  border-color:#167461;
+  border-radius:50%;
+}
+#game.studying #board.xo :is(.tp-side,.tp-circle):before {
+  content:"";
+  position:absolute;
+  inset:17%;
+  border:clamp(3px,1.3cqmin,6px) solid #128574;
+  border-radius:50%;
+}
+#game.studying #board.xo .tp-cross:before {
+  content:"";
+  position:absolute;
+  inset:7%;
+  rotate:45deg;
+  background:
+    linear-gradient(#ca4839 0 0) center/17% 92% no-repeat,
+    linear-gradient(#ca4839 0 0) center/92% 17% no-repeat;
+}
+#game.studying #board.xo .tp-cross:after {
+  content:"";
+  position:absolute;
+  width:23%;
+  height:36%;
+  left:-47%;
+  background:#f85c42;
+  clip-path:polygon(0 0,100% 50%,0 100%,0 71%,42% 50%,0 29%);
+}
+#game.studying #board.xo .tp-up:after { left:auto;bottom:-55%;rotate:-90deg }
+#game.studying #board.flip .tp-gain {
+  inset:10%;
+  background:#fff8db;
+  color:#162653;
+  border:1.6px solid #162653;
+  box-shadow:0 0 0 2px #ffdf5a;
+  font:800 clamp(10px,4.1cqmin,17px)/1 var(--display);
+  border-radius:50%;
+  letter-spacing:-.09em;
+}
+#game.studying #board.flip .tp-corner {
+  inset:1%;
+  border:clamp(2px,.75cqmin,3px) solid #ffe364;
+  box-shadow:0 0 0 1px #172858;
+  border-radius:23%;
+}
+
+/* Промах в уроке можно рассматривать и на паузе. Отсчёт и обратный
+   переворот принадлежат обычной партии. */
+#game.studying #board.pairs .pair-peek .pair-front:before,
+#game.studying #board.pairs .pair-peek .pair-front:after { content:none }
+#game.studying #board.pairs .pair-peek .pair-back,
+#game.studying #board.pairs .pair-peek .pair-front { animation:none }
+#game.studying #board.pairs .memory.pair-peek .motif { top:2% }
+#game.studying #board.pairs .owned-card:not(.pair-latest) .pair-front {
+  filter:saturate(.76);
+}
+#game.studying #board.pairs .tp-memory {
+  inset:0;
+  border-radius:17%;
+  box-shadow:inset 0 0 0 1.5px #172858,inset 0 0 0 4px #ffe364;
+}
+#game.studying #board.pairs .tp-soft {
+  inset:6%;
+  border-radius:14%;
+  border:2px dashed #ffeb8e;
+  box-shadow:none;
+}
+#game.studying #board.pairs .tp-win:after {
+  content:"1";
+  position:absolute;
+  top:3%; left:3%;
+  width:24%;
+  display:grid;place-items:center;
+  aspect-ratio:1;
+  background:#ffdf58;
+  color:#162653;
+  border:1.5px solid #162653;
+  font:800 clamp(10px,3.35cqmin,14px)/1 var(--display);
+  border-radius:50%;
+}
+#game.studying #board.pairs .tp-order-2:after { content:"2" }
+#game.studying #board.pairs .pair-latest .pair-front:after { content:none }
+
+@media(max-width:355px) {
+  #game.studying[data-title=xo] #playing { font-size:13px;white-space:nowrap }
+  #game.studying:is([data-title=xo],[data-title=four],[data-title=five],[data-title=flip],[data-title=pairs]) #turn { margin-top:8px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  /* Видно, какую карту открыли первой и какую затем нашли по памяти. */
+  html:not(.still) #game.studying #board.pairs .tp-second { --tp-delay:.28s }
+  html:not(.still) #game.studying #board.pairs .uncover .pair-front {
+    animation:pair-front-turn .24s ease-in-out var(--tp-delay,0s) both
+  }
+  html:not(.still) #game.studying #board.pairs .uncover .pair-back {
+    animation:pair-back-turn .24s ease-in-out var(--tp-delay,0s) both
+  }
+  html:not(.still) #game.studying #board.pairs .pair-won,
+  html:not(.still) #game.studying #board.pairs .pair-won .pair-plus,
+  html:not(.still) #game.studying #board.pairs .pair-won .pair-front:before { animation-delay:.55s }
+  html:not(.still) #game.studying #board.four.played { --tp-cue:calc(var(--drop-time,.36s) + .04s) }
+  html:not(.still) #game.studying #board.flip.played { --tp-cue:.36s }
+  html:not(.still) #game.studying #board :is(.tp-spot,.tp-gain,.tp-corner,.tp-side,.tp-cross,.tp-circle) {
+    animation:tp-mark .42s ease-out var(--tp-cue,.14s) backwards
+  }
+  html:not(.still) #game.studying #board .tp-right { animation-delay:.29s }
+  html:not(.still) #game.studying #board .tp-path {
+    animation:tp-appear .33s ease-out calc(var(--tp-cue,.15s) + var(--tp-lag)) backwards
+  }
+  html:not(.still) #game.studying #board .tp-fall path {
+    animation:tp-sweep .72s ease-out var(--tp-cue,.16s) backwards
+  }
+  html:not(.still) #game.studying #board .tp-edge path {
+    stroke-dasharray:1;
+    animation:tp-draw .65s ease-out var(--tp-cue,.16s) backwards
+  }
+  html:not(.still) #game.studying #board .tp-memory { animation:tp-appear .25s ease-out .3s backwards }
+  html:not(.still) #game.studying #board :is(.tp-recall,.tp-order-2) { animation-delay:.52s }
+}
+@keyframes tp-mark {
+  from { transform:scale(.5);opacity:0 }
+  68% { transform:scale(1.1);opacity:1 }
+  to { transform:scale(1);opacity:1 }
+}
+@keyframes tp-sweep { from { stroke-dashoffset:136 } to { stroke-dashoffset:0 } }
+@keyframes tp-draw { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+@keyframes tp-appear { from { opacity:0 } to { opacity:1 } }
+
+
+/* Уроки головоломок. Оформление ограничено текущей учебной позицией. */
+#game.studying #board .tp-soft{opacity:.63;filter:saturate(.64)}
+#game.studying #board.pz-mines .pz-source{
+ background:linear-gradient(#fff7c2,#ffcd4d);color:#831726;
+ box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #92411e
+}
+#game.studying #board.pz-mines .tp-sight{border-color:#663513}
+
+/* Всего три попытки в этой задаче. Сравниваем первые два знака по вертикали. */
+#game.studying #board.pz-code .pz-log{grid-template-rows:.62fr repeat(3,minmax(0,1fr))}
+#game.studying #board.pz-code .pz-entry[hidden]{display:none}
+#game.studying #board.pz-code .pz-entry>div>span{
+ height:auto;aspect-ratio:1;border-radius:26%;position:relative
+}
+#game.studying #board.pz-code .pz-entry b{height:54%;font-size:1.13em}
+#game.studying #board.pz-code .pz-entry>div>i{height:auto;aspect-ratio:1}
+#game.studying #board.pz-code .tp-out{background:#ffd5cd;box-shadow:0 0 0 .45cqmin #be3d3a}
+#game.studying #board.pz-code .tp-match{background:#b9fae2;box-shadow:0 0 0 .45cqmin #10775e}
+#game.studying #board.pz-code .pz-sign.tp-out{opacity:1}
+#game.studying #board.pz-code .pz-sign.tp-out svg{opacity:.65}
+#game.studying #board.pz-code .pz-sign.tp-out:after{
+ content:"×";display:grid;place-items:center;position:absolute;right:-4%;bottom:-4%;
+ width:42%;aspect-ratio:1;background:#993335;border-radius:100%;color:white;
+ font:800 1.25em/1 Arial,sans-serif;border:1px solid white
+}
+#game.studying #board.pz-code .pz-sign.tp-only{
+ background:#fff2ac;box-shadow:0 0 0 .54cqmin #ffe062,inset 0 2px #fff
+}
+#game.studying #board.pz-code .tp-caption{
+ width:46%;text-align:center;color:#fff1b0;font-weight:800;line-height:1.2;text-wrap:balance
+}
+#game.studying #board.pz-code .pz-slot:not(.pz-solved){font-size:1.42em;color:#fff}
+
+/* Счёт сбора остаётся виден после падения фруктов. */
+#game.studying #board.pz-garden .pz-gain{display:none}
+#game.studying #board .tp-basket{
+ position:absolute;top:6%;width:100%;display:flex;justify-content:center;gap:4%;
+ height:15%;z-index:5;pointer-events:none;color:#162653
+}
+#game.studying #board .tp-crop{
+ display:flex;align-items:center;justify-content:space-evenly;gap:1.2cqmin;height:100%;
+ padding:0 2cqmin;border:1.75px solid #162653;border-radius:3.3cqmin;
+ background:linear-gradient(#fffffd,#fff6d8);box-shadow:0 2px #162653;
+ font:800 clamp(11px,4cqmin,20px)/1 Manrope,Arial,sans-serif;white-space:nowrap
+}
+#game.studying #board .tp-crop svg{height:71%;width:9cqmin;display:block;fill:none;stroke:none}
+#game.studying #board .tp-points{
+ border-radius:10cqmin;background:var(--pz-team,#ffe26a);padding:.35em .46em;
+ box-shadow:inset 0 0 0 1px #16265375
+}
+#game.studying #board.pz-garden .tp-picked{display:none}
+
+/* Номера столбцов читаются в том же порядке, что и ряды сверху вниз. */
+#game.studying #board .tp-vault{
+ display:flex;height:88%;flex:1;justify-content:center;align-items:center;gap:.85cqmin;
+ color:#402135;background:#ffebbe;border:1.5px solid #61332f;border-radius:2.5cqmin;
+ font-size:clamp(10px,3.54cqmin,16px);white-space:nowrap
+}
+#game.studying #board .tp-col{
+ display:grid;place-items:center;min-width:1.42em;aspect-ratio:1;
+ border:1px solid #79421e;border-radius:34%;background:#fff;color:#452e40
+}
+#game.studying #board .tp-columns{padding-right:.22em;white-space:pre;text-align:center}
+#game.studying #board .tp-col.tp-missed{background:#ffcc40}
+#game.studying #board.pz-vaults .tp-jackpot.tp-missed{
+ box-shadow:inset 0 0 0 2px white,inset 0 0 0 4px #995207;background:#ffda59
+}
+#game.studying #board.pz-vaults .tp-wrong:after{
+ content:'×';display:grid;place-items:center;position:absolute;top:-5%;right:-2%;
+ border-radius:100%;width:23%;aspect-ratio:1;background:#a32b3a;border:1px solid white;
+ font:800 .94em/1 Arial,sans-serif;color:white;text-shadow:none
+}
+#game.studying #board.pz-vaults .tp-row{background:#fff7cc;color:#50252a}
+
+/* Общий вентиль и уже собранная капля. */
+#game.studying #board.pipes .tp-valve{
+ display:block;position:absolute;grid-area:2 / 2 / 3 / 3;inset:0;z-index:6;pointer-events:none;
+ filter:drop-shadow(0 1px .45px #12214f)
+}
+#game.studying #board.pipes .pipes-drop.tp-again:before{
+ content:"";position:absolute;width:196%;height:196%;box-sizing:border-box;
+ border:clamp(2px,1.05cqmin,4px) dashed #ff785f;border-radius:18%;
+ box-shadow:0 0 0 1.4px #162653,inset 0 0 0 1px #162653;background:#ff9c753b
+}
+
+/* Вспышки объединены попарно. У ошибки показываем именно пропущенный шаг. */
+#game.studying #board.echo .echo-legend{gap:1.6cqmin;font-size:.92em}
+#game.studying #board.echo .echo-legend>span{gap:1.7cqmin;height:1.55em}
+#game.studying #board.echo .echo-legend i:nth-child(2n):not(:last-child){margin-right:2.2cqmin}
+#game.studying #board.echo .echo-legend i:nth-child(2n):after{content:none}
+#game.studying #board.echo .echo-legend .echo-note{width:1.65em;height:1.65em}
+#game.studying #board.echo .echo-legend :is(.tp-fifth,.tp-added){
+ background:#fff3aa;box-shadow:0 0 0 .6cqmin #ffdf59
+}
+#game.studying #board.echo .echo-legend .tp-fifth{
+ background:#b6ffea;box-shadow:0 0 0 .6cqmin #59eec4
+}
+#game.studying #board.echo .echo-legend .tp-fifth~i{opacity:.48}
+
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #game.studying #board :is(.tp-crop,.tp-col,.tp-jackpot,.tp-row,.tp-only,.tp-sight,.echo-note){
+  animation:tp-mark .41s var(--tp-delay,0ms) ease-out backwards
+ }
+ html:not(.still) #game.studying #board.pz-garden .tp-picked{
+  display:block;position:absolute;inset:2%;border-radius:inherit;border:2px solid #ffeb91;
+  animation:tp-harvest .7s ease-out both
+ }
+ html:not(.still) #game.studying #board.pipes .tp-valve{
+  animation:tp-valve .64s cubic-bezier(.18,.78,.25,1.13) backwards
+ }
+}
+@keyframes tp-mark{0%{transform:scale(.83);opacity:.55}58%{transform:scale(1.06)}}
+@keyframes tp-harvest{0%{opacity:1;background:#fff5}100%{opacity:0;transform:scale(.64)}}
+@keyframes tp-valve{0%{transform:rotate(-85deg);opacity:.42}}
+
+
+.studying #board .tile .route-gap{
+ pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:4;
+ stroke:#147479;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+.studying #board .road .route-gap{stroke:#71fff1}
+.studying #board .route-locked{
+ outline:2px solid #ffc852;outline-offset:-1.6px;border-radius:20%;
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) .studying .route-gap circle{animation:gap-turn .58s cubic-bezier(.15,.55,.3,1)}
+}
+@keyframes gap-turn{from{stroke-dashoffset:25.5;opacity:.34}}
+
+
+
+/* На вводном кадре ход из предыстории не должен выглядеть как ответ. */
+#game.studying #board.tk [data-tt-step="0"] :is(.tk-route,.tk-shot,.tk-trace,.tk-caught,.tk-print,.tk-sparks),
+#game.studying #board.tk-amazons [data-tt-step="0"] .tk-stone .tk-icon>g:last-child,
+#game.studying #board.tk-amazons [data-tt-step="2"] :is(.tk-origin .tk-trace,.tk-route),
+#game.studying #board.tk-fox [data-tt-step="1"] .tk-print,
+#game.studying #board.tk-fox [data-tt-step="4"] :is(.tk-caught,.tk-print,.tk-feather),
+#game.studying #board.tk-stairs [data-tt-step="2"] .tk-changed .tk-trace {display:none}
+#game.studying #board.tk [data-tt-step="0"] :is(.tk-last,.tk-origin):not(.tt-focus) {
+  --tk-bg:var(--tk-light);
+  box-shadow:inset 0 -2px #16265313,inset 0 1px #fff3;
+}
+#game.studying #board.tk:not(.tk-misere) [data-tt-step="0"] :is(.tk-last,.tk-origin).tk-alt:not(.tt-focus) {--tk-bg:var(--tk-dark)}
+#game.studying #board.tk-amazons [data-tt-step="0"] .tk-stone .tk-icon {transform:scale(.88)}
+#game.studying #board.tk-fox [data-tt-step="0"] :is(.tk-last,.tk-origin),
+#game.studying #board.tk-fox [data-tt-step="4"] :is(.tk-changed,.tk-origin),
+#game.studying #board.tk-fox [data-tt-step="1"] .tk-origin {background:none;box-shadow:none}
+#game.studying #board.tk-misere [data-tt-step="0"] .tk-last {border-color:var(--tk-stamp-line)}
+
+/* Размер направляющих повторяет размеры и зазоры исходной сетки. */
+#game.studying #board.tk .tk-grid svg.tt-art {
+  --tt-shift:var(--tk-gap,0px);
+  display:block;position:absolute;z-index:8;pointer-events:none;
+  inset:calc(-.5 * var(--tt-shift));
+  width:calc(100% + var(--tt-shift));height:calc(100% + var(--tt-shift));
+  stroke-linecap:round;stroke-linejoin:round;
+}
+#game.studying #board.tk-stairs .tk-grid svg.tt-art {--tt-shift:2px}
+#game.studying #board.tk .tt-route path:first-child {stroke:#fffde9;stroke-width:6;opacity:.86}
+#game.studying #board.tk .tt-route path:last-child {
+  stroke:#146b66;stroke-width:3.5;stroke-dasharray:5 7;
+}
+#game.studying #board.tk .tt-corners {stroke:#17655d;stroke-width:3.4;filter:drop-shadow(0 1px white)}
+#game.studying #board.tk .tt-locked .tk-icon {opacity:.78}
+#game.studying #board.tk .tk-grid .tk-cell.tt-focus {
+  --tk-bg:#a4f5db;
+  box-shadow:inset 0 0 0 2px #135952,inset 0 0 0 4px #ecfff4;
+  border-color:#135952;
+}
+#game.studying #board.tk-fox .tk-grid .tk-cell.tt-prey {
+  background:#ffb180;box-shadow:inset 0 0 0 2px #ae452d;
+}
+#game.studying #board.tk-fox .tt-prey .tk-icon {transform:scale(.87)}
+#game.studying #board.tk-fox [data-tt-step="0"] .tk-counter,
+#game.studying #board.tk-fox [data-tt-step="4"] .tk-counter {filter:drop-shadow(0 0 3px #fff2a6)}
+#game.studying #board.tk-misere .tk-cell:is(.tt-risk,.tt-focus)::before {visibility:hidden}
+#game.studying #board.tk-misere .tt-risk {
+  --tk-bg:#ffe1c4;box-shadow:inset 0 0 0 2px #b7452a;border-color:#b7452a;
+}
+#game.studying #board.tk-misere .tt-ghost {
+  stroke:#b83821;stroke-width:4;stroke-dasharray:4 5.4;
+}
+#game.studying #board.tk-misere .tt-route path:last-child {stroke:#bc381c}
+@keyframes tt-emerge {from{opacity:0;transform:scale(.74)}70%{transform:scale(1.07)}}
+@keyframes tt-flow {from{stroke-dashoffset:48}to{stroke-dashoffset:0}}
+@keyframes tt-show {from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) #game.studying #board.tk .tt-art {
+    animation:tt-show .19s ease-out backwards;
+  }
+  html:not(.still) #game.studying #board.tk.tk-fresh .tt-art {animation-delay:.28s}
+  html:not(.still) #game.studying #board.tk .tt-pop {
+    transform-box:fill-box;transform-origin:center;
+    animation:tt-emerge .27s .29s ease-out backwards;
+  }
+  html:not(.still) #game.studying #board.tk .tt-route path:last-child {
+    animation:tt-flow 1.45s .25s ease-out both;
+  }
+}
+

@@ -182,7 +182,7 @@ export class Online {
       const stale=()=>this.stopped || this.client!==client;
       const lost=()=>{
         if(stale()) return;
-        if(this.restoring) this.fail(lostOnline);
+          if(this.restoring) this.waitToReconnect();
         else if(this.opened) this.recover();
         else this.fail(BROKER);
       };
@@ -196,10 +196,14 @@ export class Online {
         if(stale()) return;
         client.subscribe(incoming,{qos:1},(err,granted)=>{
           if(stale()) return;
-          if(err || !granted?.length || granted[0].qos>1){this.fail(BROKER);return;}
+            if(err || !granted?.length || granted[0].qos>1){
+              if(this.restoring)this.waitToReconnect();else this.fail(BROKER);
+              return;
+            }
           clearTimeout(this.timer);
           if(this.restoring) {
             this.restoring=false;
+              this.clearRecovery();
             this.events.restored();
           } else if(this.host) {
             this.events.room(encode(ticket));
@@ -217,12 +221,31 @@ export class Online {
   recover() {
     if(!this.opened || this.stopped || this.restoring) return;
     this.restoring=true;
+    this.retries=0;
+    this.events.restoring();
+    this.timer=setTimeout(()=>this.fail(lostOnline),32000);
+    this.rejoin=()=>{
+      if(!this.restoring||this.stopped||this.client)return;
+      clearTimeout(this.restart);
+      if(navigator.onLine===false){this.restart=setTimeout(this.rejoin,1600);return}
+      try{this.connect()}catch{this.waitToReconnect()}
+    };
+    window.addEventListener('online',this.rejoin);
+    this.waitToReconnect();
+  }
+  waitToReconnect() {
+    if(!this.restoring||this.stopped)return;
     const old=this.client;
     this.client=null;
     old?.end(true);
-    this.events.restoring();
-    this.timer=setTimeout(()=>this.fail(lostOnline),13000);
-    this.restart=setTimeout(()=>this.connect(),750);
+    clearTimeout(this.restart);
+    const delay=Math.min(4500,650*2**this.retries++);
+    this.restart=setTimeout(this.rejoin,delay);
+  }
+  clearRecovery(){
+    clearTimeout(this.restart);
+    if(this.rejoin)window.removeEventListener('online',this.rejoin);
+    this.rejoin=null;
   }
   packet(kind,body='',to=this.other,live=false) {
     const seq=++this.tx;
@@ -276,7 +299,7 @@ export class Online {
   fail(reason){ if(!this.stopped) this.events.fail(reason); }
   close(){
     this.stopped=true;
-    clearTimeout(this.restart);
+    this.clearRecovery();
     clearTimeout(this.timer);
     clearInterval(this.retry);
     const client=this.client;

@@ -102,3 +102,41 @@
  #step:has(#send-invite) p{font-size:14px;margin:7px auto 14px}
  #step:has(#send-invite) .hint{font-size:12px}
 }
+
+/* Переписка живёт только в пределах комнаты */
+.game-chat #messages{
+  min-height:146px;max-height:clamp(146px,38dvh,410px);overflow-y:auto;overscroll-behavior:contain;
+  padding:12px;gap:9px;background:var(--panel);border-radius:18px;border:1px solid var(--line);scrollbar-width:thin;
+}
+.game-chat #messages li{font-size:15px;line-height:1.32;flex:none;box-shadow:0 2px var(--line);text-align:left;white-space:pre-wrap}
+.game-chat #messages .empty{box-shadow:none;display:grid;place-items:center;gap:6px;margin:auto;padding:6px;max-width:100%;font-size:13px}
+.game-chat #messages .empty b{font-size:16px}
+.game-chat #messages .empty svg,.game-chat #say svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--link)}
+.game-chat #messages li.face{font-size:31px;line-height:1.12;padding:9px 10px}
+.game-chat #messages .my[data-sent]:after{
+ display:inline-block;content:"";margin:0 0 1px 9px;width:9px;height:9px;vertical-align:baseline;
+ border:1.5px solid currentColor;border-radius:50%;opacity:.85;
+}
+.game-chat #messages .my[data-sent=yes]:after{border-width:0 0 2px 2px;width:11px;height:6px;transform:translateY(-2px) rotate(-45deg);border-radius:1px}
+.game-chat .reactions{gap:6px;display:grid;grid-template-columns:repeat(6,1fr)}
+.game-chat .reactions button{width:auto;height:44px;background:var(--panel);border-radius:14px;min-width:0;text-align:center;padding:0}
+.game-chat #say[aria-expanded=true]{background:var(--blue)}
+.game-chat #say[aria-expanded=true] svg{color:white}
+.game-chat #phrases{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.game-chat #phrases button{border:1px solid var(--line);border-radius:14px;min-height:36px;font-size:13px;font-weight:700;color:var(--link);background:var(--surface);padding:5px 10px}
+.game-chat #phrases button:active{background:var(--panel);transform:scale(.97)}
+.game-chat #chat-form input{margin:0;min-width:0;flex:1}
+.game-chat #chat-form .btn{width:50px;height:50px;color:#fff}
+.game-chat #chat-status{font-size:13px;margin:9px 0 0}
+.game-status #badge{min-width:22px;padding:3px 6px;line-height:1.32;display:inline-grid;place-items:center}
+@media(max-width:350px){
+ .game-chat .reactions{gap:4px}
+ .game-chat .reactions button{font-size:20px;height:39px;border-radius:12px}
+ .game-chat #phrases button{padding:5px 7px;font-size:12px}
+}
+@media(max-height:500px){
+ .game-chat #messages{min-height:94px;max-height:40dvh}
+ .game-chat #messages .empty{padding:2px;font-size:12px;gap:2px}
+ .game-chat #messages .empty svg{display:none}
+ .game-chat .reactions button{height:36px}
+}
