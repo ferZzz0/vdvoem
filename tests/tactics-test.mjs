@@ -142,6 +142,100 @@ function random(a){
   state=(Math.imul(state,1664525)+1013904223)>>>0;
   return a[Math.floor(state/4294967296*a.length)];
 }
+// Независимая проверка разрешённых направлений по координатам конечных
+// клеток. В самих правилах ходы строятся по лучам и таблицам соседей.
+const idsFor=n=>Array.from({length:n*n},(_,i)=>i);
+const delta=(a,b,n)=>[b%n-a%n,Math.floor(b/n)-Math.floor(a/n)];
+const stepLength=(a,b,n)=>Math.max(...delta(a,b,n).map(Math.abs));
+const ordered=a=>a.slice().sort((x,y)=>x-y);
+{
+  const m=new Match('amazons'),all=idsFor(6);
+  for(let sample=0;sample<12;sample++){
+    m.reset();m.turn=sample%2;
+    for(let i=0;i<sample*2;i++){
+      const t=random(all);
+      if(m.board[t]===-1)m.board[t]=2;
+    }
+    const expect=[];
+    function clear(a,b,vacated){
+      const [x,y]=delta(a,b,6);
+      if(a===b||x&&y&&Math.abs(x)!==Math.abs(y))return false;
+      const inc=6*Math.sign(y)+Math.sign(x);
+      for(let i=a+inc;i!==b+inc;i+=inc)if(i!==vacated&&m.board[i]!==-1)return false;
+      return true;
+    }
+    all.filter(i=>m.board[i]===m.turn).forEach((a,k)=>{
+      for(const j of all)if(clear(a,j,-1)){
+        for(const t of all)if(clear(j,t,a))expect.push(k*1296+j*36+t);
+      }
+    });
+    assert.deepEqual(ordered(m.legal()),expect);
+  }
+  // Сквозь покинутую клетку 19 допустим выстрел с 25 на 13.
+  m.reset();m.board[31]=-1;m.board[19]=0;
+  assert.ok(m.legal().includes(25*36+13));
+  m.board[13]=2;
+  assert.ok(!m.legal().includes(25*36+7));
+}
+{
+  const m=new Match('stairs'),all=idsFor(5);
+  for(let sample=0;sample<35;sample++){
+    m.reset();m.turn=sample%2;
+    m.heights=all.map(i=>random(m.board[i]===-1?[0,1,2,3,4]:[0,1,2]));
+    const expect=[];
+    all.filter(i=>m.board[i]===m.turn).forEach((a,k)=>{
+      for(const j of all){
+        if(m.board[j]!==-1||stepLength(a,j,5)!==1||m.heights[j]-m.heights[a]>1)continue;
+        const base=625*k+25*j;
+        if(m.heights[j]===3)expect.push(base+j);
+        else for(const t of all){
+          if(stepLength(j,t,5)===1&&(t===a||m.board[t]===-1)&&m.heights[t]<4)expect.push(base+t);
+        }
+      }
+    });
+    assert.deepEqual(ordered(m.legal()),expect);
+  }
+  m.reset();m.heights[16]=2;
+  step(m,10*25+16);
+  assert.equal(m.heights[16],3);
+  assert.equal(m.finished,false,'Строительство третьего этажа само по себе не даёт победу');
+}
+{
+  const m=new Match('fox');
+  const points=idsFor(7).filter(i=>m.board[i]!==-2);
+  assert.equal(points.length,33);
+  for(const origin of points){
+    const flock=points.filter(i=>i!==origin).sort((a,b)=>(a*17+origin*23)%53-(b*17+origin*23)%53).slice(0,13);
+    pos(m,origin,flock);
+    for(const side of [0,1]){
+      m.turn=side;
+      const moves=[],jumps=[];
+      for(const a of points)for(const j of points){
+        if(m.board[a]!==side||m.board[j]!==-1)continue;
+        const [x,y]=delta(a,j,7);
+        if(x&&y&&(a%2||Math.abs(x)!==Math.abs(y)))continue;
+        const d=stepLength(a,j,7);
+        if(d===1)moves.push(a*64+j);
+        if(!side&&d===2&&m.board[(a+j)/2]===1)jumps.push(a*64+j);
+      }
+      assert.deepEqual(ordered(m.legal()),jumps.length?jumps:moves);
+    }
+  }
+}
+{
+  const m=new Match('misere'),all=idsFor(4);
+  let lines=0;
+  for(const a of all)for(const b of all)for(const c of all){
+    if(a>=b||b>=c)continue;
+    const [u,v]=delta(a,b,4),[x,y]=delta(b,c,4);
+    const expected=u===x&&v===y&&stepLength(a,b,4)===1;
+    m.reset();m.board[a]=m.board[b]=0;
+    step(m,c);
+    assert.equal(m.finished,expected,'Тройка '+[a,b,c]);
+    if(expected){assert.equal(m.winner,1);lines++}
+  }
+  assert.equal(lines,24);
+}
 for(const id of ids){
   let total=0,max=0;
   for(let k=0;k<80;k++){

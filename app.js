@@ -10,6 +10,9 @@ import {initPaper} from './paper.js';
 import {statNames} from './library.js';
 import {observe,decide,rewindable,rewind} from './trainer.js';
 import {timeline,reportCard} from './recap.js';
+import {guide,ruleButton} from './guide.js';
+import {celebrate} from './victory.js';
+import {revised} from './paper.js';
 
 const $ = id=>document.getElementById(id);
 const icon = name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -24,6 +27,7 @@ function selectTitle(id){
   $('poster').style.setProperty('--tile',colors[id]);
   $('game-title').textContent=games[id][0];
   $('subtitle').textContent=games[id][3];
+  $('rules').innerHTML=ruleButton(id);
   showDetails(id);
 }
 function lobby(id){
@@ -48,12 +52,9 @@ $('all').onclick=()=>{catalog();screen('library');window.scrollTo(0,catalogScrol
 $('rules').onclick=()=>rules(chosen);
 $('match-help').onclick=()=>rules(chosen);
 function rules(id){
-  const [name,,time,goal,...paras]=games[id];
-  showDialog(name,`<div class="rule-art" style="--tile:${colors[id]}">${cover(id)}</div>
-    <p><b>${goal}</b></p>${paras.map(t=>'<p>'+t+'</p>').join('')}
-    <p>Партия занимает примерно ${time}. ${id==='hockey'?'В реванше вы поменяетесь цветами.':'В реванше первый ход переходит к другому игроку.'}</p>
-    <button class="btn" id="modes">Как подключиться</button>`);
-  $('modes').onclick=help;
+  showDialog(games[id][0],guide(id,games[id],cover(id),colors[id],!!current?.playing));
+  $('rule-back').onclick=()=>modal.close();
+  if($('modes'))$('modes').onclick=help;
 }
 const tips = {
   near:'Подключитесь к одной сети Wi-Fi или к точке доступа одного из телефонов.',
@@ -122,6 +123,7 @@ modal.addEventListener('click',e=>{
   if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) modal.close();
 });
 function showDialog(title, html) {
+  if(current?.match.finished&&!current.paper)current.stopAward?.();
   $('modal-title').textContent=title;
   $('dialogbody').innerHTML=html;
   if (!modal.open) modal.showModal();
@@ -156,7 +158,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.5.1';
+const RELEASE='2.6.0';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
@@ -302,6 +304,7 @@ function clear() {
   retryInvite='';
   stopScan();
   if(ctx) {
+    ctx.stopAward?.();
     stopReplay(ctx);
     ctx.closed=true;
     ctx.hockeyStop?.();
@@ -599,7 +602,7 @@ function ping(ctx) {
   const n=++ctx.num;
   ctx.sent.set(n,performance.now());
   if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
-  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size,draughts:'ru'});
+  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size,rules:26});
 }
 function connected(ctx) {
   if(ctx.ready||ctx.detached) return;
@@ -635,8 +638,8 @@ function receive(ctx,data) {
   if (!m || m.room!==ctx.link.id || m.v!==2) return;
   if (m.type==='bye') { fail(ctx,'Друг вышел из игры.'); return; }
   if(m.type==='ping' && Number.isSafeInteger(m.n) && m.side===1-ctx.side) {
-    if((ctx.host?ctx.match.id:m.game)==='draughts'&&m.draughts!=='ru'){
-      fail(ctx,'На втором устройстве старые правила шашек. Обновите игру на обоих устройствах и подключитесь снова.');return;
+    if(revised.has(ctx.host?ctx.match.id:m.game)&&m.rules!==26){
+      fail(ctx,'На телефонах разные правила. Обновите приложение на обоих устройствах и подключитесь снова.');return;
     }
     if((ctx.host?ctx.match.id:m.game)==='run' && m.courseSize!==course.size){
       fail(ctx,'На втором устройстве старая версия «Коридора». Обновите игру на обоих устройствах и подключитесь снова.');return;
@@ -818,7 +821,7 @@ function paint(ctx) {
   $('undo').disabled=ctx.training?!ctx.checkpoints.length:!m.seq;
   $('turn').textContent=title;
   $('turn').classList.toggle('done',m.finished);
-  if(!m.seq)$('arena').querySelectorAll('.prize').forEach(el=>el.remove());
+  if(!m.seq)ctx.stopAward?.();
   const waiting=!!ctx.paper?.waiting;
   $('game').classList.toggle('awaiting-code',waiting);
   $('paper-wait').hidden=!waiting;
@@ -832,26 +835,12 @@ function paint(ctx) {
     ctx.paper.paint();
     return;
   }
-  if(changed&&m.seq&&device.option('still')!=='yes'&&$('arena').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    $('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
+  if(changed&&m.seq){
+    const calm=device.option('still')==='yes'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!calm)$('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
     if(m.finished&&m.winner!==null&&(ctx.local||m.winner===ctx.side)){
-      const el=$(active?'po':'px');
-      el.animate?.([{transform:'scale(1)'},{transform:'scale(1.38) rotate(-6deg)'},{transform:'scale(1)'}],{duration:425,easing:'ease-out'});
-      const colors=['#ff7359','#49ddbc','#ffda5b','#7282ff'];
-      for(let i=0;i<18;i++){
-        const bit=document.createElement('i');
-        bit.className='prize';
-        bit.setAttribute('aria-hidden','true');
-        bit.style.background=colors[i%4];
-        $('arena').append(bit);
-        const angle=i*2.4,dx=Math.cos(angle)*(58+11*(i%6)),dy=Math.sin(angle)*63-44;
-        const animation=bit.animate([
-          {opacity:0,transform:'translate(0,0)'},
-          {opacity:1,transform:`translate(${dx*.62}px,${dy*.8}px) rotate(${angle}rad)`,offset:.3},
-          {opacity:0,transform:`translate(${dx}px,${dy+110}px) rotate(${angle*1.6}rad)`}
-        ],{duration:690+i*16,easing:'ease-out'});
-        animation.onfinish=()=>bit.remove();
-      }
+      if(!calm)$(active?'po':'px').animate?.([{transform:'scale(1)'},{transform:'scale(1.38) rotate(-6deg)'},{transform:'scale(1)'}],{duration:425,easing:'ease-out'});
+      celebrate(ctx,active,ctx.local?labels[active]:'Вы',calm);
     }
   }
   paintTable(ctx,move,paint);
@@ -865,6 +854,7 @@ function paint(ctx) {
   if(ctx.training)scheduleBot(ctx);
 }
 function showTotals(ctx){
+  ctx.stopAward?.();
   const m=ctx.match;
   if(!m.finished||ctx!==current)return;
   const tape=ctx.tape??=timeline(m);
@@ -874,7 +864,7 @@ function showTotals(ctx){
     if(ctx!==current||ctx.tape!==tape)return;
     modal.close();
     ctx.review={round:m.round,tape,names,index:0,running:false};
-    $('arena').querySelectorAll('.prize').forEach(el=>el.remove());
+    ctx.stopAward?.();
     $('game').classList.add('reviewing');
     $('playback').hidden=false;
     $('board').setAttribute('inert','');
@@ -960,6 +950,7 @@ $('again').onclick=()=>{
   if(ctx.review||!m.finished)return;
   if(ctx.detached){home();return}
   if(ctx.paper&&!ctx.paper.readyForRematch())return;
+  ctx.stopAward?.();
   const msg={type:'again',round:m.round};
   if(!m.apply(msg,ctx.side)) return;
   if(ctx.local || ctx.paper || ctx.training) {

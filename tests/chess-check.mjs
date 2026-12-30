@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Match,register} from '../board.js';
-import {info,rules,chessIndex} from '../extra.js';
+import {info,rules,chessIndex,side,sides} from '../extra.js';
 import {render} from '../more-ui.js';
 
-register('chess',info.chess,rules.chess);
+for(const id of ['chess','mill','sim'])register(id,info[id],rules[id]);
 const find=(m,move)=>m.moves.findIndex(v=>v.from+v.to+(v.promotion||'')===move);
 const send=(m,cell)=>m.apply({type:'move',seq:m.seq,round:m.round,cell},m.next);
 function moves(m,row){
@@ -144,4 +144,79 @@ test('Пат, повторение, нехватка материала и ша�
     assert.ok(m.finished);assert.equal(m.winner,null);assert.equal(screen(m).hint.textContent,status);
     assert.deepEqual(m.wins,[0,0]);
   }
+});
+test('Для повтора важно, можно ли взять на проходе без шаха своему королю',()=>{
+  // Две полные партии из начальной расстановки, отличие лишь в том,
+  // стоит ли ферзь на линии между пешкой e5 и белым королём.
+  const start='e2e4 e7e6 e4e5 b8c6 f2f4 c6b8 f4f5 e6f5 g1f3 ';
+  const cycle='f3g1 b8c6 g1f3 c6b8';
+  const pinned=game(start+'d8e7 d2d3 d7d5');
+  assert.equal(find(pinned,'e5d6'),-1);
+  moves(pinned,cycle+' '+cycle);
+  assert.equal(pinned.finished,true);assert.equal(pinned.winner,null);
+  assert.equal(screen(pinned).hint.textContent,'Троекратное повторение');
+  const free=game(start+'d8f6 d2d3 d7d5');
+  assert.notEqual(find(free,'e5d6'),-1);
+  moves(free,cycle+' '+cycle);
+  assert.equal(free.finished,false);
+  moves(free,'f3g1');
+  assert.equal(free.finished,true);assert.equal(free.winner,null);
+});
+test('Мат имеет приоритет над счётчиком 50 ходов',()=>{
+  const m=ending('7k/8/5KQ1/8/8/8/8/8 w - - 99 53','g6g7');
+  assert.equal(m.winner,0);assert.equal(screen(m).hint.textContent,'Мат');
+});
+
+function mill(a,b,reserve=0,quiet=0){
+  const m=new Match('mill');
+  for(const i of a)m.board[i]=0;
+  for(const i of b)m.board[i]=1;
+  m.score=[a.length,b.length];m.reserve=[reserve,reserve];m.quiet=quiet;
+  m.seen=new Map([[rules.mill.key(m),1]]);
+  return m;
+}
+const hop=(m,i,j)=>assert.ok(send(m,24+24*i+j));
+test('Мельница. Две тройки за одну постановку дают одно снятие, защищённые фишки недоступны',()=>{
+  const m=mill([0,2,9,17],[8,10,11,12],5);
+  assert.ok(send(m,1));assert.equal(m.turn,0);
+  assert.deepEqual(m.legal(),[608]);assert.equal(send(m,610),false);
+  assert.match(screen(m).hint.textContent,/Две тройки/);
+  assert.ok(send(m,608));assert.equal(m.turn,1);assert.equal(m.capture,false);
+  assert.equal(m.finished,false);
+});
+test('Мельница. Сначала завершаем ход и проверяем победу, затем ничью',()=>{
+  const m=mill([0,1,4],[8,9,10],0,59);
+  hop(m,4,2);assert.equal(m.finished,false);assert.equal(m.capture,true);
+  assert.deepEqual(m.legal(),[608,609,610]);assert.ok(send(m,609));assert.equal(m.winner,0);
+  const blocked=mill([1,3,5,15],[0,2,4,6],0,59);
+  hop(blocked,15,7);assert.equal(blocked.winner,0);
+  const quiet=mill([0,3,5],[8,11,13],0,59);
+  hop(quiet,0,2);assert.equal(quiet.finished,true);assert.equal(quiet.winner,null);
+  assert.equal(screen(quiet).hint.textContent,'60 ходов без снятий');
+});
+test('Мельница. Повтор позиции при прыжках с тремя фишками',()=>{
+  const m=mill([0,3,5],[8,11,13]);
+  for(let i=0;i<2;i++){
+    hop(m,0,2);hop(m,8,10);hop(m,2,0);hop(m,10,8);
+    assert.equal(m.finished,i===1);
+  }
+  assert.equal(m.winner,null);assert.equal(screen(m).hint.textContent,'Троекратное повторение');
+});
+test('Треугольники. Одна линия замыкает два треугольника, оба видны',()=>{
+  const m=new Match('sim');
+  for(const [a,b] of [[0,2],[0,4],[1,2],[1,4],[0,3],[0,5],[1,3],[1,5]]){
+    assert.ok(send(m,side(a,b)));assert.equal(m.finished,false);
+    assert.equal(send(m,side(b,a)),false);
+  }
+  assert.ok(send(m,side(0,1)));assert.equal(m.winner,1);
+  const ui=screen(m);
+  assert.equal(ui.table.innerHTML.match(/class="sim-area/g).length,2);
+  assert.equal(ui.table.innerHTML.match(/class="sim-link t0 golden/g).length,5);
+});
+test('Треугольники. Ни одна из всех раскрасок полного поля не даёт ничьей',()=>{
+  const masks=[];
+  for(let i=0;i<6;i++)for(let j=0;j<i;j++)for(let k=0;k<j;k++)
+    masks.push((1<<side(i,j))|(1<<side(i,k))|(1<<side(k,j)));
+  assert.equal(masks.length,20);
+  for(let b=0;b<1<<sides.length;b++)assert.ok(masks.some(mask=>(mask&b)===0||(mask&b)===mask));
 });

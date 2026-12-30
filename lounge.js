@@ -14,11 +14,21 @@ const slides=[
   ['run','Поставьте стены и обгоните соперника.'],
   ['hockey','Отбивайте шайбу в реальном времени.'],
   ['durak','Подкидывайте карты и берегите козыри.'],
+  ['draughts','Бейте назад и проходите в дамки.'],
   ['chess','Поставьте мат королю соперника.'],
   ['fleet','Найдите все корабли соперника.']
 ];
 let slide=0,filter='Все',section='',query='';
 const category=['Все','Новые','Быстрые','Карты','Аркады','Тактика','На память'];
+const shapes=[
+ 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ 'M12 2q1 9 10 10-9 1-10 10Q11 13 2 12 11 11 12 2Z',
+ 'M14 2 4 14h6l-1 8 11-13h-7z',
+ 'M10 3 21 5 18 21 7 19zM5 5l-3 1 2 12M14 9l2 3-3 2-1-3z',
+ 'M8 6h8c6 0 8 14 4 14l-5-4H9l-5 4C0 20 2 6 8 6ZM6 11h4m-2-2v4m7-1v.1m3-2v.1',
+ 'M5 4h3v3h3V4h3v3h3V4h2v6l-2 2 1 6 2 2H4l2-2 1-6-2-2zM7 12h10M6 17h12',
+ 'M12 19c-4 5-11-1-8-5-4-3-1-9 2-8 0-5 6-4 6-1 0-3 6-4 6 1 3-1 6 5 2 8 3 4-4 10-8 5V5M7 9q3 0 2 3m8-3q-3 0-2 3'
+];
 function results(){
   const source=section==='loved'?device.favorites().reverse():section==='recent'?device.recent():[...main,...ids.filter(i=>!main.includes(i))];
   return source.filter(g=>(filter==='Все'||(filter==='Новые'?additions.has(g):games[g][1]===filter))&&(!query||
@@ -65,7 +75,7 @@ export function catalog(){
   $('resume-strip').innerHTML=saved.map(s=>bookmark(s.id)).join('');
   $('catalog-title').textContent=section==='loved'?'Избранное':section==='recent'?'Недавние':'Все игры';
   for(const id of ['loved','recent'])$(id).setAttribute('aria-pressed',String(section===id));
-  if(!$('filters').children.length)$('filters').innerHTML=category.map(v=>`<button data-type="${v}">${v}</button>`).join('');
+  if(!$('filters').children.length)$('filters').innerHTML=category.map((v,i)=>`<button data-type="${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${shapes[i]}"/></svg>${v}</button>`).join('');
   for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button.dataset.type===filter));
   $('amount').textContent=items.length;
   $('random').disabled=items.length===0;

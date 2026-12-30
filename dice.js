@@ -1,14 +1,14 @@
 // «Пять костей». Выбор удержанных кубиков остаётся на устройстве до броска.
 export const info={dice:['Пять костей','Быстрые','3–5 мин','Соберите больше очков за пять ходов.',
-  'За ход можно бросить пять кубиков до трёх раз. Коснитесь кубика, чтобы оставить его. Повторное нажатие снимает закрепление. Перебрасываются только свободные кубики.',
+  'Короткая партия на пять ходов у каждого. За ход можно бросить пять кубиков до трёх раз. Коснитесь кубика, чтобы оставить его. Повторное нажатие снимает закрепление. Перебрасываются только свободные кубики.',
   'После любого броска нажмите на строку таблицы. Ваша колонка показывает, сколько очков вы получите сейчас. Каждую строку можно заполнить только один раз. Не собрали комбинацию? Можно записать ноль.',
-  '«Сумма» даёт все выпавшие точки. Две пары разных значений дают 15 очков, три одинаковых или больше — 20. Четыре числа подряд дают 25. Каре приносит 30 очков, а пять одинаковых в той же строке — 40.',
+  '«Сумма» даёт все выпавшие точки. Две пары разных значений дают 15 очков, три одинаковых или больше — 20. Тройка с парой подходит для любой из этих двух строк. Четыре числа подряд дают 25. Каре приносит 30 очков, а пять одинаковых в той же строке — 40.',
   'Когда обе колонки заполнены, побеждает игрок с большим счётом. При равенстве — ничья.']};
 export const statNames={dice:'Очки'};
 export const colors={dice:'#c8c0ff'};
 
 const targets=[
-  ['Сумма','Все точки'],['Две пары','2 + 2'],['Тройка','3 равных'],['Лесенка','4 подряд'],['Каре','4 или 5']
+  ['Сумма','Все точки'],['Две пары','2 + 2'],['Тройка','3 и более'],['Лесенка','4 подряд'],['Каре','4 или 5']
 ];
 const indices=[0,1,2,3,4],masks=Array.from({length:31},(_,i)=>i);
 function points(dice){
@@ -122,12 +122,13 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
       const tone=offered?(preview[i]?' fd-plus':' fd-zero'):recent?' fd-recent':col[i]===null?' fd-empty':' fd-saved';
       return `<b class="fd-val${tone}">${offered?'+'+preview[i]:col[i]??'–'}</b>`;
     }).join('');
-    const cl='fd-line fd-entry'+(open&&preview[i]?' fd-pay':'')+(ui.confirm===i?' fd-pending':'');
+    const earned=open&&preview[i]>0;
+    const cl='fd-line fd-entry'+(earned?' fd-pay':'')+(ui.confirm===i?' fd-pending':'');
     const label=title+', '+desc+', '+m.sheet.map((c,t)=>seat(t)+' '+(c[i]??'пусто')).join(', ')+(open&&!wait?', записать '+preview[i]:'');
     const detail=i===0?'':`<em>${desc}</em>`;
     return button(32+i,`<span>${badges[i]}<span class="fd-title">${title}${detail}</span><small>${reward[i]}</small></span>${score}`,cl,open,label);
   }).join('');
-  table.innerHTML=header+'<div class="fd-tray">'+row+'</div>'+heading+sheet;
+  table.innerHTML=header+'<div class="fd-tray'+(rolling?'':' fd-rest')+'">'+row+'</div>'+heading+sheet;
   aid.innerHTML='';
   if(done)hint.textContent='Итог · '+m.score.join(' : ');
   else if(ctx.stale)hint.textContent='Восстанавливаем связь…';
@@ -149,8 +150,12 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(again&&/^keep[0-4]$/.test(a)){
       ui.flip=Number(a[4]);ui.mask^=1<<ui.flip;ui.confirm=-1;redraw();return;
     }
-    if(a==='free'&&again&&!loose){ui.mask=0;redraw();return}
-    if(a==='cancel'){ui.confirm=-1;redraw();return}
+    if((a==='free'&&again&&!loose)||a==='cancel'){
+      // «Отмена» и «Отпустить все» сменяются перебросом в той же точке.
+      if(e.detail>0)ctx.fdTap={round:m.round,next:m.seq,x:e.clientX,y:e.clientY,at:e.timeStamp};
+      if(a==='free')ui.mask=0;
+      ui.confirm=-1;redraw();return;
+    }
     const cell=a==='zero'&&ui.confirm>=0?32+ui.confirm:Number(a);
     if(!m.legal().includes(cell))return;
     if(cell>=32&&preview[cell-32]===0&&a!=='zero'){
@@ -160,9 +165,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     // Это же место занимает подтверждение нуля перед первым броском соперника.
     if(e.detail>0){
       const prev=ctx.fdTap;
-      if(cell<32&&prev&&prev.round===m.round&&prev.seq+1===m.seq&&
+      if(cell<32&&prev&&prev.round===m.round&&prev.next===m.seq&&
         e.timeStamp-prev.at<210&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24)return;
-      ctx.fdTap={round:m.round,seq:m.seq,x:e.clientX,y:e.clientY,at:e.timeStamp};
+      ctx.fdTap={round:m.round,next:m.seq+1,x:e.clientX,y:e.clientY,at:e.timeStamp};
     }
     play(cell);
   };

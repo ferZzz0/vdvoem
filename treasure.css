@@ -25,6 +25,8 @@
  color:var(--ink);opacity:1;overflow:visible;appearance:none;-webkit-appearance:none;
 }
 #board.treasure .tr-tile>*{pointer-events:none}
+#board.treasure .tr-course{visibility:hidden}
+#board.treasure .tr-course.tr-show{visibility:visible}
 #board.treasure .tr-tile:before{
  content:'';position:absolute;inset:7% 7% 10%;border-radius:31% 25% 28% 22%;
  box-shadow:0 2px #aa814f,0 4px #103d636b,inset 0 1.5px #fffa,inset 0 -3px #c389457a;
@@ -42,10 +44,12 @@
 #board.treasure .tr-prize svg{top:-8%;filter:drop-shadow(0 1.8px 0 #763d1933)}
 #board.treasure .tr-prize:disabled svg{opacity:.83}
 #board.treasure .tr-open svg{width:70%;height:70%}
-#board.treasure .tr-chest:after{
+#board.treasure .tr-chest:after,#board.treasure .tr-gem.tr-open:after{
  content:'';position:absolute;top:8%;right:9%;width:21%;height:24%;
  clip-path:polygon(50% 0,64% 38%,100% 50%,64% 62%,50% 100%,36% 62%,0 50%,36% 38%);background:#fff;
 }
+#board.treasure .tr-gem.tr-open:after{top:12%;right:19%;filter:drop-shadow(0 1px #4187bb)}
+#board.treasure .tr-gem:not(.tr-open):before{background:radial-gradient(ellipse at 60% 30%,#fff6d5,#eec782 76%);box-shadow:0 2px #ad884c,0 4px #103d636b,inset 0 1.5px #fffa,inset 0 -3px #b67a3f66}
 #board.treasure .tr-tile b{
  position:absolute;bottom:7%;right:5%;padding:.08em .27em .14em;
  color:#fff9ce;background:#6c4524;border-radius:.48em;font-variant-numeric:tabular-nums;
@@ -104,13 +108,15 @@
   opacity:0;animation:tr-loot .52s ease-out;
  }
  html:not(.still) #board.treasure.tr-played .tr-trap .tr-float{animation-name:tr-snare}
- html:not(.still) #board.treasure .tr-chest.tr-open:after{animation:tr-shine .68s .12s ease-out}
+ html:not(.still) #board.treasure :is(.tr-chest,.tr-gem).tr-open:after{animation:tr-shine .68s .12s ease-out}
+ html:not(.still) #board.treasure .tr-course.tr-show{animation:tr-sail .52s linear infinite}
  html:not(.still) #board.treasure .tr-active:after{animation:tr-switch .43s ease-out}
  html:not(.still) #board.treasure .tr-open svg{transition:transform .15s ease-out}
- html:not(.still) #board.treasure.tr-played .tr-jump{animation:tr-hop .33s ease-in-out}
+ html:not(.still) #board.treasure.tr-played:not(.tr-dropped) .tr-jump{animation:tr-hop .33s ease-in-out}
  html:not(.still) #board.treasure.tr-played .tr-gain{animation:tr-collect .5s .24s ease-out backwards}
  html:not(.still) #board.treasure.tr-played .tr-land:before{animation:tr-spray .38s ease-out}
 }
+@keyframes tr-sail{to{stroke-dashoffset:-7}}
 @keyframes tr-hop{
  from{transform:translate(calc(100% * var(--dx)),calc(100% * var(--dy)))}
  52%{transform:translate(calc(44% * var(--dx)),calc(44% * var(--dy) - 13%)) scale(1.16)}

@@ -94,8 +94,42 @@ reject(m,'c3','e5');reject(m,'c3','g7');reject(m,'c3','h8');
 move(m,'c3','a5');cleared(m,'b4','d4');assert.equal(m.board[index('f6')],1);
 assert.deepEqual(m.score,[1,1]);assert.equal(m.turn,1);
 
-// Тридцатый тихий полуход дамкой завершает партию вничью.
-m=position({a1:2,h6:3});m.quiet=28;move(m,'a1','b2');assert(!m.finished);
+// Дойти до дамки и закончить бой на исходной клетке разрешено.
+m=position({d4:0,c5:1,c7:1,e7:1,e5:1});
+move(m,'d4','b6');move(m,'b6','d8');move(m,'d8','f6');
+chain(m,'f6','c5','c7','e7');move(m,'f6','d4');
+assert.equal(m.board[index('d4')],2);assert.equal(m.winner,0);
+
+// Победа блокировкой важнее предельного счётчика тихих ходов.
+m=position({c3:2,a3:1,a1:0,c1:0});m.quiet=29;move(m,'c3','b2');
+assert.equal(m.winner,0);assert.equal(m.score[1],1);
+
+// На большой дороге должен оставаться только одинокий защитник.
+const lane={a3:0,c1:0,e1:0,h8:3};
+m=position(lane);m.road=4;move(m,'a3','b4');
+assert(m.finished);assert.match(m.drawReason,/дорогу/);
+m=position({a3:0,c3:0,e1:0,h8:3});m.road=4;move(m,'a3','b4');
+assert(!m.finished);assert.equal(m.road,0);
+m=position({b4:0,g3:0,g1:0,d4:3});m.road=4;move(m,'b4','c5');
+assert(!m.finished);move(m,'d4','b6');assert.equal(m.road,0);
+
+// Пятнадцать ходов сильной стороны действуют и при более чем семи фигурах.
+m=position({a1:2,e1:2,g1:2,a3:0,g3:0,c1:0,b4:0,h6:3});m.bearing=14;
+move(m,'a1','b2');assert(m.finished);assert.match(m.drawReason,/15 ходов/);
+
+const few={a1:2,h6:3,c1:0,e7:1},many={...few,f8:1,e1:0};
+for(const [pieces,limit] of [[{a1:2,h6:3},5],[few,30],[many,60]]){
+  m=position(pieces);m.stable=limit*2-2;
+  move(m,'a1','b2');assert(!m.finished);
+  move(m,'h6','g5');assert(m.finished);assert.match(m.drawReason,/изменения сил/);
+}
+for(const n of [6,7,8]){
+  const pieces=n===6?many:n===7?{...many,g1:0}:{...many,g1:0,b8:1};
+  m=position(pieces);m.quiet=29;move(m,'a1','b2');assert(!m.finished);
+  m=position(pieces);m.quiet=49;move(m,'a1','b2');
+  assert.equal(m.finished,n<8);
+}
+m=position(few);m.quiet=28;move(m,'a1','b2');assert(!m.finished);
 move(m,'h6','g5');assert(m.finished);assert.equal(m.winner,null);
 for(const side of [0,1])assert(m.apply({type:'again',round:0},side));
 assert.equal(m.round,1);assert.equal(m.next,1);assert.deepEqual(m.score,[12,12]);

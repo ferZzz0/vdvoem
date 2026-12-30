@@ -1,8 +1,9 @@
+import {cardArt} from './durak.js';
 // Девять взяток. Код хода — сама сыгранная карта (0–35).
 export const info={tricks:[
   'Взятки','Карты','3–5 мин','Заберите больше взяток из девяти. В каждой взятке по две карты.',
   'Из колоды в 36 карт каждому раздают по девять. Следующая карта определяет козырную масть. Остальные карты откладывают до конца раунда. Сила карт растёт от шестёрки до туза.',
-  'Начните с любой карты. В ответ обязательно сыграйте карту той же масти. Если её нет, положите козырь. Если нет и козыря, сбросьте любую карту. Доступные карты выделены золотым краем.',
+  'Начните с любой карты. В ответ обязательно сыграйте карту той же масти. Перебивать старшей не обязательно. Если нужной масти нет, положите козырь. Если нет и козыря, сбросьте любую карту. Доступные карты выделены золотым краем.',
   'Старший козырь забирает взятку. Если козырей нет, выигрывает старшая карта той масти, с которой начали взятку. Победитель ходит первым в следующей взятке. Цветные точки отмечают победителей по порядку. Нажмите на счётчик сыгранных взяток, чтобы посмотреть карты каждой пары.'
 ]};
 export const statNames={tricks:'Взяток'};
@@ -89,7 +90,7 @@ export const covers={tricks:illustration()};
 const seat=p=>p?'Мята':'Коралл';
 const color=s=>s%2?' tr-red':'';
 function face(c,trump){
-  return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
+  return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${cardArt(rank(c)+6,suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
 function cardsOnTable(m,viewer,{local,training},legal){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
@@ -188,7 +189,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     // повтор в том же месте не должен отправить новую карту со сдвинувшейся руки.
     if(e.isTrusted&&e.detail){
       const last=ctx.tricksTap;
-      if(last&&e.timeStamp-last.at<280&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<10)return;
+      if(last&&e.timeStamp-last.at<420&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<14)return;
       ctx.tricksTap={x:e.clientX,y:e.clientY,at:e.timeStamp};
     }
     if(hidden){

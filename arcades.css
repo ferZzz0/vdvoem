@@ -16,7 +16,7 @@
 .arc-board .arc-field{width:100%;height:100%;pointer-events:none}
 .arc-board .arc-field text{font-family:Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .arc-board .arc-numbers text{paint-order:stroke fill;stroke:var(--ink);stroke-width:3px}
-.arc-board :is(.arc-skate,.arc-ball,.arc-pin,.arc-ring,.arc-flare,.arc-shadow){opacity:0}
+.arc-board :is(.arc-skate,.arc-ball,.arc-pin,.arc-ring,.arc-flare,.arc-shadow,.arc-trail,.arc-lights){opacity:0}
 .arc-board :is(.arc-skate,.arc-ball,.arc-shadow,.arc-net,.arc-flare,.arc-ring,.arc-dart){transform-origin:0 0}
 .arc-board .arc-dart{filter:drop-shadow(1px 3px 1px #0f173950)}
 .arc-board .arc-sweep{

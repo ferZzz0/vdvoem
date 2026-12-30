@@ -1,7 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
  const src=path.join(__dirname,fs.existsSync(path.join(__dirname,'club/durak.js'))?'club/durak.js':'../durak.js');
- const {rule,render}=await import('data:text/javascript;base64,'+fs.readFileSync(src).toString('base64'));
+ const {rule,render,cardArt}=await import('data:text/javascript;base64,'+fs.readFileSync(src).toString('base64'));
+ for(let n=2;n<=10;n++)for(let s=0;s<4;s++)assert.equal((cardArt(n,s).match(/<path /g)||[]).length,n);
  function match(seed=31,round=0){
   const m={seed,round,seq:0,x:round%2,turn:0,finished:false,end(p){this.winner=p;this.finished=true}};
   rule.init(m);
@@ -48,6 +49,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   redraw();return {table,aid,hint,ctx};
  }
  const deskLabels=v=>[...v.table.innerHTML.matchAll(/data-target="\d+" aria-label="([^"]+)"/g)].map(t=>t[1]);
+ // Один козырь подходит к обеим целям, но не закрывает их вместе.
+ m=preset([0,9,5],[27,22]);act(m,0);act(m,9);
+ assert.match(view(m,1).hint.textContent,/Все карты не отбить/);
+ assert.doesNotMatch(view(m,0).hint.textContent,/не отбить/);
+ // Пики можно прикрыть и семёркой, освободив козырь для червей.
+ m.hands[1]=[27,1];assert.match(view(m,1).hint.textContent,/смените цель/);
  m=preset([0,9,18,5],[12,21,24]);act(m,0);act(m,9);act(m,18);
  const attack=view(m,0),def=view(m,1);
  assert.deepEqual(deskLabels(attack),deskLabels(def));

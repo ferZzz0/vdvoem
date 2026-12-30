@@ -7,6 +7,16 @@ assert.ok(covers.echo.includes('polygon'));
 const code=digits=>digits.reduce((v,k,i)=>v+k*4**i,0);
 const answer=(m,extra=0)=>code(m.series.length===6?m.series:m.series.concat(extra));
 const message=(m,cell)=>({type:'move',round:m.round,seq:m.seq,cell});
+// Искусственные серии из шести одинаковых вспышек проверяют обе
+// границы 12-битного кода. Обычная раздача исключает три повтора в начале.
+for(const k of [0,3]){
+  const m=new Match('echo',60);
+  m.series=Array(6).fill(k);m.score=[4,4];
+  const value=k===0?0:4095;
+  assert(m.legal().includes(value));
+  assert(m.apply(message(m,value),m.next));
+  assert(m.finished&&m.winner===0&&m.echoResult.added===null);
+}
 let games=0,steps=0;
 for(let seed=10;seed<=99;seed++)for(const round of [0,1,2,7]){
  const a=new Match('echo',seed),b=new Match('echo',seed);

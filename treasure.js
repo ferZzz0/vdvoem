@@ -1,6 +1,6 @@
 // Остров сокровищ. Код хода — номер островка, считая слева направо по строкам.
 export const info={treasure:['Остров сокровищ','Тактика','3–5 мин','Соберите больше монет, чем соперник.',
- 'Коснитесь одного из островков с белой рамкой. Пират может пройти на одну или две клетки по горизонтали или вертикали. Перепрыгивать можно даже через воду и соперника.',
+ 'Коснитесь островка с белой рамкой или перетащите на него пирата. Можно пройти на одну или две клетки по горизонтали или вертикали и перепрыгивать даже через воду и соперника.',
  'Приз достаётся только на месте остановки. Монета даёт 1, самоцвет — 2, сундук — 3. Череп отмечает ловушку, в которой теряется до двух монет.',
  'Покинутый островок уходит под воду. Знак «!» предупреждает о тупике. Если идти некуда, ход переходит к сопернику. Когда оба пирата остановятся, побеждает тот, у кого больше монет. При равном счёте — ничья.']};
 export const statNames={treasure:'Монет'};
@@ -103,14 +103,17 @@ function tracks(m){
   const buoys=points.slice(0,-1).map(pair=>`<circle transform="translate(${pair})" r="1.3" fill="${sea[p]}" stroke="#142753" stroke-width=".45"/>`).join('');
   return `<polyline points="${points.join(' ')}" fill="none" stroke="${sea[p]}" stroke-width="1.22" stroke-dasharray=".8 2.35" stroke-linecap="round"/>`+buoys;
  }).join('');
- return '<svg class="tr-map" viewBox="0 0 100 100" aria-hidden="true">'+route+'</svg>';
+ const current=m.pirates[m.turn],x=10+col(current)*20,y=10+row(current)*20;
+ const course='<line class="tr-course" x1="'+x+'" y1="'+y+'" x2="'+x+'" y2="'+y+'" stroke="#fff4a8" stroke-linecap="round" stroke-width="1.5" stroke-dasharray="1 2.5"/>';
+ return '<svg class="tr-map" viewBox="0 0 100 100" aria-hidden="true">'+route+course+'</svg>';
 }
 const signed=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
 const names=['Коралл','Мята'];
 export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
  const legal=m.legal(),key=m.round+'/'+m.seq;
  const stops=lock?[]:legal.filter(i=>!paths[i].some(j=>m.board[j]));
- table.className='table treasure'+(fresh?' tr-played':'');
+ table.className='table treasure'+(fresh?' tr-played':'')+(ctx.trDrop===key?' tr-dropped':'');
+ table.onpointerdown=table.onpointermove=table.onpointerup=table.onpointercancel=null;
  table.innerHTML=tracks(m)+cells.map(i=>{
   const p=m.pirates.indexOf(i),v=m.board[i],open=!lock&&legal.includes(i);
   const last=i===m.last;
@@ -130,14 +133,16 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
    // На доступной ловушке показываем фактический убыток при текущем запасе.
    const value=open?Math.max(-m.score[m.turn],v):v;
    const stop=stops.includes(i);
-   kind='tr-prize'+(v<0?' tr-risk':v===3?' tr-chest':'')+(open?' tr-open':'');
+   kind='tr-prize'+(v<0?' tr-risk':v===3?' tr-chest':v===2?' tr-gem':'')+(open?' tr-open':'');
    label=(open&&v<0?['Ловушка без потерь','Потеря одной монеты','Потеря двух монет'][-value]:prizes[v])+
      (stop?', тупик':'')+(open?', перейти':'');
    body=icon(loot[v])+'<b>'+signed(value)+'</b>'+(stop?'<span class="tr-stop">!</span>':'');
   }else{
    kind='tr-water'+(i===m.from?' tr-wake':'');
    label='Вода';
-   body='<svg aria-hidden="true" viewBox="0 0 48 48"><path d="M5 10q5 3 10 0t10 0M26 37q4 3 8 0t8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+   const shore=i===20||i===4?'<g transform="translate(30 12) rotate(12) scale(.235)">'+palm+'</g>':
+     i%3===0?'<path d="M9 34q5-6 10 0-5 6-10 0l-4 3v-6Z" fill="#9ef7ff80"/>':'';
+   body='<svg aria-hidden="true" viewBox="0 0 48 48"><path d="M5 10q5 3 10 0t10 0M26 37q4 3 8 0t8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'+shore+'</svg>';
   }
   return `<button type="button" class="tr-tile ${kind}" data-play="${i}" aria-label="Ряд ${row(i)+1}, клетка ${col(i)+1}. ${label}" ${open?'':'disabled'}>${body}</button>`;
  }).join('');
@@ -163,6 +168,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
   const pirate=table.querySelector('.tr-active'),r=pirate.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
   table.setPointerCapture(e.pointerId);
+  const course=table.querySelector('.tr-course');
   let dock=null;
   const follow=ev=>{
    const next=table.ownerDocument.elementFromPoint(ev.clientX,ev.clientY)?.closest('.tr-open');
@@ -170,6 +176,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
     dock?.classList.remove('tr-dock');
     dock=next&&table.contains(next)?next:null;
     dock?.classList.add('tr-dock');
+    course.classList.toggle('tr-show',!!dock);
+    if(dock){
+     const i=Number(dock.dataset.play);
+     course.setAttribute('x2',10+20*col(i));
+     course.setAttribute('y2',10+20*row(i));
+    }
    }
   };
   table.onpointermove=ev=>{
@@ -186,7 +198,11 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
    pirate.classList.remove('tr-moving');
    pirate.style.removeProperty('--tr-x');pirate.style.removeProperty('--tr-y');
    dock?.classList.remove('tr-dock');
-   if(dock&&ev.type==='pointerup'&&!ctx.stale&&!ctx.closed&&key===m.round+'/'+m.seq)dock.click();
+   course.classList.remove('tr-show');
+   if(dock&&ev.type==='pointerup'&&!ctx.stale&&!ctx.closed&&key===m.round+'/'+m.seq){
+    ctx.trDrop=m.round+'/'+(m.seq+1);
+    dock.click();
+   }
   };
  };
 }

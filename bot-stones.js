@@ -1,5 +1,5 @@
 import {rules as cornerRules} from './corners.js';
-import {draughtMoves,draughtStep,draughtVictim} from './board.js';
+import {draughtMoves,draughtStep,draughtVictim,draughtDraw} from './board.js';
 
 // Ветви поиска работают с собственными досками. Число позиций ограничено,
 // поэтому выбор не зависит от скорости устройства и пауз системного таймера.
@@ -74,17 +74,21 @@ const checkers={
  depth:7,shallow:()=>1,jitter:2,easy:44,budget:3500,
  start:m=>m,
  moves:s=>s.more.length?s.more:draughtMoves(s,s.turn,s.lock),
- draw:s=>s.quiet>=30,
+ draw:s=>s.draw,
  extend(s,list,depth){
    // При обязательном взятии все ходы в списке — взятия. Длину прыжка
    // проверять нельзя, дамка может пройти всю диагональ и без боя.
    const v=list[0];
    return s.lock>=0||depth>-4&&draughtVictim(s.board,v>>6,v&63)>=0;
  },
- play({board,turn,lock,quiet,captured},v){
-   const s={board:board.slice(),turn,lock,quiet,captured:captured.slice()};
+ play({board,turn,lock,quiet,captured,score,stable,bearing,road},v){
+   const s={board:board.slice(),turn,lock,quiet,captured:captured.slice(),score,stable,bearing,road};
    s.more=draughtStep(s,v);
-   if(!s.more.length)s.turn^=1;
+   if(s.taken>=0){s.score=score.slice();s.score[1-turn]--}
+   if(!s.more.length){
+     s.draw=draughtDraw(s,turn);
+     s.turn^=1;
+   }
    s.p=s.turn;
    return s;
  },

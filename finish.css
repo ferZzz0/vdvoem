@@ -1,4 +1,26 @@
 /* Открытые руки и две дуэли. Размеры задаёт игровая область между счётом и кнопками. */
+#board .fc-print{display:none;pointer-events:none;stroke:none;fill:currentColor}
+/* В паре под побившей картой должны оставаться видны и масть, и ранг. */
+@container (height >= 285px) and (width >= 280px){
+  #board :is(.tr-card,.dk-play .dk-card,.dk-duo:not(.dk-done) .dk-card,.hand:not(.fc-packed) .facecard) .fc-print{
+    position:absolute;display:block;right:5%;top:26%;width:63%;height:66%;
+  }
+  #board :is(.tr-card,.dk-play .dk-card,.dk-duo:not(.dk-done) .dk-card) b,
+  #board.twenty .hand:not(.fc-packed) .facecard i{
+    position:absolute;top:5%;left:5%;width:37%;text-align:center;line-height:1;
+    font:800 clamp(14px,min(5.1cqw,5.2cqh),23px)/1 Manrope,sans-serif;
+  }
+  #board :is(.tr-card,.dk-play .dk-card):after{display:none}
+  #board .tr-card .tr-suit,#board :is(.dk-play,.dk-duo:not(.dk-done)) .dk-card i{
+    position:absolute;top:31%;left:6%;width:28%;height:21%;margin:0;
+  }
+  #board :is(.dk-play,.dk-duo:not(.dk-done)) .dk-card i .dk-mark{width:100%;height:100%}
+  #board.twenty .hand:not(.fc-packed) .facecard .fc-print{top:8%;height:68%;width:59%}
+  #board.twenty .hand:not(.fc-packed) .facecard span{
+    position:absolute;left:4%;top:30%;width:31%;text-align:center;font-size:1.04em;
+  }
+  #board.twenty .hand:not(.fc-packed) .facecard small{bottom:4%;right:7%}
+}
 #arena #board.table.more.panel:is(.twenty,.rps,.penalty){
   --ink:#162653;--fc-white:#fffef8;--fc-gold:#ffda62;--fc-paper:#fff7e2;
   width:100%;height:min(100% - 8px,119cqw,498px);aspect-ratio:auto;display:grid;
@@ -111,6 +133,7 @@
 }
 .fc-pitch{width:100%;height:100%;min-height:0;align-self:center;justify-self:center;max-width:440px}
 .fc-pitch .fc-goalie{transform:rotate(var(--angle))}
+.fc-pitch .fc-burst{transform-box:fill-box;transform-origin:center}
 .fc-ring{position:relative;align-self:center;justify-content:space-around;min-height:0;gap:2%;isolation:isolate}
 .fc-token{flex:1;min-width:0;font:800 1em/1.2 Manrope,sans-serif}
 .fc-token>div{
@@ -121,7 +144,18 @@
   color:var(--fc-white);text-shadow:0 4px var(--ink);-webkit-text-stroke:2px var(--ink);
 }
 .fc-token>span{display:inline-block;margin-top:3px;color:white}
-.fc-token.fc-won>div{box-shadow:0 0 0 4px var(--fc-gold),0 4px 0 4px var(--ink),inset 0 5px #fff7,inset 0 -7px #15245126}
+.fc-token>div{position:relative}
+.fc-token>div:before{
+  content:"";position:absolute;inset:8%;border-radius:50%;border:2px dashed #fff6;
+  pointer-events:none;transform:rotate(12deg);
+}
+.fc-token.fc-won>div{box-shadow:0 0 0 4px var(--fc-gold),0 4px 0 4px var(--ink),inset 0 5px #fff7,inset 0 -7px #15245126,0 0 32px #ffda6288}
+.fc-token.fc-won>div:after{
+  content:"";position:absolute;top:-8%;right:-6%;width:32%;aspect-ratio:1;background:#ffed93;
+  clip-path:polygon(50% 0,64% 35%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 35%);
+}
+.fc-ring:has(.fc-won) .fc-token:not(.fc-won)>div{filter:saturate(.6);scale:.94}
+.fc-vs{filter:drop-shadow(0 2px 0 #162653)}
 .fc-won>span{color:#ffe88c}
 .fc-ring .fc-pose{display:block;width:79%;height:79%;filter:drop-shadow(0 3px 0 #15245158)}
 .fc-ring .fc-locked{width:43%;height:48%}
@@ -161,8 +195,13 @@
   html:not(.still) #board.played.resolved .fc-token>div{animation:fc-duel .32s ease-out}
   html:not(.still) #board.played.resolved .fc-token:last-child>div{--fc-side:-1}
   html:not(.still) #board.played.resolved .fc-won>span{animation:fc-reveal .2s .26s backwards ease-out}
-  html:not(.still) #board.played.resolved .fc-count .fc-scored:last-child{animation:fc-reveal .26s .25s backwards ease-out}
+  html:not(.still) #board.played.resolved .fc-point{animation:fc-reveal .26s .25s backwards ease-out}
+  html:not(.still) #board.played.resolved .fc-burst,
+  html:not(.still) #board.played.resolved .fc-won>div:after{animation:fc-light .28s .28s backwards ease-out}
+  html:not(.still) #board.played.resolved .fc-flight{animation:fc-flight .32s ease-out}
 }
+@keyframes fc-light{0%{opacity:0}65%{opacity:1;scale:1.13}}
+@keyframes fc-flight{from{stroke-dashoffset:40;opacity:0}}
 @keyframes fc-deal{from{transform:translate(25%,-25%) rotate(9deg) scale(.8);opacity:.28}}
 @keyframes fc-kick{
   from{transform:translate(var(--dx),var(--dy)) rotate(-130deg)}
@@ -365,6 +404,39 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  #board:is(.sim,.chess,.mill) *,#board:is(.sim,.chess,.mill) *:after{animation:none!important;transition:none!important}
 }
 
+/* Последний ход читается в обоих направлениях разворота доски. */
+#board.chess .tile.ch-source:not(.target):before{
+ inset:25%;border:0;background:#435929aa;transform:rotate(var(--ch-dir));
+ clip-path:polygon(0 37%,52% 37%,52% 9%,100% 50%,52% 91%,52% 63%,0 63%);
+}
+#board.chess .tile.ch-source.target:before{display:none}
+#arena #board.chess .tile.moved.new-piece{
+ background:radial-gradient(ellipse,#ecffa1 20%,#c5ed76 83%);box-shadow:inset 0 0 0 2px #62915182
+}
+#arena #board.chess .tile.moved.ch-crowned{background:radial-gradient(#fffde5,#ffd260)}
+#arena #board.chess .tile.moved.danger{background:radial-gradient(ellipse,#fff5b4 5%,#ff7b5b 73%)}
+#board.mill .mill-hub{fill:#fff2ba61;stroke:#9a511c88;stroke-width:.4;filter:drop-shadow(0 .45px #fff3c9)}
+#board.mill .mill-notches{fill:none;stroke:#b96b35bf;stroke-width:.52;stroke-dasharray:.65 1.48}
+#board.mill .mill-hole .coin:before{background:linear-gradient(145deg,#1727551a 20%,#ffffff26 85%)}
+#board.mill .mill-hole.mill-take .coin{outline:2px solid #fff4d8}
+#board.sim .sim-glints{fill:#ecf8ff95;stroke:none}
+#board.sim .joint.big.sim-occupied span{background:#a4b9e2;color:#1c3262;box-shadow:inset 0 -3px #8da3cf,0 2px #122345}
+#board.sim .joint.big.target span{background:linear-gradient(#fff,#e4faff);box-shadow:inset 0 -3px #a4d5f8,0 0 0 2px #a7eeff,0 0 12px #61cfff7d}
+#board.sim .sim-link.new-piece{filter:drop-shadow(0 0 1px var(--tone))}
+#board.minigo .minigo-mark{box-shadow:0 1px #fff9,0 0 0 3px #fff6}
+#board.minigo .minigo-mark.minigo-offset{width:24%;height:24%;top:3%;left:3%;box-shadow:0 1px #fff9}
+#board.minigo .minigo-capture{background:linear-gradient(150deg,#fffdfa,#ffebcf);box-shadow:0 1px #8f522b,0 0 0 2px #fff8}
+#board.minigo .minigo-recent .minigo-gem{filter:drop-shadow(0 1px 1.1px #532e2880) drop-shadow(0 0 2.4px #fffcd0)}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.chess.played .ch-source:not(.target):before{animation:ch-direction .32s ease-out both}
+ html:not(.still) #board.mill.played .mill-cross{animation:net-bloom .2s .08s ease-out both}
+ html:not(.still) #board.sim .sim-possible{animation:net-guide .22s ease-out both}
+ html:not(.still) #board.minigo.minigo-fresh .minigo-capture{animation:net-bloom .21s .08s ease-out both}
+}
+@keyframes ch-direction{from{opacity:0;transform:rotate(var(--ch-dir)) translateX(-24%)}}
+@keyframes net-bloom{from{opacity:0;transform:scale(.6)}75%{transform:scale(1.07)}}
+@keyframes net-guide{from{opacity:.2;stroke-dashoffset:5}}
+
 #game.awaiting-code :is(#board,#actions,#move-info,.score,#exchange-tip){display:none!important}
 #paper-wait{display:grid;place-items:center;gap:min(16px,5cqh);text-align:center;max-width:min(100%,29ch)}
 #paper-wait[hidden]{display:none}
@@ -394,6 +466,9 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board:is(.xo,.four,.five) .streaks path{
  stroke:#152451;filter:drop-shadow(0 .45px #fff8)
 }
+#board:is(.xo,.four,.five) .streaks circle{
+ fill:#ffda50;stroke:#152451;stroke-width:.7;transform-box:fill-box;transform-origin:center
+}
 #board:is(.five,.four) .hot .stone{
  outline:2px solid #fff;outline-offset:-4px;box-shadow:0 0 0 2px #ed9e14,0 0 0 4px #ffe275,inset 0 -3px var(--shade)
 }
@@ -403,9 +478,21 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.xo .streaks{inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px)}
 #board.xo .cell{
  border:2.5px solid #263968;border-radius:22%;
- background:radial-gradient(circle at 50% 50%,#e0e7f8 0 5%,transparent 5.7%),
+ background:radial-gradient(circle,#d5ddf3 0 4%,#b1c2e8 4.5% 5%,#fff 5.5% 7%,transparent 7.5%),
   linear-gradient(143deg,#fff 22%,#f1f5ff 84%);
  box-shadow:inset 0 -5px #dce5fc,inset 0 3px white,0 4px #263968,0 6px 1px #16265320;
+}
+#board.xo .cell:not(.line-piece):before{
+ content:"";position:absolute;inset:8% 8% 11%;border-radius:18%;border:1.5px dashed #8298cc61;
+ pointer-events:none
+}
+#board.xo .cell.recent:not(.hot):before{
+ content:"";position:absolute;top:8%;right:9%;width:7%;aspect-ratio:1;border:1.5px solid var(--ink);
+ box-shadow:0 1px #fff9;border-radius:50%;background:#fff
+}
+#board.xo .line-piece:after{
+ content:"";position:absolute;top:4%;left:10%;width:45%;height:4%;border-radius:99px;
+ background:linear-gradient(90deg,white,transparent);pointer-events:none
 }
 #board.xo .cell.line-piece:not(.recent):not(.hot){
  background:linear-gradient(145deg,#fff, color-mix(in srgb,var(--bg) 26%,#fff))
@@ -440,7 +527,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 /* Четыре в ряд. Метка приземления находится именно в свободной лунке. */
 #board.four{
  column-gap:0;padding-inline:7.5px;
- background:linear-gradient(145deg,#768dff,#4a5ade 47%,#353baf);
+ --rivet:radial-gradient(circle at 46% 43%,white .7px,#b8d5ff 1px 2px,#28347a 2.5px 3.2px,transparent 3.7px);
+ background:var(--rivet) left 4px top 5px/9px 9px no-repeat,var(--rivet) right 4px top 5px/9px 9px no-repeat,
+  var(--rivet) left 4px bottom 5px/9px 9px no-repeat,var(--rivet) right 4px bottom 5px/9px 9px no-repeat,
+  linear-gradient(145deg,#829aff,#4858dc 47%,#3238a8);
  box-shadow:inset 0 3px #fff7,inset 0 -5px #101c624f,0 4px var(--ink),0 6px 1px #14245124
 }
 #board.four .streaks{inset:7.5px;width:calc(100% - 15px);height:calc(100% - 15px)}
@@ -461,6 +551,12 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.four .column:enabled:is(.line-aim,:focus-visible){background:#fff3}
 #board.four .column:enabled.line-aim .land{background:var(--bg);outline:2px solid var(--c)}
 #board.four .column:enabled:is(.line-aim,:focus-visible) .land:before{border-color:var(--ink)}
+#board.four .column:enabled:is(.line-aim,:focus-visible) .slot:empty:not(.land):before{
+ content:"";position:absolute;width:15%;aspect-ratio:1;border-radius:50%;background:#c9e8ff;box-shadow:0 0 6px #bde8ff96
+}
+#board.four .column:enabled:is(.line-aim,:focus-visible) .land{
+ box-shadow:inset 0 0 0 3px var(--c),inset 0 -4px 0 var(--shade)
+}
 #board.four.line-drag .column:enabled:active:not(.line-aim) .land{background:#233483;outline:0}
 #board.four.played .slot.recent .stone{
  animation:line-drop var(--drop-time,.36s) linear both;
@@ -469,11 +565,21 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 
 /* Пять в ряд. Разметка заканчивается на крайних пересечениях. */
 #board.five{
+ padding:13px 6px 6px 13px;
  background:repeating-linear-gradient(176deg,transparent 0 9px,#98612a10 10px,transparent 11px 17px),
   repeating-linear-gradient(3deg,transparent 0 21px,#fdf5db55 22px,transparent 23px 42px),
   linear-gradient(115deg,#ffe6af,#f4c078 67%,#ffdf9a);
  box-shadow:inset 0 3px #fff7,inset 0 -4px #91522336,inset 0 0 0 2px #ac6f30,0 4px var(--ink)
 }
+#board.five .streaks{inset:13px 6px 6px 13px;width:calc(100% - 19px);height:calc(100% - 19px)}
+#board.five .five-axis{
+ position:absolute;display:grid;place-items:center;pointer-events:none;border-radius:4px;
+ color:#64331b;font:800 clamp(9px,3.2cqmin,11px)/1 Manrope,Arial,sans-serif;
+ width:12px;height:12px
+}
+#board.five .five-col{top:-11px;left:calc(50% - 6px)}
+#board.five .five-row{left:-11px;top:calc(50% - 6px)}
+#board.five .five-axis.aimed{color:#fff;background:#1f3166}
 #board.five .cell:before{
  --grid:#92542e96;
  background:linear-gradient(var(--grid),var(--grid)) 50% 50%/1px 100% no-repeat,
@@ -496,15 +602,23 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 
 /* Реверси. Предпросмотр обозначает только те фишки, которые поменяют цвет. */
 #board.flip{
- background:linear-gradient(145deg,#24426b,#172454);
+ background:linear-gradient(145deg,#164759,#102f47);
  box-shadow:0 4px #101c43,inset 0 2px #ffffff3d,inset 0 -3px #0c193e
 }
 #board.flip .cell{
- border:1px solid #20365a;border-radius:14%;
- background:linear-gradient(155deg,#d5ecf2,#b8dae8);
- box-shadow:inset 0 1px #fff8,inset 0 -2px #334e781c
+ border:1px solid #154556;border-radius:9%;
+ background:repeating-linear-gradient(45deg,transparent 0 2px,#fffc 2px 2.03px,transparent 2.06px 4px),
+  linear-gradient(155deg,#2c978e,#167571);
+ box-shadow:inset 0 1px #fff4,inset 0 -2px #103d4e4f
 }
-#board.flip .cell.line-piece{background:linear-gradient(155deg,#bfdeea,#a3c6d9)}
+#board.flip .cell:not(.line-piece):is(:nth-child(1),:nth-child(8),:nth-child(57),:nth-child(64)):before{
+ content:"";position:absolute;inset:8%;border:solid #ffe397;border-width:2px 0 0 2px;
+ border-radius:3px;clip-path:polygon(0 0,40% 0,40% 40%,0 40%);
+ transform:scale(var(--sx,1),var(--sy,1))
+}
+#board.flip .cell:nth-child(8n){--sx:-1}
+#board.flip .cell:nth-child(n+57){--sy:-1}
+#board.flip .cell.line-piece{background:linear-gradient(155deg,#248780,#116762)}
 #board.flip .cell.turned{background:var(--bg)}
 #board.flip .cell.recent{background:#ffe27a}
 #board.flip .stone{width:86%;border-width:1.6px}
@@ -514,7 +628,7 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.flip .cell:enabled:is(.line-aim,:focus-visible){z-index:2;background:#fff2b7}
 #board.flip .cell:enabled:is(.line-aim,:focus-visible) .gain{background:var(--spot);color:var(--ink);border-style:solid}
-#board.flip.line-drag .cell:enabled:active:not(.line-aim){background:#b8dae8}
+#board.flip.line-drag .cell:enabled:active:not(.line-aim){background:#19817a}
 #board.flip .flip-target{
  inset:-1px;position:absolute;pointer-events:none;
  display:none;place-items:center
@@ -528,15 +642,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.flip .turned.c1{--old-face:#ff755d;--old-shade:#ba4428}
 #board.flip.played .turned .stone{animation:line-turn .255s var(--flip-lag) ease-in-out both}
 
-/* Пары. Рубашка с тиснёным компасом, у открытых карт видны рамки владельцев. */
+/* Пары. Одинаковая рубашка с месяцем, у открытых карт видны рамки владельцев. */
 #board.pairs .memory>.pair-back{
  background:linear-gradient(140deg,#ffffff21,transparent 45%),
-  repeating-linear-gradient(45deg,#fff1 0 1px,transparent 1px 8px),
-  repeating-linear-gradient(-45deg,#fff1 0 1px,transparent 1px 8px),
-  linear-gradient(145deg,#5268e1,#3937a5 95%);
+  radial-gradient(circle,#d1e8ff47 0 .7px,transparent 1px) 50% 50%/9px 9px,
+  linear-gradient(145deg,#5064d9,#392580 95%);
  box-shadow:0 3px #172451,inset 0 2px #fff6,inset 0 -3px #1c246474
 }
-#board.pairs .pair-back:before{inset:6%;border-color:#d6e0ffbc}
+#board.pairs .pair-back:before{inset:6%;border-color:#d6e0ffbc;box-shadow:inset 0 0 0 1px #17236c77}
 #board.pairs .pair-back .pair-crest{
  width:73%;height:73%;stroke:none;filter:drop-shadow(0 2px #19225575);pointer-events:none
 }
@@ -572,6 +685,15 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  #board.flip .cell:enabled:hover .flip-target{display:grid}
 }
 @media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board:is(.xo,.four,.five).played .streaks circle{
+  animation:line-pin .18s calc(var(--drop-time,.25s) + .36s) ease-out both
+ }
+ html:not(.still) #board.four.played .slot.recent:after,
+ html:not(.still) #board.flip.played .cell.turned:after{
+  content:"";position:absolute;inset:5%;border:2px solid #fffbcd;pointer-events:none;
+  border-radius:50%;animation:line-ring .26s calc(var(--drop-time,.36s) - .08s) ease-out both
+ }
+ html:not(.still) #board.flip.played .cell.turned:after{animation-delay:calc(var(--flip-lag) + .12s)}
  html:not(.still) #board.xo.played .recent svg use{display:none}
  html:not(.still) #board.xo.played .line-ink{display:inline}
  html:not(.still) #board.xo.played .line-ink path{
@@ -581,6 +703,12 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  html:not(.still) #board.xo.played .streaks path{animation-delay:.27s}
  html:not(.still) #board.five.played .recent .stone{animation:line-place .24s ease-out}
  html:not(.still) #board.pairs .pair-won .pair-front:before{animation:line-gleam .48s .23s ease-in-out}
+}
+@keyframes line-pin{from{opacity:0}to{opacity:1}}
+@keyframes line-ring{
+ from{transform:scale(.7);opacity:0}
+ 30%{opacity:1}
+ to{transform:scale(1.3);opacity:0}
 }
 @keyframes line-sign{
  0%{stroke-dashoffset:1;opacity:0}
@@ -673,6 +801,11 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.isola .ice.melt:active{--fm-ice-edge:#ffab88;--fm-ice-top:#ffeec9}
 #board.isola .ice .fm-penguin{z-index:1;bottom:6%;width:102%;height:102%}
 #board.isola .ice .fm-water{opacity:.42}
+#board.isola .ice .fm-crystal{opacity:.24;transform:rotate(-13deg) scale(.9)}
+#board.isola .ice:nth-child(odd) .fm-crystal{transform:rotate(12deg) scale(.7)}
+#board.isola .ice .fm-fish{opacity:.53;transform:rotate(-12deg) scale(.83)}
+#board.isola .ice:nth-child(even) .fm-fish{transform:scaleX(-1) rotate(14deg) scale(.76)}
+#board.isola .ice .fm-spray{opacity:0}
 #board.isola .ice.t2:nth-child(odd) .fm-water{transform:scale(.75) translateY(-12%)}
 #board.isola .ice.fm-splash .fm-water{opacity:1}
 #board.isola .fm-splash:before{opacity:0}
@@ -705,6 +838,15 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.more.trail .road.target .fm-arrow{color:#fff;filter:drop-shadow(0 0 4px var(--fm-side))}
 #board.more.trail .road .fm-beam{z-index:1;overflow:visible}
+#board.more.trail .road .fm-corner{opacity:.48}
+#board.more.trail .road .fm-pulse{opacity:0}
+#board.more.trail .road .fm-jet{transform-origin:24px 35px}
+#board.more.trail .road.t2{background:linear-gradient(145deg,#714057,#492644)}
+#board.more.trail .road.t3{background:linear-gradient(145deg,#175f64,#12364a)}
+#board.more.trail .road.t-1:not(.target):nth-child(7n+4),
+#board.more.trail .road.t-1:not(.target):nth-child(n+22):nth-child(-n+28){
+  background:radial-gradient(circle,#b2b4ff87 4%,transparent 6%),linear-gradient(145deg,#3b4e88,#242e5e);
+}
 #board.more.trail .road .fm-racer{z-index:2;filter:drop-shadow(0 0 4px var(--tone))}
 #board.more.trail .road.fm-current{box-shadow:inset 0 0 0 2px #fff}
 #board.more.trail .road.fm-arrival{z-index:3}
@@ -716,8 +858,11 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   html:not(.still) #board.isola.played .fm-arrival .fm-penguin{animation:fm-hop .3s ease-in-out both}
   html:not(.still) #board.isola.played .fm-splash:before{animation:fm-sink .35s ease-in both}
   html:not(.still) #board.isola.played .fm-splash .fm-water{animation:fm-swell .48s ease-out both}
+  html:not(.still) #board.isola.played .fm-splash .fm-spray{animation:fm-spray .49s ease-out both}
   html:not(.still) #board.trail.played .fm-arrival .fm-racer{animation:fm-speed .2s ease-out both}
   html:not(.still) #board.trail.played .fm-arrival .fm-beam{animation:fm-turn-on .22s ease-out both}
+  html:not(.still) #board.trail.played .fm-pulse{animation:fm-pulse .33s ease-out both}
+  html:not(.still) #board.trail .fm-current .fm-jet{animation:fm-boost .52s ease-in-out infinite alternate}
   @keyframes fm-hop{
     0%{transform:translate(var(--fm-x),var(--fm-y))}
     52%{transform:translate(calc(.42 * var(--fm-x)),calc(.42 * var(--fm-y) - 25%)) scale(1.09) rotate(-8deg)}
@@ -725,6 +870,9 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
   }
   @keyframes fm-sink{0%{opacity:1}100%{opacity:0;transform:translateY(24%) scale(.6) rotate(22deg)}}
   @keyframes fm-swell{0%,30%{opacity:0;transform:scale(.5)}70%{opacity:1;transform:scale(1.17)}}
+  @keyframes fm-spray{0%,23%{opacity:0;transform:translateY(25%) scale(.6)}47%{opacity:1}100%{opacity:0;transform:translateY(-13%) scale(1.28)}}
+  @keyframes fm-pulse{from{stroke-dasharray:13 68;stroke-dashoffset:19;opacity:1}to{stroke-dasharray:13 68;stroke-dashoffset:-57;opacity:.5}}
+  @keyframes fm-boost{from{transform:scaleY(.63)}to{transform:scaleY(1.27)}}
   @keyframes fm-speed{from{transform:translate(var(--fm-x),var(--fm-y))}}
   @keyframes fm-turn-on{from{opacity:0}}
 }
@@ -742,6 +890,20 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.run .square.to-red{background-color:var(--run-top)}
 #board.run .square.to-green{background-color:var(--run-bottom)}
+#board.run .square:is(.to-red,.to-green):empty:not(.can):after{
+ content:"";position:absolute;left:15%;width:70%;height:13%;border-radius:1px;
+ background:repeating-conic-gradient(var(--flag) 0 25%,transparent 0 50%) 0 0/19.9% 100%
+}
+#board.run .square.to-red{--flag:#ce4c4070}
+#board.run .square.to-green{--flag:#16775f70}
+#board.run .square.to-red:not(.can):after{top:6%}
+#board.run .square.to-green:not(.can):after{bottom:6%}
+:root[data-theme=night] #board.run .square:is(.to-red,.to-green){--flag:#fff6}
+#board.run .square.can.goal-step:before,#board.run .square.hot:before{
+ content:"";position:absolute;inset:6%;background:#fffa;
+ clip-path:polygon(50% 0,65% 32%,100% 37%,74% 62%,81% 100%,50% 82%,19% 100%,26% 62%,0 37%,35% 32%)
+}
+#board.run .square.hot .figure{position:relative}
 #board.run .square.runner{
  background-color:var(--bg);box-shadow:inset 0 0 0 2px var(--shade),inset 0 -5px #16265324
 }
@@ -756,6 +918,8 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.run .wall{border-color:var(--run-wall);box-shadow:0 1px var(--run-wall),inset 0 1px #fff9}
 #board.run .wall.horiz{height:max(7px,2.4%)}
 #board.run .wall.vert{width:max(7px,2.4%)}
+#board.run .wall:not(.preview).horiz{background-image:radial-gradient(circle at 5% 50%,#263361de 1px,transparent 1.6px),radial-gradient(circle at 95% 50%,#263361de 1px,transparent 1.6px)}
+#board.run .wall:not(.preview).vert{background-image:radial-gradient(circle at 50% 5%,#263361de 1px,transparent 1.6px),radial-gradient(circle at 50% 95%,#263361de 1px,transparent 1.6px)}
 #board.run .wall.latest:after{
  position:absolute;content:"";left:50%;top:50%;transform:translate(-50%,-50%);
  width:clamp(7px,2.7cqw,11px);aspect-ratio:1;border:1.5px solid var(--run-wall);border-radius:50%;background:#ffdf72
@@ -821,6 +985,12 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 }
 #board.boxes .pin:before{content:"";position:absolute;inset:-55%;border-radius:50%}
 #board.boxes .pin:is(.starting,.ending){background:#ffde67;box-shadow:0 0 0 4px #f7b04155,0 2px #162653}
+#board.boxes .pin.reachable:not(.ending){box-shadow:0 0 0 3px #718df9,0 0 0 5px #718df94a}
+#board.boxes .box-ready{
+ position:absolute;width:25%;height:25%;pointer-events:none;
+ background:repeating-linear-gradient(130deg,#ffcb4e32 0 4px,transparent 4px 9px),#ffe98632;
+ box-shadow:inset 0 0 0 3px #ffcd5350;border-radius:8%
+}
 #board.boxes .owned{background:linear-gradient(140deg,#fff4,transparent 58%),var(--bg)}
 #board.boxes .owned svg{height:48%;width:48%;filter:drop-shadow(0 2px #16265333)}
 #board.boxes .owned.captured{box-shadow:inset 0 0 0 5px var(--c)}
@@ -856,6 +1026,12 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.nim .jewel:focus-visible{outline-offset:-3px;border-radius:7px}
 #board.nim .jewel:enabled:active .motif{transform:scale(.88)}
 #board.nim .jewel.gone .leaving{display:none}
+#board.nim .pile:not(.depleted):before{
+ content:"";position:absolute;inset:0 auto 0 0;width:12%;border-radius:14px 0 0 14px;
+ background:linear-gradient(90deg,var(--ore),transparent);opacity:.28;pointer-events:none
+}
+#board.nim .pile.chosen .nim-count{box-shadow:0 2px #162653,0 0 0 3px #7086fa5e}
+#board.nim .jewel .nim-glint{transform-box:fill-box;transform-origin:center}
 #game[data-title=nim] #actions .take-count .btn{margin:0}
 #game[data-title=nim] #actions .btn:disabled{background:#dce4f6;color:#4b5982;box-shadow:none;border-color:#bbcce9}
 :root[data-theme=night] #game[data-title=nim] #actions .btn:disabled{background:#1d304d;color:#b9c9e6;border-color:#415a84}
@@ -876,6 +1052,16 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.kalah .rack{flex-direction:row-reverse;padding:0 12px 0 3px;box-shadow:0 2px #72462e38}
 #board.kalah .rack:nth-child(3){flex-direction:row;padding:0 3px 0 12px}
 #board.kalah .rack strong{font-weight:900}
+#board.kalah .rack{
+ background-image:linear-gradient(#fff7,transparent 60%,#16265312),repeating-linear-gradient(-50deg,transparent 0 8px,#fff3 8px 10px)
+}
+#board.kalah .rack .bank b{
+ display:grid;place-items:center;min-width:1.55em;height:1.55em;border-radius:50%;
+ background:var(--c);box-shadow:0 1px #162653,inset 0 2px #ffffff90;
+ border:1.5px solid #162653;color:#162653
+}
+#board.kalah .pit:not(.bank){background-image:radial-gradient(ellipse at 50% 56%,transparent 52%,#6a33182e)}
+#board.kalah .pit:not(.bank).via b{color:#8c4618}
 #board.kalah .pit{
  border:1.5px solid var(--rim);background-color:#f8dfb2;
  box-shadow:inset 0 4px 4px #6a33182e,inset 0 -3px #fff7,0 2px #fff8;
@@ -907,6 +1093,9 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  #board.kalah .pit:enabled:hover{background-color:#fff4af}
 }
 @media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.boxes .pin.reachable{animation:path-reach .19s ease-out}
+ html:not(.still) #board.nim .marked .nim-glint{animation:path-flash .42s var(--delay) ease-out}
+ html:not(.still) #board.kalah.played .sown .seeds i:last-of-type{animation:path-seed .23s var(--seed-delay) ease-out backwards}
  html:not(.still) #board.run.played .can:after{animation:path-choice .2s .1s ease-out backwards}
  html:not(.still) #board.run .wall.preview.pivot{animation:path-pivot .22s cubic-bezier(.15,.55,.3,1)}
  html:not(.still) #board.run .anchor.valid:before{transition:background .14s,transform .15s}
@@ -924,3 +1113,6 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 @keyframes path-draw-y{from{transform:scaleY(0)}}
 @keyframes path-fill{from{opacity:0;transform:scale(.78)}}
 @keyframes path-lift{0%{transform:none}60%{transform:translateY(-15%)}}
+@keyframes path-flash{0%{transform:scale(.3) rotate(-35deg)}55%{transform:scale(1.34)}}
+@keyframes path-reach{from{opacity:.55}}
+@keyframes path-seed{from{opacity:.1;translate:0 -8px}65%{translate:0 1px}}

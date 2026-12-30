@@ -3,8 +3,8 @@
 export const info={golf:['Мини-гольф','Аркады','2–4 мин',
   'Закатите мяч в лунку за меньшее число ударов.',
   'Коснитесь поля в точке, куда хотите отправить мяч. Чем дальше точка, тем сильнее удар. Двигайте палец для прицеливания. Стрелками можно уточнить угол, а ползунком выбрать силу. Нажмите «Удар».',
-  'Пунктир показывает начало пути. Используйте отскоки от стенок и препятствий. Мячи проходят друг сквозь друга.',
-  'У каждого до восьми ударов. Если первый игрок попал в лунку, у второго есть ответный удар. Если никто не попал, побеждает ближайший к лунке. При равном результате — ничья.']};
+  'Пунктир показывает начало пути, жёлтые точки — отскоки. На коротком ударе кольцо показывает место остановки. Мячи проходят друг сквозь друга.',
+  'По очереди сделайте до восьми ударов каждым мячом. Если первый игрок попал в лунку, у второго есть ответный удар для ничьей. Если оба промахнулись восемь раз, побеждает ближайший к лунке. При равном расстоянии — ничья.']};
 export const statNames={golf:'Ударов'};
 export const colors={golf:'#b8e9ff'};
 const ink='#162653',coral='#ff7359',mint='#49ddbc',gold='#ffda5b';
@@ -104,7 +104,8 @@ function obstacle([x,y,u,v,r]){
 }
 function grass(){
   const tuft=line('M-6-3l3 5M1 1l2-8M5 2l3-3','#208c657a',2.2);
-  const daisy=circle(0,0,3.7,'#fff','#35875e',1)+circle(0,0,1.9,gold,'none');
+  const daisy=line('M-3-3C-4-10 4-10 3-3C10-4 10 4 3 3C4 10-4 10-3 3C-10 4-10-4-3-3Z','#479467',1.25,'#fffef2')+circle(0,0,2.7,gold,'#e99534',1);
+  const leaves=line('M0 0Q-16 0-17-12Q-2-12 0 0Q-3-17 7-20Q12-8 0 0Q10-13 18-8Q14 2 0 0Z','#3d9d65',1.4,'#6bc674');
   return `<defs>
     <linearGradient id="gf-light" x1="0" x2=".22" y1="0" y2="1">
       <stop stop-color="#f6ff93" stop-opacity=".42"/><stop offset="1" stop-color="#00865c" stop-opacity=".16"/>
@@ -124,7 +125,7 @@ function grass(){
     <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-light)"/>
     <rect x="16" y="16" width="328" height="368" rx="12" fill="url(#gf-grass)"/>
     ${[0,1].map(n=>`<g transform="translate(${n*360} ${n*400}) rotate(${n*180})">
-      ${put(38,39,tuft)+put(50,36,daisy)+put(44,48,daisy,.7)+put(320,56,tuft)+put(39,180,tuft,.8)}
+      ${put(44,51,leaves)+put(51,37,daisy)+put(37,44,daisy,.75)+put(303,43,tuft)+put(320,56,tuft,.7)+put(39,180,tuft,.8)}
       ${line('M36 13H97M8 147V119','#b6ffba',2)}
     </g>`).join('')}
     ${circle(180,76,45,'#f1ff8a66','#437e494d',2)+circle(180,76,41,'none','#fffac2be',2)}
@@ -139,8 +140,14 @@ function choose(dx,dy){
     power:clamp(1+Math.round((Math.hypot(dx,dy)-18)/30),1,16)
   };
 }
+function cupAim(from){
+  const a=choose(cup[0]-from[0],cup[1]-from[1]);
+  // При округлении вниз иногда не хватает 1–2 пикселей до края лунки.
+  if(distance(a.power)<Math.sqrt(dist2(from))-12)a.power=Math.min(16,a.power+1);
+  return a;
+}
 function preview(course,from,code){
-  const {path}=takeShot(course,from,code);
+  const {path,sunk}=takeShot(course,from,code);
   let left=148,x=from[0],y=from[1],d='M'+x+' '+y,dir=0,markers='';
   for(let i=1;i<path.length;i++){
     const [u,v]=path[i];
@@ -155,8 +162,9 @@ function preview(course,from,code){
     if(left<=0)break;
   }
   const level=(code>>8)+1;
-  return line(d,'#fffceaab',5)+`<path d="${d}" stroke="${ink}" stroke-width="2.9" stroke-dasharray="3 7"/>`+markers+
-    `<g transform="translate(${x} ${y}) rotate(${dir})">${line('M-9-7L5 0L-9 7L-6 0Z',ink,2,gold)}</g>`+
+  const end=left>=0?`<g class="gf-stop">${circle(x,y,sunk?16:9,'#fffa8a42',ink,4.7)+circle(x,y,sunk?16:9,'none',sunk?gold:'#fff',2.2)}</g>`:
+    `<g transform="translate(${x} ${y}) rotate(${dir})">${line('M-9-7L5 0L-9 7L-6 0Z',ink,2,gold)}</g>`;
+  return line(d,'#fffceaab',5)+`<path class="gf-guide" d="${d}" stroke="${ink}" stroke-width="2.9" stroke-dasharray="3 7"/>`+markers+end+
     `<circle cx="${from[0]}" cy="${from[1]}" r="21.4" fill="none" stroke="#25376996" stroke-width="4.3"/>
      <circle transform="translate(${from}) rotate(-90)" r="21.4" fill="none" stroke="${gold}" stroke-width="3.3" stroke-dasharray="${level*8.404} 135"/>`;
 }
@@ -189,10 +197,12 @@ function animateBall(table,{p,path,sunk},cupX){
 export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   const key=m.round+'/'+m.seq,p=m.turn,from=m.board[p],course=courses[m.course];
   const trial=ctx.golfAim?.key===key?ctx.golfAim:
-    (ctx.golfAim={key,...choose(cup[0]-from[0],cup[1]-from[1])});
+    (ctx.golfAim={key,...cupAim(from)});
   const current=()=>!ctx.closed&&!ctx.stale&&!lock&&!m.finished&&key===m.round+'/'+m.seq;
   const previous=m.shot;
   const bothIn=m.finished&&m.board.every(pos=>dist2(pos)===0);
+  const measured=m.finished&&m.board.every(pos=>dist2(pos)>0);
+  const measure=measured?m.board.map(([x,y],i)=>`<path d="M180 76L${x} ${y}" stroke="${ink}" stroke-width="5" opacity=".8"/><path d="M180 76L${x} ${y}" stroke="${i?mint:coral}" stroke-width="3" stroke-dasharray="6 4"/>`).join(''):'';
   const cupX=i=>cup[0]+(bothIn?(i?5:-5):0);
   const pieces=[1-p,p].map(i=>{
     const [x,y]=m.board[i],sunk=!dist2(m.board[i]);
@@ -205,7 +215,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   table.innerHTML=`<svg class="gf-field" viewBox="0 0 360 400" stroke-linecap="round" stroke-linejoin="round" fill="none"
      role="img" aria-label="Мини-гольф. Лунка вверху, поле ${m.course+1}. Выберите точку для удара.">
      ${grass()}${course.map(obstacle).join('')}
-     ${previous?`<polyline points="${previous.path.join(' ')}" stroke="#2147736e" stroke-dasharray="1 7" stroke-width="3"/>
+     ${measure}
+     ${previous?`<polyline points="${previous.path.join(' ')}" stroke="#2147736e" stroke-dasharray="1 7" stroke-width="3" opacity="${measured?0:1}"/>
        ${previous.path.slice(1,-1).map(([x,y],i)=>put(x,y,`<g class="gf-impact-${i}" opacity="0">
          ${line('M0-10v-8M0 10v8M-10 0h-8M10 0h8M-7-7l-6-6M7 7l6 6M-7 7l-6 6M7-7l6-6','#fffde3',3.3)}
        </g>`)).join('')}`:''}
@@ -216,7 +227,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   }
   const reply=!dist2(m.board[0]);
   hint.textContent=m.finished?m.winner===null?'Ничья · '+(reply?'оба в лунке':'равное расстояние'):
-    m.board.some(pos=>!dist2(pos))?'Мяч в лунке!':'Победил ближайший к лунке':
+    !measured?'Мяч в лунке!':((m.winner^m.x)?'Мята':'Коралл')+' ближе к лунке':
     ctx.stale?'Восстанавливаем связь…':wait?(ctx.training?'Бот целится…':'Соперник целится…'):reply?'Попадите в лунку для ничьей':
       'Удар '+(1+m.score[p])+' из 8 · коснитесь точки прицела';
   aid.innerHTML='';
@@ -269,13 +280,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     const dx=(e.clientX-r.left)*W/r.width-from[0],dy=(e.clientY-r.top)*H/r.height-from[1];
     if(dx*dx+dy*dy<49)return;
     const aimAtCup=Math.hypot(dx+from[0]-cup[0],dy+from[1]-cup[1])<=11;
-    if(aimAtCup){
-      // Ближайшая ступень силы иногда оставляет мяч на 1–2 пикселя
-      // перед краем лунки. При нажатии на лунку выбираем достаточную.
-      const length=Math.sqrt(dist2(from));
-      Object.assign(trial,choose(cup[0]-from[0],cup[1]-from[1]));
-      if(distance(trial.power)<length-12)trial.power=Math.min(16,trial.power+1);
-    }else Object.assign(trial,choose(dx,dy));
+    Object.assign(trial,aimAtCup?cupAim(from):choose(dx,dy));
     update();
   }
   table.onpointerdown=e=>{

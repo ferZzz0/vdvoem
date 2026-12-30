@@ -1,6 +1,6 @@
 export const info={echo:['Эхо','На память','1–2 мин','Повторяйте вспышки кристаллов. Побеждает первый, кто наберёт 5 очков.',
  'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Номер рядом с камнем показывает шаг серии. Один кристалл может вспыхнуть несколько раз подряд. После показа повторите серию. Ваши нажатия появятся внизу.',
- 'Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
+ 'Начальная серия состоит из трёх вспышек. Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
  'При первой ошибке очко достанется сопернику. Крестик покажет, где вы ошиблись, а галочка укажет правильный кристалл. Соперник начнёт новую серию из трёх вспышек.']};
 export const statNames={echo:'Очки'};
 export const colors={echo:'#b9bdff'};
@@ -86,6 +86,7 @@ export const covers={echo:
 const keyOf=m=>m.round+'/'+m.seq;
 const plural=n=>n+(n<5?' вспышки':' вспышек');
 const rays='<path d="M-31-23L-36-27M-34-16L-40-18M32 20L40 25M30 26L34 32" stroke="white" stroke-width="2.8" stroke-linecap="round"/>';
+const facets='<path fill="#fff" d="M-27-33Q-26-26-20-25Q-26-24-27-17Q-28-24-34-25Q-28-26-27-33ZM27 10Q28 15 33 16Q28 17 27 22Q26 17 21 16Q26 15 27 10Z"/>';
 const icons=stones.map(s=>'<svg viewBox="-42 -40 84 82" aria-hidden="true">'+s+'</svg>');
 export function render({ctx,m,table,hint,wait,lock,play}){
  const key=keyOf(m),n=m.series.length,report=m.echoResult;
@@ -104,7 +105,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
  table.className='table echo';
  table.innerHTML=gems.map(i=>
   '<button type="button" class="echo-gem" data-play="'+i+'" aria-label="'+names[i]+'" style="--echo-color:'+shades[i]+'">'+
-  '<svg viewBox="-42 -40 84 82" aria-hidden="true">'+stones[i]+'<g class="echo-rays">'+rays+'</g></svg><span>'+names[i]+'</span></button>'
+  '<svg viewBox="-42 -40 84 82" aria-hidden="true">'+stones[i]+'<g class="echo-polish">'+facets+'</g><g class="echo-rays">'+rays+'</g></svg><span>'+names[i]+'</span></button>'
  ).join('')+'<div class="echo-strip"><div class="echo-legend"><b></b><span aria-hidden="true"></span></div>'+
   '<button type="button" class="echo-start" data-play="show"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2L14 8L3 14Z"/></svg>Показать</button></div>';
  const buttons=table.querySelectorAll('.echo-gem'),start=table.querySelector('.echo-start');
@@ -129,7 +130,8 @@ export function render({ctx,m,table,hint,wait,lock,play}){
    button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':added?', добавлен':lit?', вспышка '+(state.at+1):''));
   }
   const point=report?owner(report.point)+' +1':'';
-  const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
+  const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:
+    'Ошибка · '+names[report.actual]+' вместо '+['рубина','янтаря','изумруда','сапфира'][report.expected];
   const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?(ctx.training?'Ход бота':'Ход друга'):plural(n);
   legend.textContent=resume?'Шаг '+(state.at+1)+' из '+n:ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
   // До окончания показа не оставляем цветных подсказок. При вводе

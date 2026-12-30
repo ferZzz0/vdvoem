@@ -80,6 +80,19 @@ test('Ко запрещает немедленный ответ, после об
   assert.deepEqual(m.changed,[17]);
   blocked(m,17);
 });
+test('После паса можно забрать группу, подсказку видно и в режиме оценки площади',()=>{
+  const m=match(0,1,48,pass,47);
+  step(m,pass);step(m,pass);
+  assert.equal(m.finished,true);
+  const g=match(0,1,pass),ui=screen(g);
+  assert.equal(g.passes,1);assert.match(ui.table.innerHTML,/class="minigo-capture">1/);
+  ui.tap(7);assert.equal(g.passes,0);assert.deepEqual(g.changed,[0]);
+});
+test('Без коми камень и все 48 точек, доступных только его цвету, дают 49',()=>{
+  const m=match(24,pass,pass);
+  assert.deepEqual(m.score,[49,0]);assert.equal(m.winner,0);
+  assert.deepEqual(match(24,25,pass,pass).score,[1,1]);
+});
 test('Один пас сбрасывается ходом, два паса завершают подсчёт',()=>{
   const m=match(1,41,7,47),ui=screen(m);
   const before=JSON.stringify(m);

@@ -19,7 +19,19 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    assert.equal(stepRink(bounce),-1);assert.ok(side?bounce.vy<0:bounce.vy>0);
    const save=world({x:180,y:side?342:114,vy:side?700:-700});assert.equal(stepRink(save),-1);
    assert.ok(side?save.vy<0:save.vy>0);
+   const ownGoal=world({x:180,y:side?435:21,vy:side?500:-500});
+   Object.assign(ownGoal.bats[1-side],{y:side?402:54,ty:side?412:44});
+   assert.equal(stepRink(ownGoal),side);
+   assert.ok(Math.hypot(ownGoal.vx,ownGoal.vy)<=1120.001);
  }
+ const start=createRink(match());
+ start.bats[0].ty=253;start.bats[1].ty=203;
+ while(start.serve>0){
+   assert.equal(stepRink(start),-1);
+   for(const b of start.bats)assert.ok(Math.abs(b.y-start.y)>=35);
+ }
+ for(let i=0;i<5;i++)stepRink(start);
+ assert.deepEqual(start.bats.map(b=>b.y),[253,203]);
  const kick=world({y:341,vy:0});kick.bats[0].ty=280;
  stepRink(kick);assert.ok(kick.vy < -800);
  const rebound=world({x:25,y:250,vx:-901});
@@ -166,7 +178,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    const pos=[s.x,s.y];advance(20);assert.deepEqual([s.x,s.y],pos);
    network=true;advance(26);
    for(let goal=0;goal<5;goal++){
-     Object.assign(a.hockeyState.world,{x:180,y:19,vy:-801,vx:0,serve:0});
+     const world=a.hockeyState.world;
+     Object.assign(world,{x:180,y:19,vy:-801,vx:0,serve:0});
+     if(!goal){
+       Object.assign(world,{y:21,vy:-500});
+       Object.assign(world.bats[1],{x:180,tx:180,y:54,ty:44});
+     }
      advance(42);assert.equal(count,goal+1);assert.deepEqual(clients[1].m.score,[goal+1,0]);
      for(const c of clients){
        const field=c.table.querySelector('.ah-field');

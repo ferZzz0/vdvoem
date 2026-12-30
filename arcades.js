@@ -1,17 +1,17 @@
 /* Обе стороны воспроизводят бросок по одному числу. Время нажатия и ход
    местного прицела в историю не входят. Для двух координат хватает 6 + 6 бит. */
 export const info={
- darts:['Дартс','Аркады','1–3 мин','Наберите больше очков за шесть дротиков.',
+ darts:['Дартс','Аркады','1–3 мин','Бросайте по очереди. У каждого шесть дротиков, побеждает игрок с большим счётом.',
   'Сначала остановите вертикальную линию, затем горизонтальную. Дротик попадёт в точку их пересечения.',
-  'Число на краю задаёт цену сектора. Узкое внешнее кольцо удваивает её, внутреннее утраивает. Зелёный центр даёт 25 очков, красное яблочко — 50. За краем мишени очков нет.'],
- hoops:['Баскетбол','Аркады','1–2 мин','У каждого по восемь бросков с разных дистанций.',
+  'Число на краю задаёт цену сектора. Узкое внешнее кольцо удваивает её, внутреннее утраивает. Максимум за бросок — 60 за тройную двадцатку. Зелёный центр даёт 25 очков, красное яблочко — 50. За краем мишени очков нет.'],
+ hoops:['Баскетбол','Аркады','1–2 мин','Конкурс точности. У каждого по восемь бросков с разных дистанций.',
   'Бросайте, когда бегунок окажется в зелёной зоне. Золотая середина даёт 3 очка за чистый бросок, зелёные края — 2 за попадание с отскоком. Чем дальше мяч от кольца, тем больше силы нужно. Оба игрока бросают с одной позиции, затем она меняется.'],
  curling:['Кёрлинг','Аркады','2–4 мин','Подведите свои камни ближе к центру дома.',
   'Ведите пальцем по льду или используйте стрелки, чтобы задать направление. Пунктир показывает путь. Нажмите «Пустить», когда прицел окажется в нужной точке. Чем дальше он от старта, тем сильнее бросок. Можно выбивать и подталкивать другие камни.',
-  'Игра состоит из двух эндов по три камня у каждого. Во втором энде первым играет Мята. В доме учитываются камни, касающиеся большого круга. За каждый свой камень ближе к центру, чем лучший камень соперника, вы получаете очко. Золотой ободок показывает, какие камни дают очки прямо сейчас.'],
- bowling:['Боулинг','Аркады','2–4 мин','Сбейте больше кеглей за четыре фрейма.',
+  'В каждом из двух эндов у вас по три камня. Второй энд начинает Мята. Достаточно коснуться края большого круга, чтобы попасть в дом. Каждый ваш камень в доме ближе к центру, чем лучший камень соперника, приносит очко. Если лучшие камни на равном расстоянии, энд заканчивается без очков. Золотой ободок отмечает зачётные камни.'],
+ bowling:['Боулинг','Аркады','2–4 мин','Быстрый боулинг. Наберите больше очков за четыре фрейма.',
   'Перетащите шар по дорожке или нажмите стрелку, чтобы сместить его. Направление меняется само. Бросайте, когда пунктир укажет на цель. Для страйка попробуйте попасть между первой кеглей и одной из двух за ней.',
-  'Во фрейме до двух бросков подряд. Каждая кегля стоит одно очко. Все десять первым броском — страйк и ещё 2 очка, за два броска — спэр и ещё 1 очко.']
+  'Во фрейме до двух бросков подряд. Каждая кегля стоит одно очко. В этой версии бонусы фиксированные. Все десять первым броском — страйк и 12 очков за фрейм, за два броска — спэр и 11 очков.']
 };
 export const statNames={darts:'Очки',hoops:'Очки',curling:'Очки',bowling:'Очки'};
 const list=n=>Array.from({length:n},(_,i)=>i);
@@ -39,13 +39,16 @@ const sectors=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const rays=[0,309017,587785,809017,951057,1000000,951057,809017,587785,309017];
 rays.push(...rays.map(t=>-t));
 const axis=v=>4*v-126;
+function sectorAt(x,y){
+ const projection=rays.map((t,i)=>x*t-y*rays[(i+5)%20]);
+ return projection.indexOf(Math.max(...projection));
+}
 function dartHit(x,y){
  const d=x*x+y*y;
  if(d>112**2)return [0,'Мимо'];
  if(d<=8**2)return [50,'Яблочко! +50'];
  if(d<=17**2)return [25,'Центр +25'];
- const projection=rays.map((t,i)=>x*t-y*rays[(i+5)%20]);
- const v=sectors[projection.indexOf(Math.max(...projection))];
+ const v=sectors[sectorAt(x,y)];
  const k=d>=102**2?2:d>=62**2&&d<=72**2?3:1;
  return [v*k,(k>1?v+' × '+k+'  ':'')+'+'+(v*k)];
 }
@@ -179,7 +182,7 @@ const gradient=(name,colors,radial=false)=>{
  const tag=radial?'radialGradient':'linearGradient';
  return `<${tag} id="arc-${name}" ${radial?'cx=".32" cy=".2" r=".83"':'x2="0" y2="1"'}>${colors.map((col,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${col}"/>`).join('')}</${tag}>`;
 };
-const definitions=night=>'<defs>'+
+const definitions=night=>'<defs><clipPath id="arc-ice-clip"><rect width="300" height="300"/></clipPath>'+
  gradient('dark',['#425479','#24345b','#141f43'])+gradient('paper',['#fffeee','#f5dba5'])+
  gradient('coral',['#ff9b76','#ff604b','#cf423b'],true)+gradient('mint',['#95ffdb','#39d9b8','#159e99'],true)+
  gradient('gold',['#fff28d','#ffcd46','#f29628'])+gradient('ball',['#ffd168','#ff912e','#dc511d'],true)+
@@ -194,13 +197,24 @@ const teamPaint=p=>paint(p?'mint':'coral');
 const dashed=(body,d='4 6')=>`<g stroke-dasharray="${d}">${body}</g>`;
 const front=(x,y,r,color=gold)=>place(x,y,joint('ring',dot(0,0,r,'none',ink,4)+dot(0,0,r,'none',color,2.4)));
 const flare=(x,y,r)=>place(x,y,joint('flare',repeat(8,i=>place(0,0,line(`M0 ${-r}v-7`,ink,4.4)+line(`M0 ${-r}v-7`,gold,2.6),45*i+13))));
+const pt=(i,r)=>[Math.sin(i*Math.PI/10)*r,-Math.cos(i*Math.PI/10)*r].map(x=>x.toFixed(2)).join(' ');
+function winningZone({x,y}){
+ const d=x*x+y*y;
+ if(d>112**2)return '';
+ if(d<=17**2)return dot(0,0,d<=8**2?8:17,'none',gold,2.4);
+ const i=sectorAt(x,y),[r,a]=d>=102**2?[112,102]:d>72**2?[102,72]:d>=62**2?[72,62]:[62,17];
+ return line('M'+pt(i-.5,r)+'A'+r+' '+r+' 0 0 1 '+pt(i+.5,r)+'L'+pt(i+.5,a)+'A'+a+' '+a+' 0 0 0 '+pt(i-.5,a)+'Z',gold,2,'#ffd85c59');
+}
 function targetFace(){
  let body=box(0,0,300,300,0,paint('wall'),'none');
  body+=repeat(8,i=>place(i*42-4,0,line('M0 0V300','#32192966',2)+line('M2 0V300','#ffdf9a55',1.5)+
    line('M8 65q3 27 0 52t2 43M21 221q-6 28 1 77M36 8q-8 22-4 62','#38172835',1.3)));
  body+=repeat(4,i=>place(i%2?282:18,i<2?49:280,dot(0,0,5,paint('steel'),ink,1.4)+line('M-3 0H3',ink,1.5),i*42+36));
- let face=dot(0,3,133,'#101735',ink,1.5)+dot(0,0,132,paint('dark'),'#111e3f',2.4)+dot(0,0,130,'none','#deeeff80',1),numbers='';
- const pt=(i,r)=>[Math.sin(i*Math.PI/10)*r,-Math.cos(i*Math.PI/10)*r].map(x=>x.toFixed(2)).join(' ');
+ body+=repeat(2,i=>place(i?290:10,150,box(-6,-32,12,64,6,paint('dark'))+
+   repeat(5,j=>box(-3,-27+j*11.5,6,8,2,paint('gold'),'none'))));
+ let face=dot(0,3,138,'#101735',ink,1.5)+dot(0,0,138,paint('steel'),'#111e3f',2.4)+
+  repeat(4,i=>place(0,0,line('M-54-124Q-27-136 0-135',paper,1.6)+line('M9-135Q17-135 26-133',paper,1.6),90*i-12))+
+  dot(0,0,132,paint('dark'),'#111e3f',2.4)+dot(0,0,130,'none','#deeeff80',1),numbers='';
  for(const [i,n] of sectors.entries()){
   const shade=i%2?paint('paper'):paint('dark'),accent=teamPaint(i%2);
   for(const [r,c] of [[112,accent],[102,shade],[72,accent],[62,shade]]){
@@ -220,13 +234,15 @@ function drawDarts(m,aim,active){
  let body=place(150,164,target.face);
  // Старые проколы отмечаем цветом игрока, не загромождая центр дротиками.
  if(s){
+  body+=place(150,164,joint('zone',winningZone(s)));
   const marks=m.history.split('.').slice(0,-2);
   body+=marks.map((code,i)=>{
    const v=parseInt(code,36);
    return dot(150+axis(v&63),164+axis(v>>6),3.2,ink,teams[i%2],1.6);
   }).join('');
   const x=150+s.x,y=164+s.y,angle=s.x>28?(y<96?144:-144):(y<96?36:-36);
-  body+=place(x,y,joint('dart',dot(0,0,4.2,paper)+place(0,0,dart(teams[s.p]),angle,1.04)))+flare(x,y,13);
+  body+=place(x,y,joint('dart',dot(0,0,4.2,paper)+place(0,0,dart(teams[s.p]),angle,1.04)));
+  if(s.x**2+s.y**2<=112**2)body+=flare(x,y,13);
  }
  if(active){
   const vertical=cursor('M0 39V289')+line('M-6 36H6L0 44Z',ink,2,gold)+line('M-6 292H6L0 284Z',ink,2,gold);
@@ -250,9 +266,16 @@ function court(night){
   if(i%3===0)body+=line('M'+(x+10)+' '+y+'v-14',distant,2)+dot(x+10,y-14,1.7,'#ffb486','none');
  }
  body+=repeat(13,i=>box(i*25,161+i*7%22,26,60,0,near,'none'))+
+  repeat(10,i=>place(i*30,179,line('M0 0L30 31M0 31L30 0','#a2bdd44d',1.2)))+
   line('M0 178H300M0 207H300',ink,3)+repeat(16,i=>line('M'+i*20+' 178v35',ink,1.5))+
-  box(0,212,300,88,0,paint('floor'),ink,2)+line('M0 221H300M0 249H300M117 212Q191 223 160 249M184 212L201 249H300',paper,2)+
+  repeat(6,i=>box(5+i*50,206,35,2.5,1.2,night?'#77dcff':'#ffce87','none'))+
+  box(0,212,300,88,0,paint('floor'),ink,2)+
+  repeat(11,i=>line('M'+i*30+' 213l'+(i-5)*7+' 41','#461c522e',1.3))+
+  line('M105 214H189M116 217H168M128 225H186M104 228H145M133 237H165',night?'#fceaff44':'#fff3ad73',2.4)+
+  line('M0 221H300M0 249H300M117 212Q191 223 160 249M184 212L201 249H300',paper,2)+
   line('M250 213V249M226 213L239 249M275 213L260 249','#ffffff21',5);
+ body+=night?repeat(3,i=>spark(50+i*74,68-(i%2)*18,.42,paper)):
+  repeat(3,i=>place(46+i*18,53+(i===1?-8:3),line('M-7-2Q-2-2 0 2Q2-2 7-2',near,1.7),-12,i===1?1:.7));
  body+=oval(275,230,20,4)+box(272,92,9,136,3,paint('dark'))+
   joint('backstop',box(259,49,26,91,5,paint('steel'),ink,2.5)+box(257,49,20,91,4,'#deeffc')+
   line('M261 67l12-10M261 76l12-10',paper,3)+box(260,80,13,32,1,'none','#ee634c',3)+
@@ -272,7 +295,9 @@ function drawHoops(m,aim,active){
   }));
  if(m.finished)body+=joint('current',oval(238,232,21,4)+place(238,215,basketBall(paint('ball')),31,.73));
  if(s){
-  body+=joint('shadow',oval(0,235,17,3.8))+joint('ball',place(0,0,basketBall(paint('ball')),22,.73));
+  body+=joint('shadow',oval(0,235,17,3.8))+
+   repeat(3,i=>joint('trail arc-trail-'+i,dot(0,0,9-i*2.2,i?paper:gold,'none')))+
+   joint('ball',place(0,0,basketBall(paint('ball')),22,.73));
   if(s.pts)body+=flare(242,112,31);
  }
  body+=place(242,112,joint('net',net())+joint('hoop',rim()));
@@ -280,7 +305,9 @@ function drawHoops(m,aim,active){
   body+=box(11,255,278,36,13,paint('dark'))+box(24,268,252,11,4,'#c7d7f0',ink,1.5)+
    repeat(17,i=>line('M'+(24+15.75*i)+' 268v'+(i%4?4:8),'#35456e80',1.3))+
    box(mark(ideal)-22,264,44,19,5,teamPaint(1),ink,1)+box(mark(ideal)-10,264,20,19,4,paint('gold'),ink,1)+
-   text(mark(ideal),278,'3',12);
+   text(mark(ideal)-16,277,'2',10)+text(mark(ideal),278,'3',12)+text(mark(ideal)+16,277,'2',10);
+  // На той же дистанции оставляем цветную отметку силы первого игрока.
+  if(m.seq%2)body+=place(mark(m.last),284,joint('current',line('M-5 5L0-2 5 5Z',ink,1.5,teams[s.p])));
   if(active)body+=joint('guide',joint('meter',line('M-6 259H6L0 267Z',ink,1.5,paper)+line('M0 267V286',ink,5)+line('M0 267V286',paper,2.6)));
  }
  return body;
@@ -293,6 +320,9 @@ const ice=box(0,0,300,300,0,paint('ice'),'none')+
  dot(150,115,75,paint('house'),ink,2.4)+dot(150,115,53,paper,ink,1.4)+dot(150,115,30,teamPaint(0),ink,1.4)+
  dot(150,115,10,paper,ink,1.4)+line('M0 115H300M150 0V300','#31498490',1.3)+
  repeat(4,i=>place(150,115,line('M-8-70Q-3-71 8-70','#ffffff86',2),90*i+19))+
+ repeat(32,i=>place(150,115,line(i%4?'M0-74V-71':'M0-74V-67','#ecffffa6',1.4),i*11.25))+
+ repeat(2,i=>place(150,115,line('M-56-38A68 68 0 0 1-27-62M-18-65L-14-66','#f3ffff73',3)+
+  line('M-22-12A25 25 0 0 1-11-23','#fff4d683',2.5),180*i))+
  box(113,281,74,7,3,paint('steel'))+repeat(2,i=>place(i?264:36,181,
   repeat(6,k=>place(0,0,line('M0 0V-12M-3-8L0-5 3-8','#6fafe0',1.8),k*60))))+
  repeat(2,i=>place(i?296:4,0,box(-4,0,8,300,1,paint('steel'),ink,1.2)+repeat(4,j=>box(-4,51+j*62,8,19,1,'#365291','none'))));
@@ -308,7 +338,10 @@ function drawCurling(m,aim,active){
    place(150,263,stone(teamPaint(m.turn))));
  const scores=curlingPoints(m.board),order=[...m.board].sort((a,b)=>dist(a)-dist(b));
  const lead=new Set(order.slice(0,scores[0]+scores[1]));
- body+=joint('current',m.board.map(s=>place(s.x,s.y,
+ const best=lead.size?order[0]:null;
+ const measure=best&&dist(best)>19**2?dashed(line('M150 115L'+best.x+' '+best.y,ink,3.5)+
+  line('M150 115L'+best.x+' '+best.y,gold,2),'3 3')+dot(150,115,3.2,gold,ink,1.3):'';
+ body+=joint('current',measure+m.board.map(s=>place(s.x,s.y,
   (lead.has(s)?dot(0,0,15,'none',ink,3.8)+dot(0,0,15,'none',gold,2.6):'')+stone(teamPaint(s.p)))).join(''));
  if(m.shot){
   body+=m.shot.paths.map(s=>joint('skate',stone(teamPaint(s.p)))).join('');
@@ -322,7 +355,9 @@ function drawCurling(m,aim,active){
  // Даже верхние камни остаются на льду после столкновения. Отводим
  // табло отдельное место, не перекрывая камни и прицел сильного броска.
  return box(0,0,300,300,0,paint('dark'),'none')+
-  place(13.5,33,joint('rink',body),0,.91);
+  repeat(2,i=>place(i?293:7,0,repeat(6,j=>box(-2,43+j*43,4,34,2,paint('steel'),'none')+
+   box(-2,43+j*43,4,7,2,teamPaint(i),'none'))))+
+  place(13.5,33,'<g class="arc-rink" clip-path="url(#arc-ice-clip)">'+body+'</g>',0,.91);
 }
 
 const wood=box(0,0,300,300,0,paint('dark'),'none')+
@@ -332,9 +367,13 @@ const wood=box(0,0,300,300,0,paint('dark'),'none')+
  repeat(12,i=>place(30+i*20,0,box(0,0,20,300,0,i%2?'#a8452817':'#fffad420','#76372f4d',.5)+
    line('M0 '+(60+(47*i)%185)+'h20','#b3613f70',1)+line('M14 15C8 117 18 174 11 267','#ffffff42',1)))+
  line('M30 33H270M30 202H270','#fff7cc3d',9)+
+ repeat(2,i=>place(i?262:38,0,line('M0 0V300','#90332f55',5)+line('M0 0V300','#ffeda566',2)+
+  repeat(5,j=>line('M0 '+(43+j*53)+'v24','#fff5c3c4',2.5))))+
  line('M30 232H270',ink,3)+repeat(7,i=>place(60+i*30,184+6*Math.abs(i-3),line('M-4 5L0-4 4 5 0 2Z',ink,1,ink)))+
  repeat(7,i=>dot(60+i*30,246,2.6,ink,'none'));
-const onePin=i=>place(pins[i].x,pins[i].y+10,oval(1,1,12,4)+pin(paint('pin')),0,.9);
+const onePin=i=>place(pins[i].x,pins[i].y+10,
+ line('M-5 2Q-10 9-4 14L-2 19H5L7 14Q14 9 6 2Z','none',0,'#fffae98c')+
+ line('M-1 16H5','#d84c4052',2)+oval(1,1,12,4)+pin(paint('pin')),0,.9);
 function drawBowling(m,aim,active){
  const start=startX(aim.pos);
  let body=wood+joint('current',pins.map((p,i)=>m.board.includes(i)?'':dot(p.x,p.y+5,7,'#fff8','#8e603c',1.2)+
@@ -342,7 +381,8 @@ function drawBowling(m,aim,active){
  if(m.shot){
   body+=[...m.shot.left].reverse().map(i=>joint('pin arc-pin-'+i,onePin(i))).join('');
   body+=joint('ball',bowlBall(teamPaint(m.shot.p)));
-  if(m.shot.falls.length===m.shot.left.length)body+=flare(150,108,58);
+  if(m.shot.falls.length===m.shot.left.length)body+=flare(150,108,58)+
+   joint('lights',repeat(2,i=>place(i?285:15,0,repeat(12,k=>place(0,46+22*k,line('M-4 2L0-2 4 2',gold,3.6))))));
  }
  if(active){
   const path=joint('meter',dashed(line('M0 0V-308',ink,3.2),'5 6')+
@@ -359,14 +399,29 @@ function stage(m){
  if(m.id==='curling')return 'Энд '+(n>5?2:1)+'  ·  '+(1+((n%6)>>1))+'/3';
  return 'Фрейм '+(m.finished?4:1+(m.frame>>1))+'/4';
 }
+function outcome(m){
+ if(m.id==='bowling'&&m.shot?.label.startsWith('Страйк'))return 'Страйк · 12 очков';
+ if(m.id==='bowling'&&m.shot?.label.startsWith('Спэр'))return 'Спэр · 11 очков';
+ return m.shot?.label||prompts[m.id];
+}
+function resultPanel(m){
+ if(m.id==='curling'&&m.shot){
+  // После шестого броска дом уже очищен, результат первого энда сохранён.
+  const score=m.seq===6?m.bank:m.score.map((n,p)=>n-m.bank[p]);
+  return box(138,5,155,27,10,paint('dark'))+
+   text(179,23,m.seq%6?'Дом':'Энд '+m.seq/6,14,paper)+
+   joint('result',repeat(2,p=>place(230+37*p,18.5,dot(0,0,11,teamPaint(p),ink,1.3)+text(0,5,score[p],14))));
+ }
+ const value=m.id==='bowling'&&m.second?'Осталось '+m.board.length:outcome(m);
+ return box(138,5,155,27,10,m.shot?teams[m.shot.p]:paper)+joint('result',text(215,23,value,14));
+}
 function caption(m){
  const total=m.id==='bowling'?4:m.id==='hoops'?8:6;
  const current=m.finished?total:m.id==='bowling'?1+(m.frame>>1):1+(m.seq>>1);
  const x=105/total;
  return box(7,5,124,27,10,paint('dark'))+text(69,21,stage(m),14,paper)+
   repeat(total,i=>box(17+x*i,25,x-3,3,1.4,i<current?gold:'#657ba6','none'))+
-  box(138,5,155,27,10,m.shot?teams[m.shot.p]:paper)+
-  joint('result',text(215,23,m.shot?.label||prompts[m.id],14));
+  resultPanel(m);
 }
 const translate=(x,y)=>'translate('+x+'px,'+y+'px)';
 const pos=([x,y])=>({transform:translate(x,y)});
@@ -393,6 +448,7 @@ function animateShot(table,m){
  run('flare',[{opacity:0},{opacity:0,transform:'scale(.64)',offset:flash},{opacity:1,transform:'scale(1)',offset:flash+.09},{opacity:0,transform:'scale(1.34)'}]);
  run('result',[{transform:'none'},{transform:'none',offset:flash},{transform:'translateY(-2px)',offset:flash+.12},{transform:'none'}]);
  if(id==='darts'){
+  run('zone',[{opacity:0},{opacity:0,offset:.49},{opacity:1,offset:.61},{opacity:.4,offset:.76},{opacity:1}]);
   run('dart',[{transform:translate(-s.x,200-s.y)+' scale(2.4)'},{transform:'scale(1)',offset:.52},{transform:'rotate(12deg)',offset:.62},{transform:'rotate(-5deg)',offset:.78},{transform:'none'}]);
  }
  if(id==='hoops'){
@@ -419,6 +475,9 @@ function animateShot(table,m){
   const last=points.at(-1);
   for(let i=1;i<=4;i++)points.push([last[0]+(s.pts?-3:5)*i,215-4*i*(4-i)]);
   run('shadow',points.map(([x,y],i)=>({transform:translate(x,0)+' scaleX('+(y/270+.25)+')',opacity:i===28?0:1})));
+  for(let k=0;k<3;k++)run('trail-'+k,points.map((p,i)=>({
+   ...pos(points[Math.max(0,i-k-2)]),opacity:i>k+2&&i<16?.48-k*.12:0
+  })));
   run('ball',points.map((p,i)=>({transform:pos(p).transform+' rotate('+(i*14)+'deg)',opacity:i===28?0:1})));
   if(s.pts){
    run('hoop',[{transform:'none'},{transform:'none',offset:.56},{transform:'translateY(4px)',offset:.63},{transform:'none'}]);
@@ -438,6 +497,7 @@ function animateShot(table,m){
  }
  if(id==='bowling'){
   const {a,b}=s;
+  run('lights',[{opacity:0},{opacity:0,offset:.55},{opacity:1,offset:.73},{opacity:0}]);
   run('ball',list(26).map(i=>{
    const y=267-i*11,x=laneX(a,b,y),gutter=x<31||x>269;
    return {transform:translate(clamp(x,15,285),y)+' rotate('+(i*19)+'deg) scale('+(gutter?.65:1)+')',opacity:i>22?(25-i)/3:1};
@@ -466,7 +526,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  aim.night=root?.dataset?.theme==='night';
  table.className='table arc-board arc-'+id+(active&&steer?' arc-touch':'');
  const body=scenes[id](m,aim,active);
- const report=m.shot?(m.shot.p?'Мята':'Коралл')+' · '+m.shot.label:prompts[id];
+ const report=m.shot?(m.shot.p?'Мята':'Коралл')+' · '+outcome(m):prompts[id];
  table.innerHTML=`<svg class="arc-field" role="img" aria-label="${stage(m)}. ${report}" viewBox="0 0 300 300" stroke-linecap="round" stroke-linejoin="round">${definitions(aim.night)+body+caption(m)}</svg>`;
  const meter=table.querySelector('.arc-meter');
  const manual=still||!meter?.getAnimations;

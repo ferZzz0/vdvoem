@@ -1,7 +1,7 @@
 // Участники получают одинаковую раздачу по номеру партии и раунда.
 export const info=['Дурак','Карты','5–10 мин','Первым избавьтесь от всех карт после того, как закончится колода.',
- 'В колоде 36 карт от шестёрки до туза. У каждого по шесть. Открытая нижняя карта задаёт козырь и уходит из колоды последней. Козыри на руке отмечены короной, доступные карты выделены золотым краем.',
- 'Начните атаку любой картой. Подкидывать можно карты того же достоинства, что уже есть на столе, включая отбитые. Всего за атаку можно выложить до шести карт, но не больше, чем было у соперника в начале атаки. Нажмите «Передать ход», чтобы дать ему отбиться.',
+ 'Колода из 36 карт от шестёрки до туза. У каждого по шесть. В нашей версии первым атакует Коралл. В реванше игроки меняются цветами. Открытая нижняя карта задаёт козырь и уходит из колоды последней. Козыри на руке отмечены короной, доступные карты выделены золотым краем.',
+ 'Начните атаку любой картой. Сразу или после ответа можно подкинуть карты тех же достоинств, что уже есть на столе, включая карты защиты. Всего за атаку можно выложить до шести карт, но не больше, чем было у соперника в начале атаки. Нажмите «Передать ход», чтобы дать ему отбиться.',
  'В защите золотая рамка отмечает выбранную цель. Коснитесь карты в пунктирной рамке, чтобы сменить цель. Побейте её старшей картой той же масти или козырем. Козырь бьётся только старшим козырем. Если берёте карты, соперник ещё может подкинуть.',
  'После отбоя атакует бывший защитник. Если он забрал карты, снова атакует прежний игрок. Первым добирает до шести тот, кто атаковал. Если в конце оба остались без карт, это ничья.'];
 
@@ -100,15 +100,59 @@ const red=c=>suit(c)%2===1;
 const name=c=>ranks[rank(c)]+' '+suitName[suit(c)];
 const short=c=>ranks[rank(c)]+suits[suit(c)];
 const crown='<svg class="dk-crown" aria-hidden="true" viewBox="0 0 24 20"><path d="M2 4l5 4 5-6 5 6 5-4-3 13H5Z"/></svg>';
-const marks=[
+const suitShapes=[
  'M16 1C13 6 1 11 1 19C1 26 10 29 14 23L10 31H22L18 23C22 29 31 26 31 19C31 11 19 6 16 1Z',
  'M16 30C13 25 1 18 1 11A8 8 0 0 1 16 7A8 8 0 0 1 31 11C31 18 19 25 16 30Z',
  'M12 14A7.5 7.5 0 1 1 20 14A7 7 0 1 1 18 23L22 31H10L14 23A7 7 0 1 1 12 14Z',
  'M16 0L29 16L16 32L3 16Z'
-].map(d=>`<svg viewBox="0 0 32 32" class="dk-mark" aria-hidden="true"><path d="${d}"/></svg>`);
-const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${marks[suit(c)]}</i>${suit(c)===trump?crown:''}</span>`;
+];
+const marks=suitShapes.map(d=>`<svg viewBox="0 0 32 32" class="dk-mark" aria-hidden="true"><path d="${d}"/></svg>`);
+// Один рисунок для всех трёх колод. Ранг от 2 до 14, масти ♠ ♥ ♣ ♦.
+export function cardArt(n,s){
+  const pip=(x,y,k,flip=false)=>`<path fill="currentColor" stroke="none" transform="translate(${x} ${y}) scale(${k} ${flip?-k:k}) translate(-16 -16)" d="${suitShapes[s]}"/>`;
+  let face='';
+  if(n<=10){
+    const rows=n<4?[13,67]:n<6?[11,69]:n<9?[11,40,69]:[9,30,50,71];
+    for(const y of rows)for(const x of n<4?[32]:[14,50])face+=pip(x,y,n<6?.67:n<9?.59:.53,y>40);
+    for(const y of n===7?[25]:n===8||n===10?[24,56]:n%2?[40]:[])face+=pip(32,y,.59,y>40);
+  }else if(n===14){
+    face=`<path d="M32 2L62 40 32 78 2 40Z" stroke="#cf9540" fill="#ffdfa1" fill-opacity=".29" stroke-width="2.6"/>
+      <path d="M32 8L36 14 32 19 28 14ZM32 61L36 66 32 72 28 66Z" fill="#cf9540"/>${pip(32,40,1.28)}`;
+  }else{
+    const queen=n===12,king=n===13;
+    const hat=n===11?'<path d="M10 26Q3 14 17 10Q41-3 54 16L48 25Z" fill="currentColor"/><path d="M37 20Q38 3 61 3Q56 19 37 20Z" fill="#ffd464"/>':
+      '<path d="M13 24L9 6L23 14L32 2L41 14L55 6L51 24Z" fill="#ffd464"/><path d="M32 10L37 16L32 21L27 16Z" fill="currentColor" stroke="none"/>';
+    face=`<g stroke="#162653" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M7 56L13 28Q16 10 32 12Q50 11 52 28L57 56Z" fill="${queen?'#ffbf57':'#87493a'}"/>
+      <path d="M5 74Q5 53 32 50Q59 53 59 74Z" fill="currentColor"/>
+      <path d="M17 53L32 75L47 53L32 48Z" fill="#fff5c3"/>
+      <path d="M15 27Q16 54 32 55Q48 54 49 27L27 17Z" fill="#ffd7a3"/>
+      <path d="M25 34v2m14-2v2" stroke-width="4"/>
+      ${king?'<path d="M16 40Q26 46 32 40Q38 46 48 40Q43 60 32 62Q21 60 16 40Z" fill="#87493a"/>':'<path d="M28 43q4 4 8 0" fill="none"/>'}
+      ${hat}<path d="M14 23H50" stroke="#ffda62" stroke-width="4"/></g>`;
+  }
+  return `<svg class="fc-print" viewBox="0 0 64 80" aria-hidden="true">${face}</svg>`;
+}
+const card=(c,trump)=>`<span class="dk-card${red(c)?' dk-red':''}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b><i>${marks[suit(c)]}</i>${cardArt(rank(c)+6,suit(c))}${suit(c)===trump?crown:''}</span>`;
 const seat=p=>p?'Мята':'Коралл';
 const countCards=board=>board.reduce((sum,[,d])=>sum+(d<0?1:2),0);
+// Один и тот же козырь может подходить к нескольким целям.
+// Подбираем каждой цели отдельную карту только по разрешённым ходам.
+function canCoverAll(open,legal){
+  const owner=new Map();
+  function assign(i,seen){
+    for(const code of legal){
+      const c=code-cover(i,0);
+      if(c<0||c>=36||seen.has(c))continue;
+      seen.add(c);
+      if(!owner.has(c)||assign(owner.get(c),seen)){
+        owner.set(c,i);return true;
+      }
+    }
+    return false;
+  }
+  return open.every(i=>assign(i,new Set()));
+}
 const howMany=n=>n+' '+(n===1?'карту':n>=2&&n<=4?'карты':'карт');
 const btn=(action,text)=>`<button type="button" class="btn primary" data-play="${action}">${text}</button>`;
 const opening=`<div class="dk-empty"><span aria-hidden="true">${marks.map(s=>'<i>'+s+'</i>').join('')}</span>Начало атаки</div>`;
@@ -162,7 +206,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const pager=pages>1?`<div class="dk-pages"><button type="button" data-page="-1" aria-label="Предыдущие карты">‹</button><span aria-live="polite">${ui.page+1} / ${pages}</span><button type="button" data-page="1" aria-label="Следующие карты">›</button></div>`:'';
   const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
   const back=`<div class="dk-handoff">${backs}${seat(viewer)}, ваш ход</div>`;
-  const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака'):open.length>1?'Защита · '+open.length:'Защита';
+  const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака · до '+m.limit):open.length>1?'Защита · '+open.length:'Защита';
   const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
   const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand${ui.reveal||fresh&&!m.seq?' dk-reveal':''}">${face}</div>`;
   const end=m.winner===null?'У обоих закончились карты':ctx.local?'Без карт · '+seat(m.winner^m.x):m.winner===ctx.side?'Вы вышли без карт':rival+' вышел без карт';
@@ -184,7 +228,9 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   }else{
     aid.innerHTML=btn(TAKE,'Взять '+howMany(countCards(m.board)));
     const chosen=ui.target<0?'':short(m.board[ui.target][0]);
-    hint.textContent=!targets.length?'Нечем отбиться. Заберите карты':targets.length>1?'Побейте '+chosen+' или смените цель':'Побейте '+chosen+' или возьмите карты';
+    hint.textContent=!targets.length?'Нечем отбиться. Заберите карты':
+      open.length>1&&!canCoverAll(open,legal)?'Все карты не отбить · выбрана '+chosen:
+      targets.length>1?'Побейте '+chosen+' или смените цель':'Побейте '+chosen+' или возьмите карты';
   }
   if(firstPageHasMove)hint.textContent='Подходящие карты на первой странице';
   function pageBy(delta){

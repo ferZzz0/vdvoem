@@ -31,7 +31,7 @@ function tactics(){
   m.score=[24,24];
   assert.equal(bots.flood(m,m.legal(),hard,{}),3);
  }
- for(const stride of [1,6]){
+ for(const stride of [1,10]){
   const m=new Match('fleet',10);
   m.shots[0][0]=m.shots[0][stride]=1;
   m.fleetLog[0]=[{size:3,wreck:[]}];
@@ -61,7 +61,7 @@ function run(id){
     const message={type:'move',cell,round,seq:m.seq};
     assert.ok(m.apply(message,owner));
     assert.equal(m.apply(message,owner),false);
-    assert.ok(m.seq<=({fleet:71,treasure:23,hex:49,flood:60})[id]);
+    assert.ok(m.seq<=({fleet:199,treasure:23,hex:49,flood:60})[id]);
    }
    if(round<2)scores[m.winner??2]++;
    for(const player of [0,1])assert.ok(m.apply({type:'again',round},player));

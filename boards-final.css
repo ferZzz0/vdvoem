@@ -1,3 +1,86 @@
+/* Сапёр. Состояние соседей определяется только по открытой части поля. */
+#board.pz-mines .pz-square.pz-lid{
+  background-image:linear-gradient(145deg,#fff3,transparent 58%),linear-gradient(165deg,#88a7ff,#5268d6 83%);
+}
+#board.pz-mines .pz-lid:not(.pz-target):before{
+  width:18%;outline:1.3px solid #d5eeff55;outline-offset:.62cqmin
+}
+#board.pz-mines .pz-square.pz-target{background:linear-gradient(145deg,#ffeca1,#ffb84e)}
+#board.pz-mines .pz-square.pz-safe-zone{background:linear-gradient(150deg,#deffec,#89e7c7);border-color:#175c51;box-shadow:inset 0 -.83cqmin #55baa1}
+#board.pz-mines .pz-lid:is(.pz-safe-zone,.pz-sure):before{content:none}
+#board.pz-mines .pz-lid svg{width:75%;height:75%}
+#board.pz-mines .pz-square.pz-source{outline:2px solid #162653;outline-offset:-1px}
+#board.pz-mines .pz-square.pz-unclaimed{background:#ced8e9;box-shadow:inset 0 2px 3px #16265346;border:1px dashed #536393}
+#board.pz-mines .pz-unclaimed svg{opacity:.68}
+#board.pz-mines .pz-bomb:not(.pz-unclaimed){background-image:linear-gradient(#fff4,transparent 50%,#16265319)}
+
+/* Журнал. Три деления показывают, на сколько из трёх знаков указывает число. */
+#board.pz-code .pz-head {
+  color:#fff;background:linear-gradient(120deg,#354183,#1e275e);
+  box-shadow:inset 0 1px #fff4
+}
+#board.pz-code .pz-head span:nth-child(2){color:#9ffbdf}
+#board.pz-code .pz-head span:last-child{color:#f4c9ff}
+#board.pz-code .pz-entry b{
+  display:flex;align-items:center;justify-content:center;gap:1.15cqmin;
+  width:85%;height:77%;font-size:1.04em;
+  box-shadow:inset 0 -1.5px #1429621c
+}
+.pz-meter,.pz-rows {display:flex;align-items:center;gap:.55cqmin}
+.pz-meter i {width:1.78cqmin;height:1.78cqmin;border-radius:50%;border:1px solid currentColor;opacity:.5}
+.pz-meter .pz-on {background:currentColor;opacity:1}
+.pz-entry.pz-closed>*{opacity:.37}
+.pz-entry.pz-new>div>span svg,.pz-slot svg,.pz-sign svg {filter:drop-shadow(0 1.6px #20296736)}
+#board.pz-code .pz-sign:not(.pz-spent){background-image:radial-gradient(ellipse at 60% 19%,white 14%,#ecf5ff 94%)}
+#board.pz-code .pz-slot.pz-next{box-shadow:inset 0 0 2.5cqmin #ffde633d,0 1px #101c4b}
+
+/* Сад. На собранных грядках остаются ростки. */
+#board.pz-garden .pz-gone{background:radial-gradient(ellipse at 50% 70%,#1264452e,#104a392b);box-shadow:inset 0 2px 2px #123a4638}
+#board.pz-garden .pz-shoot{position:absolute;inset:13%;opacity:.59;pointer-events:none}
+#board.pz-garden .pz-crop:not(.pz-gone,.pz-lone,.pz-picked){box-shadow:inset 0 2px #fffd,inset 0 -3px #4525522e}
+#board.pz-garden .pz-picked{box-shadow:inset 0 0 0 .76cqmin #ffb02a,inset 0 0 0 1.19cqmin #fff2aa}
+#board.pz-garden .pz-price{right:1%;bottom:1%;padding:.08em .4em}
+
+/* Сейфы. Золотой диск и индикатор выбранных рядов. */
+#board.pz-vaults .pz-wheel{transform-box:fill-box;transform-origin:center}
+#board.pz-vaults .pz-safe.pz-value3:not(.pz-chosen){box-shadow:inset 0 0 0 1.5px #fff2a1,inset 0 -3px #d694314d}
+#board.pz-vaults .pz-value3:not(.pz-chosen):after{
+  position:absolute;content:"";width:11%;aspect-ratio:1;right:5%;top:9%;background:#fff;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)
+}
+#board.pz-vaults .pz-open svg{filter:drop-shadow(0 1.6px #73393c47)}
+.pz-counter {display:grid;place-items:center;gap:1cqmin}
+.pz-rows i {width:2.08cqmin;height:2.08cqmin;border:1.2px solid #162653;border-radius:50%;background:#fff0d6}
+.pz-rows .pz-on{background:#162653}
+:root[data-theme=night] #board.pz-vaults .pz-rows .pz-on{background:#49ddbc}
+body:has(dialog[open]) #board.pz-vaults .pz-preview>* {visibility:hidden}
+
+/* Эхо. Мягкая подсветка граней и связанная шкала вспышек. */
+#board.echo .echo-gem .echo-polish {opacity:.85}
+#board.echo .echo-gem.echo-lit .echo-polish {opacity:0}
+#board.echo .echo-gem:not(.echo-lit):not(:active):before {
+  border-color:color-mix(in srgb,var(--echo-color) 45%,transparent);
+  box-shadow:0 0 0 1.3cqmin #ffffff08,inset 0 0 3cqmin #ffffff13
+}
+#board.echo .echo-legend i {position:relative}
+#board.echo .echo-legend i:not(:last-child):after{
+  content:"";position:absolute;top:calc(50% - .7px);left:100%;width:1.5cqmin;
+  height:1.4px;background:#a7bced77;pointer-events:none
+}
+#board.echo .echo-legend .echo-note{background:#f5fbff;box-shadow:0 0 0 1px #8397f8}
+#board.echo.echo-extend .echo-legend strong{font-size:1em}
+
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #board.pz-mines .pz-target svg{animation:pz-halo .23s ease-out}
+  html:not(.still) #board.pz-code.pz-fresh .pz-new .pz-meter .pz-on{animation:pz-halo .24s .13s backwards}
+  html:not(.still) #board.pz-garden.pz-fresh .pz-shoot{animation:pz-sprout .37s .25s backwards;transform-origin:50% 80%}
+  html:not(.still) #board.pz-vaults .pz-clicked .pz-wheel{animation:pz-lock .34s cubic-bezier(.15,.83,.3,1)}
+  html:not(.still) #board.echo .echo-tap .echo-polish{animation:pz-halo .3s ease}
+}
+@keyframes pz-lock {from{transform:rotate(-120deg)}75%{transform:rotate(12deg)}}
+@keyframes pz-halo {from{transform:scale(.4);opacity:.2}65%{transform:scale(1.16)}}
+@keyframes pz-sprout {from{transform:scaleY(.5);opacity:0}70%{transform:scaleY(1.06)}}
+
 /* Итоги и просмотр ходов */
 #ending{display:grid;grid-template-columns:1fr 1.65fr;gap:10px}
 #game #ending button{margin:0;gap:6px;max-width:none;min-width:0;height:100%}
@@ -265,6 +348,59 @@
 @keyframes st-grow{from{scale:.25;opacity:0}70%{scale:1.11;opacity:1}}
 @keyframes st-land{from{scale:1.12}60%{scale:.94}to{scale:1}}
 
+/* Рельеф и короткие сигналы после хода. Кольца доступных фигур остаются
+   белыми, а маркеры последнего хода синими в обеих темах. */
+#board.draughts .square.dark:not(.selected,.origin,.recent,.st-ray,.st-over){
+ background:repeating-linear-gradient(160deg,#fff0 0 8px,#aec7ff0e 9px 10px,#fff0 11px 20px),
+ linear-gradient(155deg,#5673a9,#344e7e)
+}
+#board.draughts .square .stone{
+ background:radial-gradient(ellipse at 29% 15%,#fffc,transparent 21%),
+ radial-gradient(circle at 50% 45%,transparent 42%,#16265335 44% 47%,#fff5 49% 51%,transparent 53%),
+ linear-gradient(#ffffff25,#0000 40%,#14245110),var(--c)
+}
+#board.draughts .square .stone:empty:after{border:0;box-shadow:none;background:none}
+#board.draughts .square .stone:empty:before{border-color:#162653ae}
+#board.draughts.st-mint-view .square .c0:empty:before{transform:translateY(-21%) rotate(135deg)}
+#board.draughts.st-mint-view .square .c1:empty:before{transform:translateY(12%) rotate(-45deg)}
+#board.draughts .square .crown{filter:drop-shadow(0 1px 0 #fff7)}
+#board.draughts .st-step{
+ position:absolute;width:15%;aspect-ratio:1;border-radius:22%;rotate:45deg;
+ border:1px solid #e8f4ff99;background:#bddbff66;pointer-events:none
+}
+#board.corners .crn-cell.crn-home:before{
+ width:87%;height:87%;background:#ffde60;box-shadow:0 0 0 2px #fff3bd
+}
+#board.corners .crn-cell.crn-source:not(.crn-selected) .crn-peg{filter:drop-shadow(0 2px 0 #1424515c)}
+#board.corners .crn-cell.crn-swap .crn-mark{box-shadow:0 1px 0 2px #fff9}
+#board.corners .crn-cell.crn-dest:not(.crn-swap){background:#fffad670}
+#board.more.race .tile:is(.st-north,.st-south):before{
+ height:12%;background:repeating-conic-gradient(var(--line-color) 0 25%,#fff 0 50%) 0 0/24% 100%
+}
+#board.more.race .tile .st-pawn{filter:drop-shadow(0 2px 0 #14245155)}
+#board.more.race .tile.selectable .st-pawn{filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 0 1px #fff)}
+#board.more.stacks .tile:empty:before{
+ background:linear-gradient(180deg,#0e394f5c,#bedadc15);
+ box-shadow:inset 0 2px 2px #0f24483b,0 1px 0 #ffffff35
+}
+#board.more.stacks .tile.st-fixed{background:linear-gradient(135deg,#dceee4,#a6c4bd)}
+#board.more.stacks .tile.st-fixed .tower{filter:drop-shadow(0 2px 0 #1a485358)}
+#board.more.ataxx{
+ background:radial-gradient(circle at 82% 86%,#15789745,transparent 40%),
+ radial-gradient(ellipse at 20% 5%,#4a63a3,#102355 88%)
+}
+#board.more.ataxx .tile .st-bug{filter:drop-shadow(0 2px 1px #0f164885)}
+#board.more.ataxx .tile.st-flip{box-shadow:inset 0 0 0 2px #ffdf71,0 0 6px #ffbd5866}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.draughts.played .st-step{animation:st-grow .2s .15s ease-out both}
+ html:not(.still) #board.more.race.played .st-victory .st-pawn{animation:st-salute .38s .26s ease-out}
+ html:not(.still) #board.more.stacks.played .new-piece.st-fixed .st-pile{animation:st-salute .27s .32s ease-out}
+ html:not(.still) #board.more.ataxx .tile.st-flip .st-bug{animation:st-lean .19s ease-out both}
+ html:not(.still) #board.corners.played .crn-latest.crn-home .crn-peg g g{animation:st-salute .28s .32s ease-out;transform-origin:center}
+}
+@keyframes st-salute{40%{scale:1.08;translate:0 -4%}72%{scale:.98}}
+@keyframes st-lean{to{rotate:-9deg;scale:.91}}
+
 /* Домино. В архиве только уже сыгранные костяшки. */
 #arena #board.table.domino{
   background:radial-gradient(circle,#cdffec18 .85px,transparent 1px) center/7px 7px,
@@ -522,9 +658,69 @@
 @keyframes ss-tap{0%{transform:scale(.62);opacity:.55}68%{transform:scale(1.12)}}
 @keyframes sm-collect{from{opacity:.3;transform:translateY(25%) scale(.65)}}
 
+/* Тёплая заливка связывает открытые концы с подходящими половинками. */
+#board.domino .dm-face0 .pips:first-child,#board.domino .dm-face1 .pips:last-child{
+  border-radius:14%;background:#ffe5a0;box-shadow:0 0 0 1.4px #ffe5a0
+}
+#board.domino .picked .pips{background:#fffadd;box-shadow:none}
+.domino .dm-fresh .bone{outline:2px solid #6affd6}
+.domino .dm-track{background:linear-gradient(180deg,#073b42a3,#062f4040);box-shadow:inset 0 2px 6px #08373d6b,0 1px #ffffff38}
+.domino .dm-head .dm-stock b{background:#093841a8;box-shadow:inset 0 1px #032834}
+.domino .dm-private .backs i:after{border:1px solid #cad6ff96;display:grid;place-items:center;transform:rotate(45deg);width:1em;height:1em}
+
+/* Беговая дорожка, деления через десять очков. */
+.pig .pg-target{display:flex;align-items:center;justify-content:center;gap:5px}
+.pig .pg-target svg{width:1.16em;height:1.16em;transform:rotate(10deg)}
+.pig .pg-target:before,.pig .pg-target:after{content:"";width:13%;height:1px;background:linear-gradient(90deg,transparent,#e1dfff99)}
+.pig .pg-target:after{transform:rotate(180deg)}
+.pig .pg-race .pg-line{position:relative;box-shadow:inset 0 2px 2px #14183d7a,0 1px #fff2}
+.pig .pg-line:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#110d301a,transparent 55%,#fff4),repeating-linear-gradient(90deg,transparent 0 calc(20% - 1.5px),#14183d61 calc(20% - 1.5px) 20%)}
+.pig .pg-stage:before{background:repeating-conic-gradient(#ffffff25 0 9deg,transparent 9deg 24deg)}
+.pig .pg-top.pg-goal+.pg-stage:before{background:repeating-conic-gradient(#ffdf8370 0 9deg,transparent 9deg 24deg)}
+.pig .pg-top.pg-bust+.pg-stage:before{background:radial-gradient(ellipse,#ff9789a1,transparent 72%)}
+
+/* Буквы написаны одним штрихом. Светлый контур сохраняет читаемость на пересечениях. */
+#arena #board.more.sos{background:radial-gradient(circle at 35% 20%,#cbdcff,#819bdb)}
+#board.more.sos .letter .ss-ink{
+  display:block;width:1.14em;height:1.14em;overflow:visible;fill:none;stroke:currentColor;
+  stroke-linecap:round;stroke-linejoin:round;stroke-width:6.25;filter:drop-shadow(0 1.5px white) drop-shadow(0 -1.5px white)
+}
+#board.more.sos .letter:enabled:after{background:#bdcbee;box-shadow:inset 0 1px #7893cc,0 1px white}
+#board.more.sos .letter:enabled:active i{visibility:visible;color:#4053ac}
+#board.more.sos .letter:enabled:active:after{display:none}
+#board.more.sos .letter.l0 .ss-ink{transform:rotate(-6deg)}
+#board.more.sos .letter.l1 .ss-ink{transform:rotate(7deg)}
+#board.more.sos .letter.l1{background:linear-gradient(160deg,#fff8fc,#ffe3f1)}
+#board.more.sos .letter.l0{background:linear-gradient(160deg,#fff,#deebff)}
+#board.more.sos .letter.golden{background:linear-gradient(155deg,#fff8cb,#ffde77)}
+
+/* Числовые плитки с гравировкой. */
+#board.more.sum .num{position:relative}
+#board.more.sum .num>span{transform:translateY(-7%);text-shadow:0 1.5px #fff8}
+#board.more.sum .sm-dots{position:absolute;width:60%;height:9%;bottom:14%;left:20%;fill:#af722b;stroke:none;pointer-events:none}
+#board.more.sum .num:is(.t0,.t1) .sm-dots{fill:#162653b3}
+#board.more.sum .sm-row b{border-radius:8px;box-shadow:inset 0 -2px #16265329,0 1px #fff5}
+#board.more.sum .sm-row b.golden{background:#ffe462;box-shadow:inset 0 0 0 1.5px #b16a18}
+#board.more.sum .num.golden{background:linear-gradient(140deg,#ffe68c 20%,#fff3ba 22% 30%,#ffda51 32%);box-shadow:0 3px #162653,inset 0 0 0 4px #fff5b4}
+@container (height < 260px){
+  #board.more.sum .sm-dots{display:none}
+  #board.more.sum .num>span{transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #board.sos.played .letter.new-piece .ss-ink path{stroke-dasharray:1;animation:ss-connect .23s ease-out}
+  html:not(.still) #board.sos.played .ss-hit{animation-delay:.11s;animation-fill-mode:backwards}
+  html:not(.still) #board.domino.played .dm-private .backs i{animation:dm-deal .28s ease-out}
+  html:not(.still) #board.pig.played .pg-target svg{animation:pg-flag .36s ease-out;transform-origin:20% 85%}
+  html:not(.still) #board.sum.played .new-piece .sm-dots{animation:sm-engrave .26s ease-out}
+}
+@keyframes dm-deal{from{transform:translateY(8%) rotate(0deg);opacity:.6}}
+@keyframes pg-flag{0%,55%{transform:rotate(-15deg)}80%{transform:rotate(22deg)}}
+@keyframes sm-engrave{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
 /* Морской бой. Большая карта для стрельбы, малая — журнал входящих выстрелов. */
 #board.more.fleet{
- --axis:clamp(18px,min(6.6cqh,6.6cqw),28px);
+ --axis:clamp(17px,min(6.6cqh,6.6cqw),28px);
+ --sea-gap:2px;gap:0;
  background:radial-gradient(ellipse at 86% 30%,#3dbcd477,transparent 58%),linear-gradient(146deg,#124d80,#065b8f 44%,#132f66);
  border-radius:5.7%;box-shadow:0 4px #102454,inset 0 2px #c2efff8f;
 }
@@ -534,18 +730,23 @@
  box-shadow:inset 0 1.5px #c5ffff80,inset 0 -2px #09377236,0 1.5px #143d714d;
  color:#bfefffab;opacity:1;
 }
-#board.more.fleet .water{appearance:none;overflow:visible}
+#board.more.fleet .water{appearance:none;overflow:visible;border:1px solid transparent;background-clip:padding-box}
+#board.more.fleet .water.safe{background:#102e6140;box-shadow:none}
+#board.more.fleet .fw-dot{width:20%;aspect-ratio:1;border-radius:50%;background:#a2d8e6;box-shadow:0 1px #0e326a}
+#board.more.fleet .water.sea:enabled:is(:active,:focus-visible){z-index:4}
+#board.more.fleet .water.sea:nth-child(10n) .fw-sight{left:100%;transform:translateX(-100%)}
 #board.more.fleet .water svg{filter:drop-shadow(0 1px 0 #102b5640)}
 #board.more.fleet .sea svg{width:53%;height:53%}
 #board.more.fleet .sea:enabled:is(:active,:focus-visible){background:#73ddfa;color:#143760;outline-color:#ffeb75}
 #board.fleet .fw-sight{
- display:none;position:absolute;inset:10%;place-items:center;pointer-events:none;border-radius:50%;
- font:800 clamp(10px,min(4.4cqw,4.4cqh),18px)/1 Manrope,sans-serif;
+ display:none;position:absolute;inset:auto auto calc(100% + 15px) 50%;transform:translateX(-50%);place-items:center;pointer-events:none;border-radius:12px;
+ padding:6px 8px;min-width:36px;font:800 clamp(12px,min(4.4cqw,4.4cqh),18px)/1 Manrope,sans-serif;
  background:#122e60;color:#ffef83;box-shadow:0 0 0 1px #fff;
 }
 #board.fleet .sea:enabled:is(:active,:focus-visible) .fw-sight{display:grid}
 #board.fleet.fw-tracing .sea:enabled:not(.fw-aim) .fw-sight{display:none}
-#board.fleet.fw-tracing .fw-aim .fw-sight{display:grid;transform:translateY(-42%);box-shadow:0 0 0 2px #ffef83}
+#board.fleet.fw-tracing .fw-aim .fw-sight{display:grid;box-shadow:0 0 0 2px #ffef83}
+#board.fleet .water:nth-child(-n+20) .fw-sight{bottom:auto;top:calc(100% + 19px)}
 #board.more.fleet.fw-tracing .water.fw-aim{background:#7deeff;outline:2.5px solid #ffef83;outline-offset:-2px;z-index:3}
 #board.fleet .water .file,#board.fleet .water .rank{text-shadow:none}
 #board.fleet .water.splash.latest:not(.fired){outline-color:#b4edff;outline-style:dashed;outline-width:1.5px}
@@ -557,8 +758,10 @@
  font-size:clamp(12px,3.55vw,15px);color:#16325e;line-height:1.2;
 }
 :root[data-theme=night] #game[data-title=fleet] #actions .fleet-rack{color:#e1efff}
-.fleet-rack section{display:grid;justify-items:center;gap:7px;min-width:0}
-.fleet-rack .fw-ships{display:flex;align-items:center;gap:5px}
+.fleet-rack section{display:grid;justify-items:center;gap:4px;min-width:0}
+.fleet-rack .fw-ships{display:grid;grid-template-columns:repeat(5,max-content);gap:4px 5px}
+.fleet-rack .fw-ships .fleet-ship{justify-self:start;padding:2px 3px}
+.fleet-rack .fw-ships .fleet-ship i{width:clamp(5px,1.8vw,8px)}
 .fleet-rack .fw-incoming{display:flex;gap:9px;align-items:center;padding-left:clamp(14px,5vw,25px);border-left:1.5px solid #7d9bc65c}
 .fleet-rack .fw-incoming span{display:grid;gap:3px;white-space:nowrap;justify-items:center}
 .fleet-rack .fw-incoming b{font-size:1.08em}
@@ -572,7 +775,7 @@
  .fleet-rack .fw-incoming svg{width:36px}
  .fleet-rack .fw-ships{gap:4px}
  .fleet-rack .fleet-ship{padding:3px}
- .fleet-rack .fleet-ship i{width:5px}
+ .fleet-rack .fw-ships .fleet-ship i{width:5px}
 }
 
 /* Гекс. Координаты SVG и областей нажатия заданы в процентах. */
@@ -618,13 +821,25 @@
 #board.flood .fw-front{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #board.flood .fw-front:active{outline:2px solid #fff;z-index:2}
 #board.flood .fw-front:before{content:'';position:absolute;inset:5%;border:1.5px dashed #fff;border-radius:15%}
-#board.flood .paint:is(.t0,.t1){box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 3px #152451aa}
+#board.flood .paint:is(.t0,.t1){
+ overflow:visible;box-shadow:inset 0 0 0 1.5px #fff,inset 0 0 0 2.5px #15245188;
+ background:radial-gradient(ellipse at 30% 5%,#fff4,transparent 58%),var(--paint);
+}
+#board.flood .paint:is(.fw-east,.fw-south){z-index:1}
+#board.flood .fw-east:after,#board.flood .fw-south:before{
+ content:'';position:absolute;pointer-events:none;background:var(--paint);border:solid white;
+}
+#board.flood .fw-east:after{width:calc(var(--gap) + 6px);left:calc(100% - 3px);top:29%;bottom:29%;border-width:1.5px 0}
+#board.flood .fw-south:before{height:calc(var(--gap) + 6px);top:calc(100% - 3px);left:29%;right:29%;border-width:0 1.5px}
+#board.flood .paint:is(.t0,.t1):not(.captured,.fw-base) .fw-owner{
+ width:45%;height:45%;color:#122750;padding:0;background:#ffffff59;box-shadow:none;
+}
 #board.flood .paint .fw-owner{
  background:#172e60;border-radius:50%;color:#fff;box-shadow:0 1.5px 0 #12234e60;
  width:63%;height:63%;padding:4%;
 }
 #game[data-title=flood] .fw-owner{fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:4}
-#board.flood .fw-base .fw-owner{color:#ffeb84;box-shadow:0 0 0 2px #ffe996}
+#board.flood .fw-base .fw-owner{color:#ffeb84;box-shadow:0 0 0 2px #ffe996,0 2.5px 0 1px #704124}
 #game[data-title=flood] .fw-palette{gap:clamp(4px,1.35vw,8px)}
 #game[data-title=flood] #actions .splash-button{
  display:flex;flex-direction:column;align-items:center;min-width:0;gap:2px;color:#152653;
@@ -654,6 +869,7 @@
 }
 @media(prefers-reduced-motion:no-preference){
  html:not(.still) .fw-impact .fw-ring{animation:fw-target .56s ease-out}
+ html:not(.still) #board.fleet.played .fw-mark{animation:fw-buoy .3s .11s ease-out backwards}
  html:not(.still) #board.fleet.played .water.fired.blast:not(.sunk) svg{animation:fw-ignite .55s ease-out}
  html:not(.still) #board.hexboard.played .hx-latest{animation:fw-chip .29s ease-out}
  html:not(.still) #board.hexboard.played .hx-grow{animation:fw-link .28s ease-out}
@@ -662,6 +878,7 @@
  html:not(.still) #board.flood.played .captured .fw-owner{animation:fw-stamp .26s calc(var(--d)*38ms) ease-out backwards}
 }
 @keyframes fw-target{from{transform:scale(3);opacity:.2}}
+@keyframes fw-buoy{from{opacity:0;transform:scale(.3)}52%{transform:scale(1.55)}}
 @keyframes fw-ignite{from{transform:scale(.3) rotate(-17deg)}44%{transform:scale(1.22) rotate(7deg)}72%{transform:scale(.91) rotate(-7deg)}}
 @keyframes fw-chip{from{transform:translateY(-4px) scale(.5);opacity:.3}65%{transform:translateY(.5px) scale(1.08)}}
 @keyframes fw-link{from{stroke-width:0;opacity:0}}

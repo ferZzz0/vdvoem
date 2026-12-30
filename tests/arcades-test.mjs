@@ -21,6 +21,16 @@ const one=(id,v,seed=1)=>{const m=new Match(id,seed);play(m,v);return m};
 for(const [x,y,score] of [[32,32,50],[32,29,25],[32,15,60],[32,5,40],[32,24,20],[39,32,6],[24,32,11],[0,63,0]]){
  assert.equal(one('darts',code(x,y)).score[0],score);
 }
+// Проверяем все доступные точки мишени и центры обоих колец каждого сектора.
+{
+ const scores=Array.from({length:4096},(_,v)=>one('darts',v).score[0]);
+ assert.equal(Math.max(...scores),60);assert.equal(Math.min(...scores),0);
+ const sectors=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+ for(const [i,n] of sectors.entries())for(const [r,k] of [[67,3],[107,2]]){
+  const a=i*Math.PI/10,x=Math.round((126+r*Math.sin(a))/4),y=Math.round((126-r*Math.cos(a))/4);
+  assert.equal(scores[code(x,y)],n*k);
+ }
+}
 for(const seed of [0,1,13,998,2147483647]){
  const m=new Match('hoops',seed);
  const seen=new Set();
@@ -53,6 +63,26 @@ for(const seed of [0,1,13,998,2147483647]){
  const base=m.bank.slice();
  play(m,code(32,36));
  assert.deepEqual(m.score,[base[0],base[1]+1]);
+}
+{
+ // Неподвижные камни на границе дома и ничья по расстоянию до центра.
+ const house=(...board)=>{
+  const m=new Match('curling');
+  m.board=board.map(([p,x])=>({x,y:115,p}));
+  play(m,code(32,0));return m.score;
+ };
+ assert.deepEqual(house([0,63]),[1,0]);
+ assert.deepEqual(house([1,238]),[0,0]);
+ assert.deepEqual(house([0,120],[1,180]),[0,0]);
+ assert.deepEqual(house([0,150],[0,120],[1,180]),[1,0]);
+}
+{
+ const m=one('bowling',0);
+ assert.equal(m.board.length,10);
+ play(m,code(32,32));assert.deepEqual(m.score,[11,0]);
+ assert.match(m.shot.label,/Спэр/);
+ while(!m.finished)play(m,code(32,32));
+ assert.deepEqual(m.score,[47,48]);
 }
 {
  const strike=code(32,32),m=one('bowling',strike);

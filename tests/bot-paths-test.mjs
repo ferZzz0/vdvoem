@@ -1,10 +1,44 @@
 import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
 import '../library.js';
-import {Match,steps} from '../board.js';
+import {Match,steps,sowPreview} from '../board.js';
 import {bots} from '../bot-paths.js';
 
 const apply=(m,i)=>assert(m.apply({type:'move',round:m.round,seq:m.seq,cell:i},m.next));
+// Калах. После полного круга исходная лунка снова принимает камень.
+// Зеркальная позиция проверяет, что пропускается именно чужая копилка.
+for(const p of [0,1]){
+  for(const [board,start,gain,last,score,finished] of [
+    [[13,0,0,0,0,0,16,0,0,0,0,0,3,16],0,5,0,[22,16],false],
+    [[1,0,3,0,0,0,21,0,0,0,0,0,2,21],0,0,1,[21,21],false],
+    [[0,0,0,0,0,1,23,1,0,0,0,0,0,23],5,0,6,[24,24],true],
+    [[1,0,0,0,0,0,21,3,0,0,0,2,0,21],0,3,1,[24,24],true]
+  ]){
+    const m=new Match('kalah'),i=start+p*7;
+    m.turn=p;m.board=p?[...board.slice(7),...board.slice(0,7)]:board.slice();
+    m.score=[m.board[6],m.board[13]];
+    const before=JSON.stringify(m),preview=sowPreview(m,i,true);
+    assert.equal(JSON.stringify(m),before);
+    assert.equal(preview.gain,gain);assert.equal(preview.extra,false);
+    assert.equal(preview.last,last+p*7);assert(!preview.path.includes(13-7*p));
+    assert.equal(preview.path.length,board[start]);
+    assert.deepEqual(preview.score,p?score.slice().reverse():score);
+    apply(m,i);
+    assert.equal(m.finished,finished);assert.equal(preview.finished,finished);
+    assert.deepEqual(m.score,preview.score);assert.deepEqual(m.changed,preview.path);
+    assert.equal(m.board.reduce((s,n)=>s+n,0),48);
+    if(finished){assert.equal(m.winner,null);assert.deepEqual(m.legal(),[])}
+    else assert.equal(m.board[last+p*7],gain?0:1);
+  }
+}
+{
+  const m=new Match('boxes');
+  for(const i of [0,1,4,5,20,22,21])apply(m,i);
+  assert.deepEqual(m.changed,[0,1]);assert.deepEqual(m.score,[2,0]);
+  assert.equal(m.turn,0);assert(!m.legal().includes(21));apply(m,2);assert.equal(m.turn,1);
+  while(!m.finished)apply(m,m.legal()[0]);
+  assert.equal(m.seq,40);assert.equal(m.score[0]+m.score[1],16);
+}
 const freeze=m=>{
   for(const key of Object.keys(m))if(Array.isArray(m[key]))Object.freeze(m[key]);
   return Object.freeze(m);

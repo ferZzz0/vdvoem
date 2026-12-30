@@ -24,6 +24,35 @@ function fixture(id,pieces,turn=0){
 function move(m,cell){
  assert.ok(m.apply({type:'move',round:m.round,seq:m.seq,cell},m.next));
 }
+// Разрешены диагонали без взятия. Снять последнюю пешку можно до финиша.
+{
+ const m=fixture('race',{20:0,14:1,15:1});
+ const allowed=m.legal().filter(code=>(code>>6)===20).map(code=>code%64);
+ assert.deepEqual(allowed,[13,15]);
+ const last=fixture('race',{20:0,15:1});
+ move(last,20*64+15);assert.equal(last.winner,0);assert.deepEqual(last.score,[1,0]);
+}
+// Башню любого цвета можно передвинуть на соседнюю. Пять выше четырёх
+// только при равном количестве башен, а при полном равенстве — ничья.
+for(const h of [4,5]){
+ const m=fixture('stacks',{0:1,6:0,24:0});
+ m.heights.fill(0);m.heights[0]=3;m.heights[6]=2;m.heights[24]=h;
+ assert(m.legal().includes(6*64));assert(!m.legal().includes(1));
+ move(m,6);assert.deepEqual(m.score,[1,1]);assert.equal(m.board[6],1);
+ assert.equal(m.heights[6],5);assert(m.finished);assert.equal(m.winner,h===5?null:1);
+}
+// Прыжок на два по одной оси и один по другой, затем предел ходов.
+{
+ const m=fixture('ataxx',{0:0,48:1});
+ m.seq=119;move(m,9);assert.equal(m.board[0],-1);assert.equal(m.board[9],0);
+ assert(m.finished);assert.equal(m.winner,null);
+}
+// Противнику негде поставить фишку даже прыжком. Ход остаётся у игрока.
+{
+ const m=fixture('ataxx',{0:1,1:0,2:0,7:0,8:0,9:0,14:0,15:0,16:0,48:0});
+ move(m,48*64+40);assert(m.repeat);assert.equal(m.turn,0);assert(!m.finished);
+ assert.equal(m.board[48],0);assert.equal(m.board[40],0);
+}
 for(const hard of [false,true]){
  let m=fixture('draughts',{42:0,35:1,21:1,40:0});
  move(m,decide(m,hard));assert.equal(m.lock,28);

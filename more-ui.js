@@ -11,6 +11,7 @@ const points=range(6).map(i=>[50+40*Math.cos(compass(i)),50+40*Math.sin(compass(
 const millpoints=range(24).map(i=>{const a=i%8,r=[43,29,15][i>>3];return [50+r*[-1,0,1,1,1,0,-1,-1][a],50+r*[-1,-1,-1,0,1,1,1,0][a]]});
 function line(c,a,b,cl=''){const [x,y]=c[a],[u,v]=c[b];return '<line class="'+cl+'" x1="'+x+'" x2="'+u+'" y1="'+y+'" y2="'+v+'"/>'}
 const svg=s=>'<svg class="net-lines" viewBox="0 0 100 100">'+s+'</svg>';
+import {cardArt} from './durak.js';
 const suits='♥♦♣♠';
 function card(i){const c=suits[Math.floor(i/13)];return '<b class="facecard '+(i<26?'scarlet':'')+'">'+['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][i%13]+'<span>'+c+'</span></b>'}
 const pips=n=>'<span class="pips">'+range(9).map(i=>'<i class="'+( [[ ],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][n].includes(i)?'dot-on':'')+'"></i>').join('')+'</span>';
@@ -25,13 +26,14 @@ function tell(s){return '<div class="arena-note">'+s+'</div>'}
 function result(m){
  const score=m.score.join(' : ');
  switch(m.id){
- case 'chess':return m.winner!==null?'Мат':m.chess.isStalemate()?'Пат':m.chess.isThreefoldRepetition()?'Троекратное повторение':m.chess.isInsufficientMaterial()?'Недостаточно фигур для мата':'Правило 50 ходов';
+ case 'chess':return m.winner!==null?'Мат':m.chess.isStalemate()?'Пат':m.chess.isInsufficientMaterial()?'Недостаточно фигур для мата':m.chess.isDrawByFiftyMoves()?'Правило 50 ходов':'Троекратное повторение';
  case 'domino':return m.hands.some(h=>!h.length)?'Выложена последняя костяшка':m.winner===null?'Рыба · точек поровну':'Рыба · побеждает игрок с меньшей суммой точек';
  case 'fleet':return m.report+' · '+score;
  case 'sum':return m.line?m.line.map(i=>i+1).join(' + ')+' = 15':'Тройки с суммой 15 нет';
- case 'sim':return 'Треугольник замкнут';
+ case 'sim':return team(m.board[m.last])+' · Треугольник замкнут';
  case 'hex':return 'Края поля соединены';
- case 'race':return m.last<6||m.last>=30?'Пешка дошла до края':'Нет доступных ходов';
+ case 'race':return m.last<6||m.last>=30?'Пешка дошла до края':m.score.includes(0)?'Взята последняя пешка':'Нет доступных ходов';
+ case 'ataxx':return (m.score.includes(0)?'Один цвет':!m.board.includes(-1)?'Поле заполнено':m.seq>=120?'120 ходов':'Ходов нет')+' · '+score;
  case 'isola':case 'trail':return 'Нет свободного пути';
  case 'mill':return m.winner===null?(m.quiet>=60?'60 ходов без снятий':'Троекратное повторение'):Math.min(...m.score)<3?'Осталось две фишки':'Нет доступных ходов';
  case 'stacks':if(m.score[0]===m.score[1])return 'Башни высотой 5 · '+[0,1].map(p=>m.board.filter((x,i)=>x===p&&m.heights[i]===5).length).join(' : ');break;
@@ -92,8 +94,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const taken=fresh&&v?.captured&&i===(v.enPassant?m.changed[0]:m.last);
      const ghost=taken?'<span class="ch-taken">'+chessPiece(p?v.captured:v.captured.toUpperCase())+'</span>':'';
      const travel=arriving?translate(m.from,i):rook?translate(m.changed[0],i):'';
-     const effect=(travel?' ch-slide':'')+(i===m.from?' ch-source':'')+(d?.enPassant?' ch-ep':'');
-     return btn(i,axis+ghost+chessPiece(t)+badge,!!(d||active),'tile '+((i%8+(i>>3))%2?'ebony':'ivory')+state+(check?' danger':'')+recent(i)+(ctx.choice===i?' pending':'')+effect,label,travel);
+     const arrow=i===m.from?'--ch-dir:'+(Math.atan2((m.last>>3)-(i>>3),m.last%8-i%8)+(rev?Math.PI:0))+'rad':'';
+     const effect=(travel?' ch-slide':'')+(i===m.from?' ch-source':'')+(d?.enPassant?' ch-ep':'')+(v?.promotion&&i===m.last?' ch-crowned':'');
+     return btn(i,axis+ghost+chessPiece(t)+badge,!!(d||active),'tile '+((i%8+(i>>3))%2?'ebony':'ivory')+state+(check?' danger':'')+recent(i)+(ctx.choice===i?' pending':'')+effect,label,travel||arrow);
    });
    if(ctx.choice!==null){
      const order='qrbn';
@@ -107,7 +110,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    if(!menu&&!choices.some(v=>v.promotion)){
      const values={P:1,N:3,B:3,R:5,Q:9,K:0};
      const lead=b.reduce((s,t)=>t?s+(t===t.toUpperCase()?1:-1)*values[t.toUpperCase()]:s,0);
-     const balance=lead?(lead>0?'Белые':'Чёрные')+' +'+Math.abs(lead):'Материал поровну';
+     const quiet=Number(m.chess.fen().split(' ')[4]);
+     const balance=quiet>=90?'До ничьей · '+(100-quiet):lead?(lead>0?'Белые':'Чёрные')+' +'+Math.abs(lead):'Материал поровну';
      const move=last?'<span class="ch-record">'+chessPiece(b[m.last])+last+'</span>':'';
      const legend='<span class="ch-legend"><i></i>Ход <i></i>Взятие <i></i>Рокировка</span>';
      menu='<div class="ch-guide">'+(!v||selected!==null?legend:move+'<span>'+balance+'</span>')+'</div>';
@@ -172,7 +176,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      };
    };
  }else if(id==='fleet'){
-   const shots=m.shots[viewer],log=m.fleetLog[viewer],last=m.lastShot[viewer];
+   const shots=m.shots[viewer],safe=m.safe[viewer],log=m.fleetLog[viewer],last=m.lastShot[viewer];
+   const alphabet='АБВГДЕЖЗИК';
    const fired=m.repeat?p:1-p,own=fired===viewer;
    // При промахе на одном телефоне под пальцем сразу оказывается другое поле.
    // Подавляем только второе быстрое нажатие по той же клетке при передаче хода.
@@ -224,33 +229,35 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     blast:'<path d="M8 25c-5-6-2-12 2-15 0 3 1 4 3 5 3-5-1-8 2-13 6 4 10 10 8 15 2-1 3-3 3-4 5 10-5 18-13 15Z" fill="#ffdb56" stroke="#ad3725" stroke-width="1.5"/><path d="M13 26c-2-3 3-6 4-10 7 10 1 14-4 10Z" fill="#fffada" stroke="none"/>',
     sunk:'<path d="M10 10l12 12M22 10 10 22" stroke-width="3.6"/>'
    };
-   content=grid(6,i=>{
-    const col=String.fromCharCode(1040+i%6),row=1+Math.floor(i/6);
-    const axes=(i<6?'<span class="file'+(i===last%6?' aimed':'')+'">'+col+'</span>':'')+
-      (i%6===0?'<span class="rank'+(row===1+Math.floor(last/6)?' aimed':'')+'">'+row+'</span>':'');
+   content=grid(10,i=>{
+    const col=alphabet[i%10],row=1+Math.floor(i/10);
+    const axes=(i<10?'<span class="file'+(i===last%10?' aimed':'')+'">'+col+'</span>':'')+
+      (i%10===0?'<span class="rank'+(row===1+Math.floor(last/10)?' aimed':'')+'">'+row+'</span>':'');
     const wreck=wrecks.find(s=>s.wreck.includes(i))?.wreck;
-    const mark=wreck?'sunk':shots[i]===1?'blast':shots[i]===0?'splash':'sea';
+    const mark=wreck?'sunk':shots[i]===1?'blast':shots[i]===0?'splash':safe[i]?'safe':'sea';
     const kind=wreck?'blast sunk':mark;
     const firing=own&&i===last,justSunk=own&&wreck?.includes(last);
-    const hull=wreck?'<span class="fleet-hull'+(wreck[1]-wreck[0]===6?' upright':'')+
+    const hull=wreck?'<span class="fleet-hull'+(wreck[1]-wreck[0]===10?' upright':'')+
      (i===wreck[0]?' bow':'')+(i===wreck.at(-1)?' stern':'')+'"></span>':'';
-    const sight=shots[i]<0?'<span class="fw-sight" aria-hidden="true">'+col+row+'</span>':'';
-    const symbol='<svg aria-hidden="true" viewBox="0 0 32 32">'+marks[mark]+'</svg>'+sight;
-    const label=wreck?'потоплен, палуб '+wreck.length:shots[i]===1?'попадание':shots[i]===0?'мимо':lock?'нет выстрела':'выстрелить';
-    return btn(i,axes+hull+symbol,shots[i]<0,'tile water '+kind+(i===last?' latest':'')+(firing?' fired':'')+
+    const sight=mark==='sea'?'<span class="fw-sight" aria-hidden="true">'+col+row+'</span>':'';
+    const symbol=safe[i]?'<span class="fw-dot'+(own&&m.autoWater.includes(i)?' fw-mark':'')+'"></span>':
+      '<svg aria-hidden="true" viewBox="0 0 32 32">'+marks[mark]+'</svg>'+sight;
+    const label=wreck?'потоплен, палуб '+wreck.length:shots[i]===1?'попадание':shots[i]===0?'мимо':safe[i]?'точно вода':lock?'нет выстрела':'выстрелить';
+    return btn(i,axes+hull+symbol,mark==='sea','tile water '+kind+(i===last?' latest':'')+(firing?' fired':'')+
      (justSunk?' torpedoed':''),col+row+', '+label+(i===last?', последний выстрел':''));
    });
    content+='<svg class="fw-compass" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#76ccf3"/><path d="M12 1L16 13 12 11 8 13Z" fill="#ffda65"/><path d="M12 23 8 13 12 15 16 13Z" fill="#fff"/></svg>';
-   const ships=log.map(({size,wreck})=>{
+   const ships=[0,1,3,6,7,2,4,5,8,9].map(k=>{
+    const {size,wreck}=log[k];
     const lost=!!wreck.length;
     return '<span class="fleet-ship'+(lost?' lost':'')+(fresh&&own&&wreck.includes(last)?' struck':'')+
      '" role="img" aria-label="Палуб '+size+(lost?', потоплен':', на плаву')+'">'+range(size).map(()=>'<i></i>').join('')+'</span>';
    }).join('');
    const state=!m.seq?'':!m.repeat?' miss':m.sunk[fired].includes(m.last)?' sunk':' hit';
    // На маленькой карте видны только состоявшиеся выстрелы по нашему флоту.
-   const incoming=m.lastShot[1-viewer],coord=incoming<0?'':String.fromCharCode(1040+incoming%6)+(1+Math.floor(incoming/6));
+   const incoming=m.lastShot[1-viewer],coord=incoming<0?'':alphabet[incoming%10]+(1+Math.floor(incoming/10));
    const radar=m.shots[1-viewer].map((v,i)=>{
-    const x=i%6*10+5,y=Math.floor(i/6)*10+5;
+    const x=i%10*10+5,y=Math.floor(i/10)*10+5;
     const dot=v<0?'<circle cx="'+x+'" cy="'+y+'" r="1.45" fill="#95cbff88"/>':
       v===0?'<circle cx="'+x+'" cy="'+y+'" r="3.1" fill="#a9efff"/>':
       '<path d="M-2.6-2.6l5.2 5.2m0-5.2-5.2 5.2" stroke="#ff8569" stroke-width="2.9" stroke-linecap="round" transform="translate('+x+' '+y+')"/>';
@@ -260,7 +267,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    menu='<div class="fleet-rack'+state+(fresh?' signal':'')+'"><section><b>На плаву '+(log.length-wrecks.length)+' из '+log.length+'</b>'+
      '<span class="fw-ships" role="group" aria-label="Корабли '+(ctx.training?'бота':'соперника')+'">'+ships+'</span></section>'+
      '<section class="fw-incoming'+(!own&&fresh&&incoming>=0?' fw-impact':'')+'"><span>По вам<b>'+(coord||'—')+'</b></span>'+
-     '<svg role="img" aria-label="'+(coord?'Последний выстрел по вам, '+coord+', '+underFire:'По вашему флоту ещё не стреляли')+'" viewBox="-2 -2 64 64">'+radar+'</svg></section></div>';
+     '<svg role="img" aria-label="'+(coord?'Последний выстрел по вам, '+coord+', '+underFire:'По вашему флоту ещё не стреляли')+'" viewBox="-2 -2 104 104">'+radar+'</svg></section></div>';
    tip=!m.seq?'Коснитесь волны или сдвиньте прицел':m.repeat?m.report+' Ещё выстрел!':
      ctx.local?m.report+' · Передайте телефон':rival+' · '+m.report+' · Ваш ход';
    if(m.seq)waiting=(own?'Вы':rival)+' · '+m.report;
@@ -273,14 +280,22 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const total='<span>На столе <b>'+n+'</b></span>';
    // Полная цепочка состоит только из открытых костяшек. Её можно изучить и в чужой ход.
    const columns=n<=6?3:n<=12?4:5;
+   const newest=!draw&&!pass?(m.last<28?0:n-1):-1;
    const log=n<=4?total:'<details class="dm-log"><summary>'+total+'<em>Закрыть</em></summary>'+
      '<div class="dm-archive"><strong>Цепочка слева направо</strong><div style="--columns:'+columns+';--lines:'+Math.ceil(n/columns)+'">'+
-     m.chain.map((v,i)=>'<span class="dm-mini" role="img" aria-label="'+(i+1)+'. '+v.join(' и ')+'">'+bone(v)+'</span>').join('')+
+     m.chain.map((v,i)=>'<span class="dm-mini'+(i===newest?' dm-fresh':'')+'" role="img" aria-label="'+(i+1)+'. '+v.join(' и ')+(i===newest?', последний ход':'')+'">'+bone(v)+'</span>').join('')+
      '</div></div></details>';
+   if(n>4&&table.ownerDocument)queueMicrotask(()=>{
+     const archive=table.querySelector('.dm-log'),initial=hint.textContent;
+     if(!archive||ctx.closed||ctx.uxKey!==key)return;
+     archive.ontoggle=()=>{
+       if(!archive.isConnected||ctx.closed||ctx.uxKey!==key||ctx.stale)return;
+       hint.textContent=archive.open?'На столе '+n+' · слева '+l+' · справа '+r:initial;
+     };
+   });
    content='<div class="dm-head"><div class="dm-stock"><span>Запас <b>'+m.deck.length+'</b></span></div>'+log+'</div>';
    if(n){
-     const last=!draw&&!pass?(m.last<28?0:n-1):-1;
-     const placed=i=>'<span class="dm-piece'+(i===last?' dm-latest':'')+'">'+bone(m.chain[i])+'</span>';
+     const placed=i=>'<span class="dm-piece'+(i===newest?' dm-latest':'')+'">'+bone(m.chain[i])+'</span>';
      const chain=n<=4?range(n).map(placed).join(''):placed(0)+placed(1)+'<span class="dm-gap">+'+(n-4)+'</span>'+placed(n-2)+placed(n-1);
      const ends=['← Слева <b>'+l+'</b>','<b>'+r+'</b> Справа →'].map((body,i)=>{
        if(selected===null||lock)return '<span>'+body+'</span>';
@@ -311,7 +326,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const hand=h.map(v=>{
        const side=!playable(v)?'':!n?', начать цепочку':can(v)&&can(v+28)?', любой конец':can(v)?', влево':', вправо';
        const mark=n&&playable(v)?'<i class="dm-match" aria-hidden="true">'+(can(v)&&can(v+28)?'↔':can(v)?'←':'→')+'</i>':'';
-       return btn('b'+v,bone(bones[v])+mark,playable(v),'bone-pick'+(selected===v?' picked':'')+(v===drawn?' drawn':''),
+       const match=n&&playable(v)?bones[v].map((face,i)=>face===l||face===r?' dm-face'+i:'').join(''):'';
+       return btn('b'+v,bone(bones[v])+mark,playable(v),'bone-pick'+match+(selected===v?' picked':'')+(v===drawn?' drawn':''),
          (v===drawn?'Из запаса, ':'')+'костяшка '+bones[v].join(' и ')+side+(selected===v?', выбрана':''));
      });
      const dots=h.reduce((s,i)=>s+bones[i][0]+bones[i][1],0);
@@ -369,7 +385,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        const rank=['Т',2,3,4,5,6,7,8,9,10,'В','Д','К'][c%13];
        const title=rank+' '+['червы','бубны','трефы','пики'][Math.floor(c/13)]+', '+value;
        return `<b class="facecard${c<26?' scarlet':''}" role="img" aria-label="${title}">
-         <i>${rank}</i><span>${suits[Math.floor(c/13)]}&#xfe0e;</span><small>${value}</small></b>`;
+         <i>${rank}</i><span>${suits[Math.floor(c/13)]}&#xfe0e;</span>${cardArt(c%13?c%13+1:14,[1,3,2,0][Math.floor(c/13)])}<small>${value}</small></b>`;
      }).join('');
      return `<div class="fc-seat t${v}${active?' fc-active':''}${score>21?' fc-over':score===21?' fc-exact':''}">
        <div class="fc-label"><b>${label(v)}</b><strong>${score}</strong><span>${status}</span></div>
@@ -383,7 +399,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      m.done[1-p]&&points>other?'Вы впереди. «Стоп» принесёт победу':
      m.done[1-p]&&points===other?'«Стоп» принесёт ничью':
      m.done[1-p]?'Чтобы выиграть, нужно больше '+other:
-     points<=11?'Сейчас можно взять карту без риска':'До 21 осталось '+(21-points);
+     points<=11||m.hands[p].reduce((s,c)=>s+Math.min(10,c%13+1),0)<points?'Сейчас можно взять карту без риска':'До 21 осталось '+(21-points);
    if(other===21&&m.done[1-p])tip='Наберите 21 для ничьей';
    waiting=rival+' решает, взять ли ещё карту';
    // При передаче хода кнопки остаются ровно под пальцем. Фильтруем
@@ -413,9 +429,11 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      return '<div class="pg-row t'+i+'"><span>'+who(i)+'</span><span class="pg-line"><b style="width:'+now+'%"></b>'+
        (risk?'<i style="width:'+risk+'%"></i>':'')+'</span><span>'+v+(bank?'<em>+'+bank+'</em>':'')+'</span></div>';
    }).join('');
+   const flag='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V3h16v12H5" fill="none" stroke="#fff9cd" stroke-width="2.2" stroke-linecap="round"/><path fill="#ffe17b" d="M6 4h5v5H6zm5 5h5v5h-5zm5-5h5v5h-5z"/></svg>';
+   const target=done?'Финиш':goal?'Можно выиграть':m.bank?'До 50 осталось '+(50-m.score[p]-m.bank):'До 50 очков';
    content='<div class="pg-top'+style+'"><span>'+label+'</span><strong class="pot">'+amount+'</strong></div>'+
      '<div class="pg-stage"><span aria-hidden="true">✦</span>'+stage+'<span aria-hidden="true">✦</span></div>'+
-     '<div class="pg-race"><div>До 50 очков</div>'+bar+'</div>';
+     '<div class="pg-race"><div class="pg-target">'+flag+target+'</div>'+bar+'</div>';
    menu=tags([btn(0,'Бросить',true,'action pg-roll-btn'+(goal?'':' strong')),
      btn(1,goal?'Забрать и выиграть':m.bank?'Забрать +'+m.bank:'Забрать',can(1),'action pg-save'+(goal?' strong':''))]);
    tip=goal?'Хватает для победы · заберите очки':m.bank?'Если забрать сейчас · '+(m.score[p]+m.bank)+' из 50':
@@ -438,13 +456,17 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const pending=m.pending>=0,first=r?r.p:pending?1-p:p;
    const label=v=>ctx.local?team(v):v===viewer?'Вы':rival;
    const score=v=>`<div class="fc-count t${v}"><b>${label(v)}</b><span aria-label="${m.score[v]} из 3">
-     ${range(3).map(n=>'<i'+(m.score[v]>n?' class="fc-scored"':'')+'></i>').join('')}</span></div>`;
+     ${range(3).map(n=>'<i'+(m.score[v]>n?' class="fc-scored'+(r?.w===v&&n===m.score[v]-1?' fc-point':'')+'"':'')+'></i>').join('')}</span></div>`;
    const mark=kick?'Удар':'Дуэль';
    const head=`<div class="fc-match">${score(0)}<strong>${mark} ${m.kicks+(r?0:1)}</strong>${score(1)}</div>`;
    const title=r?(kick?(r.a===r.i?'Сейв!':'Гол!'):r.w<0?'Ничья':'Победа')+(r.w>=0?' · '+label(r.w):''):
      kick?(pending?'Удар скрыт':'Удар по воротам'):pending?'Первый жест скрыт':'Кто кого?';
    const banner=`<div class="fc-outcome${r&&r.w>=0?' t'+r.w:''}" role="status">${title}</div>`;
-   const tail=(text)=>`<div class="fc-foot">${banner}<span>${text}</span></div>`;
+   // При быстром ответе бота сохраняем итог прошедшей дуэли до следующего ответа.
+   if(r)ctx.lastDuel={id,round:m.round,kicks:m.kicks,text:title+' · '+names[r.a]+' / '+names[r.i]};
+   const last=ctx.lastDuel;
+   const recap=pending&&!ctx.local&&first!==viewer&&last?.id===id&&last.round===m.round&&last.kicks===m.kicks;
+   const tail=text=>`<div class="fc-foot">${banner}<span>${recap?last.text:text}</span></div>`;
    if(kick){
      // До ответа вратаря направление удара отсутствует даже в разметке.
      const save=r&&r.a===r.i;
@@ -461,6 +483,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        <path d="M0 0H360V92H0Z" fill="#314e8c" stroke="none"/>
        <path d="M0 9H360V74H0Z" fill="url(#fc-fans)" stroke="none"/>
        <path d="M0 76H360V96H0Z" stroke="none" fill="#4083c7"/>
+       <g stroke="none"><path fill="#fff" opacity=".14" d="M0 0H19L118 148H0ZM360 0H341L242 148H360Z"/>
+       <path fill="#fffae7" d="M0 0H48L41 6H0ZM360 0H312L319 6H360Z"/>
+       <path fill="#ffebe4" d="M8 16H34L29 21H8Z"/><path fill="#8affdb" d="M352 16H326L331 21H352Z"/></g>
        <path d="M0 89H360M32 135L6 166H354L328 135M0 135H360M106 236Q180 194 254 236" stroke-width="3" stroke="#efffff" fill="none"/>
        <path d="M32 135V33H328V135Z" fill="#166673" fill-opacity=".72"/>
        <path class="fc-net" d="M32 135V33H328V135Z" fill="url(#fc-net)" stroke="none"/>
@@ -477,7 +502,11 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
          <path d="M-15-23Q-18-41 0-40Q17-40 16-23L6-31Q0-24-15-23" fill="#162653"/>
          <path d="M-6-21v2m11-2v2m-7 5h4" fill="none"/>
        </g></g>
-       <ellipse cx="180" cy="216" rx="25" ry="5" fill="#176450" opacity=".45" stroke="none"/>
+       <ellipse cx="180" cy="210" rx="6" ry="3" fill="#fffee6" stroke="none"/>
+       ${r?`<path class="fc-flight" d="M180 202 Q${(180+x)/2} ${y-12} ${x} ${y}" fill="none" stroke="#fff9bb" stroke-width="4" stroke-dasharray="6 10"/>
+         <g class="fc-burst" transform="translate(${x} ${y})" stroke="#fff798" stroke-width="4">
+           ${range(5).map(j=>`<path d="M0-24V-30" transform="rotate(${j*36-72})"/>`).join('')}</g>`:''}
+       <ellipse cx="${x}" cy="${r?133:216}" rx="${r?16:25}" ry="5" fill="#155350" opacity=".4" stroke="none"/>
        <g transform="translate(${x} ${y})"><g class="fc-ball" style="--dx:${180-x}px;--dy:${201-y}px">
          <circle r="19" fill="white"/><path d="M0-7L7-2L4 6H-4L-7-2Z" fill="#162653"/>
          ${range(5).map(i=>`<path transform="rotate(${72*i})" d="M0-6V-14L-5-17Q0-20 5-17L0-14" fill="#162653" stroke-width="1.75"/>`).join('')}
@@ -527,9 +556,11 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const [x,y]=pos(a),[u,v]=pos(c),newest=index>=m.groups.length-gained;
      return '<line class="t'+player+(newest?' ss-hit':'')+'" x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" pathLength="1"/>';
    }).join('');
+   const glyphs=['M23 7C18 2 7 3 7 10C7 17 24 13 24 22C24 29 11 30 6 24','M16 4C2 4 2 28 16 28C30 28 30 4 16 4Z'];
    const cells=grid(5,i=>{
      const placed=b[i]<0?'':['S','O'][b[i]],label=placed||(!lock?'поставить '+letter:'свободно');
-     return btn(i,'<span>'+(placed||'<i aria-hidden="true">'+letter+'</i>')+'</span>',b[i]<0,
+     const mark=placed?'<svg class="ss-ink" viewBox="0 0 32 32" aria-hidden="true"><path d="'+glyphs[b[i]]+'" pathLength="1"/></svg>':'<i aria-hidden="true">'+letter+'</i>';
+     return btn(i,'<span>'+mark+'</span>',b[i]<0,
        'tile letter l'+b[i]+marked(i)+recent(i),spot(i,5)+', '+label+(i===m.last?', последний ход':''));
    });
    content='<div class="ss-cells">'+cells+'<svg class="ss-lines" aria-hidden="true" viewBox="0 0 100 100">'+paths+'</svg></div>';
@@ -548,7 +579,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      }).join('');
      return '<div class="sm-row t'+t+(p===t&&!m.finished?' sm-active':'')+'"><span>'+seat(t)+'</span>'+list+'</div>';
    }).join('');
-   const numbers=grid(3,i=>btn(i,'<span>'+(i+1)+'</span>',b[i]<0,'tile num t'+b[i]+marked(i)+recent(i),
+   const tally=i=>'<svg aria-hidden="true" class="sm-dots" viewBox="0 0 54 6">'+range(i+1).map(j=>'<circle cx="'+(27+(j-i/2)*6)+'" cy="3" r="2.05"/>').join('')+'</svg>';
+   const numbers=grid(3,i=>btn(i,'<span>'+(i+1)+'</span>'+tally(i),b[i]<0,'tile num t'+b[i]+marked(i)+recent(i),
      String(i+1)+(b[i]>=0?', '+seat(b[i]):', выбрать')+(i===m.last?', последний ход':'')));
    content='<div class="sm-racks">'+rack+'</div>'+numbers;
    tip=m.seq?'Выберите число · цель 15 из трёх чисел':'Соберите три числа с суммой 15';
@@ -566,12 +598,19 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const wells=cells.map(i=>{
     const owner=b[i];
     if(owner!==-1){
+     // Фишка на своём краю замыкает путь до самой цветной полосы.
+     const edge=owner?i%7:row(i);
+     if(edge===0||edge===6){
+      const end=owner?(x(i)+(edge?5.3:-5.3))+','+y(i):x(i)+','+(edge?98.35:1.65);
+      links.push('<g class="t'+owner+'"><path class="hx-link'+(i===m.last?' hx-grow':'')+'" d="M'+at(i)+'L'+end+'"/>'+
+       '<ellipse transform="translate('+end+')" rx="1.25" ry="1.43" fill="#fff6bb" stroke="#142656" stroke-width=".44"/></g>');
+     }
      for(const j of [i-7,i%7?i-1:-1,i%7<6?i-6:-1]){
       if(b[j]===owner)links.push('<path class="hx-link t'+owner+([i,j].includes(m.last)?' hx-grow':'')+'" d="M'+at(i)+'L'+at(j)+'"/>');
      }
      tokens.push('<g transform="translate('+at(i)+')"><g class="hx-token t'+owner+(i===m.last?' hx-latest':'')+'">'+
-      '<ellipse cy=".45" rx="3.82" ry="4.58" fill="#101c47"/><ellipse rx="3.57" ry="4.18" fill="var(--tone)"/>'+
-      '<path d="M-2.5-.9Q-2-2.9-.5-2.9" stroke="#fff9" stroke-width=".66"/>'+
+      '<ellipse cy=".45" rx="3.82" ry="4.58" fill="#101c47"/><ellipse rx="3.54" ry="4.12" fill="url(#hx-stone'+owner+')" stroke="#142655" stroke-width=".27"/>'+
+      '<path d="M-2.5-.9Q-2-2.9-.5-2.9" stroke="#fffc" stroke-width=".68"/>'+
       (i===m.last?'<ellipse rx="1.55" ry="1.8" fill="#152653" stroke="white" stroke-width=".46"/>':
        '<path d="'+(owner?'M-1.6 0H1.6':'M0-1.9V1.9')+'" stroke="#1526538f" stroke-width=".87"/>')+'</g></g>');
     }
@@ -579,7 +618,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    }).join('');
    const chain=m.line?'<polyline class="hx-chain" pathLength="1" points="'+m.line.map(at).join(' ')+'"/>':'';
    content='<svg class="hx-board" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
-    '<defs><linearGradient id="hx-paper" x2=".28" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d0e0fc"/></linearGradient></defs>'+
+    '<defs><linearGradient id="hx-paper" x2=".28" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c5dafa"/></linearGradient>'+
+    [['#ffbf95','#ff7559','#cf3d39'],['#9bffe6','#46ddbf','#0b9a91']].map(([light,mid,dark],s)=>
+     '<radialGradient id="hx-stone'+s+'" cx=".4" cy=".29" r=".72"><stop stop-color="'+light+'"/><stop offset=".7" stop-color="'+mid+'"/><stop offset="1" stop-color="'+dark+'"/></radialGradient>').join('')+'</defs>'+
     rails+wells+links.join('')+tokens.join('')+chain+'</svg>'+
     [0,1].map(side=>'<svg class="hx-key t'+side+(axis===side?' hx-turn':'')+'" viewBox="0 0 32 32" aria-hidden="true">'+
       '<path transform="rotate('+(side?90:0)+' 16 16)" d="M16 5V27M10 11 16 5 22 11M10 21 16 27 22 21"/></svg>').join('')+
@@ -638,7 +679,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     const label=spot(i,7)+', '+colors[c]+(free?reach[i]?', можно захватить':'':', '+team(t));
     // Нажатие на доступную клетку активирует ту же кнопку, что и выбор в палитре.
     const active=reach[i]&&!lock,tag=active?'label':'div';
-    const cl=(changed.has(i)?' captured':'')+(active?' fw-front fw-color'+c:'')+(i===42||i===6?' fw-base':'');
+    const join=free?'':(i%7!==6&&b[i+1]===t?' fw-east':'')+(b[i+7]===t?' fw-south':'');
+    const cl=(changed.has(i)?' captured':'')+(active?' fw-front fw-color'+c:'')+(i===42||i===6?' fw-base':'')+join;
     return '<'+tag+' class="paint t'+t+cl+'" '+(active?'for="fw-ink'+c+'"':'role="img"')+' aria-label="'+label+
       '" style="--d:'+Math.min(wave[i],8)+';--paint:'+swatches[c]+'">'+(free?badge(c):owner(t))+'</'+tag+'>';
    });
@@ -661,17 +703,28 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const target=i=>!lock&&selected!==null&&i!==selected&&can(dest(i));
    const draggingAllowed=!lock&&!placing&&!m.capture;
    const trace='<line class="net-drag t'+p+'" visibility="hidden"/>';
+   const vertices=new Set();
    let from=-1;
    if(six){
      const ends=sides[m.last]||[];
-     const triangle=m.line?[...new Set(m.line.flatMap(i=>sides[i]))]:[];
-     const area=triangle.length?'<polygon class="sim-area t'+b[m.last]+'" points="'+triangle.map(i=>pts[i].join(',')).join(' ')+'"/>':'';
-     const orbit='<circle class="sim-orbit" cx="50" cy="50" r="40"/><circle class="sim-orbit inner" cx="50" cy="50" r="31"/>';
+     // Одно ребро может замкнуть сразу несколько треугольников.
+     const finish=new Set(m.line||[]);
+     const area=m.line?range(6).map(i=>{
+       const links=ends.map(a=>side(a,i));
+       if(!links.every(j=>j>=0&&b[j]===b[m.last]))return '';
+       links.forEach(j=>finish.add(j));
+       const triangle=[...ends,i];
+       triangle.forEach(j=>vertices.add(j));
+       return '<polygon class="sim-area t'+b[m.last]+'" points="'+triangle.map(j=>pts[j].join(',')).join(' ')+'"/>';
+     }).join(''):'';
+     const orbit='<circle class="sim-orbit" cx="50" cy="50" r="40"/><circle class="sim-orbit inner" cx="50" cy="50" r="31"/>'+
+       '<g class="sim-glints">'+range(6).map(i=>'<path transform="rotate('+i*60+' 50 50)" d="M70 12l.7 1.8 1.8.7-1.8.7L70 17l-.7-1.8-1.8-.7 1.8-.7ZM76 17h1v1h-1Z"/>').join('')+'</g>';
      const preview=selected===null?'':range(6).filter(target).map(i=>line(pts,selected,i,'sim-possible')).join('');
      // При пересечении линий финальный треугольник должен быть поверх остальных.
-     const connections=range(sides.length).filter(i=>b[i]>=0).sort((a,b)=>Number(!!marked(a))-Number(!!marked(b))).map(i=>{
+     const connections=range(sides.length).filter(i=>b[i]>=0).sort((a,b)=>Number(finish.has(a))-Number(finish.has(b))).map(i=>{
        const [a,c]=sides[i];
-       return line(pts,a,c,'sim-under'+marked(i))+line(pts,a,c,'sim-link t'+b[i]+marked(i)+recent(i));
+       const won=finish.has(i)?' golden':'';
+       return line(pts,a,c,'sim-under'+won)+line(pts,a,c,'sim-link t'+b[i]+won+recent(i));
      }).join('');
      content=svg(orbit+area+preview+connections+trace);
      const count=side=>b.filter(v=>v===side).length;
@@ -687,13 +740,14 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const rows=lines.filter(([a,c,d])=>b[a]>=0&&b[a]===b[c]&&b[c]===b[d]);
      const complete=rows.map(l=>line(pts,l[0],l[2],'mill-row t'+b[l[0]]+(m.capture&&l.includes(m.last)?' mill-made':''))).join('');
      const blades=range(4).map(n=>'<path transform="rotate('+n*90+')" d="M0 0L-1 -8L-5 -6L-2 -2Z"/>').join('');
-     const mill='<g transform="translate(50 50)"><g class="mill-wheel">'+blades+'<circle cx="0" cy="0" r="1.25"/></g></g>';
+     const mill='<g transform="translate(50 50)"><circle class="mill-hub" r="10.8"/><circle class="mill-notches" r="9.5"/><g class="mill-wheel">'+blades+'<circle cx="0" cy="0" r="1.25"/></g></g>';
      content=svg(mill+tracks+complete+trace);
      const reserve=s=>'<span class="mill-stock t'+s+'" aria-label="'+team(s)+', в запасе '+m.reserve[s]+'">'+range(9).map(i=>'<i'+(i<m.reserve[s]?' class="full"':'')+'></i>').join('')+'</span>';
      if(m.reserve.some(Boolean))menu='<div class="mill-stocks">'+reserve(0)+'<b>Запас</b>'+reserve(1)+'</div>';
      if(placing)tip='Поставьте фишку · В запасе '+m.reserve[p];
-     else if(m.capture)tip='Три в ряд! Снимите чужую фишку';
+     else if(m.capture)tip=rows.filter(l=>l.includes(m.last)).length>1?'Две тройки! Снимите одну фишку':'Три в ряд! Снимите чужую фишку';
      else if(selected!==null)tip=m.score[p]===3?'Прыгните на любую свободную точку':'Перейдите на соседнюю точку';
+     else if(m.quiet>=50)tip='Без снятия до ничьей · '+(60-m.quiet);
      else tip=m.score[p]===3?'Доступен прыжок · Выберите фишку':'Выберите фишку в светлом кольце';
      waiting=m.capture?(ctx.training?'Бот снимает фишку':'Соперник снимает фишку'):waitingTurn;
    }
@@ -702,9 +756,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      const state=selected===i?' picked':to?' target':take?' target mill-take':'';
      let label='Точка '+(i+1),style=point(x,y),body='',cl='';
      if(six){
-       cl='big'+(sides[m.last]?.includes(i)?' sim-end':'')+(m.line?.some(j=>sides[j].includes(i))?' sim-loss':'');
+       const connected=selected!==null&&i!==selected&&!to;
+       cl='big'+(sides[m.last]?.includes(i)?' sim-end':'')+(vertices.has(i)?' sim-loss':'')+(connected?' sim-occupied':'');
        body='<span>'+(i+1)+'</span>';
-       label+=to?', соединить с точкой '+(selected+1):selected===i?', снять выбор':enabled?'':', все линии заняты';
+       label+=to?', соединить с точкой '+(selected+1):selected===i?', снять выбор':!enabled?', все линии заняты':connected?', линия занята, выбрать начальной':'';
      }else{
        const movable=draggingAllowed&&enabled,removed=i===m.last&&b[i]===-1;
        cl='mill-hole'+recent(i)+(movable?' mill-free':'')+(removed?' mill-removed':'')+(i===from?' mill-origin':'');
@@ -774,6 +829,10 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const dx=(a,z)=>z%7-a%7,dy=(a,z)=>Math.floor(z/7)-Math.floor(a/7);
    const angle=(a,z)=>Math.atan2(dy(a,z),dx(a,z))*180/Math.PI+90;
    const art=(name,body)=>`<svg class="fm-${name}" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+   const crystal=art('crystal','<path d="M24 7v29M11 14l26 15M11 29l26-15M19 11l5 4 5-4M19 32l5-4 5 4M12 20l6-2-1-6M31 31l-1-6 6-2M12 23l6 2-1 6M31 12l-1 6 6 2" fill="none" stroke="#367ea9" stroke-width="2.4"/>');
+   const fish=art('fish','<g fill="#89f7ff" stroke="none"><path d="M6 25Q18 7 34 22l8-6v17l-8-6Q17 40 6 25Z"/><circle cx="7" cy="12" r="3"/><circle cx="14" cy="6" r="1.7"/></g><circle cx="15" cy="23" r="2" fill="#12588b" stroke="none"/>');
+   const spray=art('spray','<path d="M8 18l-5-7m16 7-3-13m14 14 4-9m4 10 5-3" stroke="#fff" stroke-width="3.5"/>');
+   const corner=dir=>art('corner',`<path transform="rotate(${dir} 24 24)" d="M8 21V8H21M9 35V29M29 9H35" stroke="#91beff" fill="none" stroke-width="3"/>`);
    if(!ice)steps.forEach((v,n)=>{
      const side=n%2,from=ends[side];
      const edge=links.get(from)||{};
@@ -795,7 +854,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
      <path d="M24 3L44 39 24 32 4 39Z" fill="var(--tone)" stroke="#0a102d" stroke-width="3"/>
      <path d="M24 8L9 34 24 28Z" fill="#fff" opacity=".42" stroke="none"/>
      <path d="M24 17L31 29 24 26 17 29Z" fill="#102142" stroke-width="1.3"/>
-     <path d="M18 37l6-2 6 2-6 7Z" fill="#ffeb8c" stroke="none"/>
+     <path d="M11 33l4-7m22 7-4-7" stroke="#fff" stroke-width="2.5"/>
+     <path class="fm-jet" d="M18 37l6-2 6 2-6 9Z" fill="#ffbf3e" stroke="none"/>
+     <path d="M20 36l4-2 4 2-4 6Z" fill="#fff5c9" stroke="none"/>
    </g>`);
    const target=dir=>art('arrow',`<g transform="rotate(${dir} 24 24)">
      <path d="M14 26l10-10 10 10M24 17v16" fill="none" stroke="currentColor" stroke-width="4.3"/>
@@ -803,7 +864,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    function beam(i,edge){
      const point=v=>v==null?'24 24':(24+dx(i,v)*27)+' '+(24+dy(i,v)*27);
      const d='M'+point(edge.from)+' Q24 24 '+point(edge.to);
-     return art('beam',`<path d="${d}" stroke="var(--tone)" opacity=".26" stroke-width="19"/><path d="${d}" stroke="var(--tone)" stroke-width="10"/><path d="${d}" stroke="#fff" opacity=".85" stroke-width="3"/>`);
+     const origin=edge.from==null?'<circle cx="24" cy="24" r="9" stroke="var(--tone)" stroke-width="3.5" fill="#11234a"/><circle cx="24" cy="24" r="4" stroke="none" fill="#fff"/>':'';
+     const pulse=edge.to===last?'<path class="fm-pulse" d="'+d+'" stroke="#fff" stroke-width="5"/>':'';
+     return art('beam',`<path d="${d}" stroke="var(--tone)" opacity=".26" stroke-width="19"/><path d="${d}" stroke="var(--tone)" stroke-width="10"/><path d="${d}" stroke="#fff" opacity=".85" stroke-width="3"/>${origin}${pulse}`);
    }
    table.style.setProperty('--fm-side',p?'#4ef5cf':'#ff846b');
    if(m.remove)table.classList.add('fm-thaw');
@@ -827,7 +890,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        name+=ice?', вода':', след игрока «'+team(side-2)+'»';
        if(ice){
          body=art('water','<path d="M7 25q4-5 8 0t8 0t8 0t8 0M15 33q4-4 8 0t8 0" fill="none" stroke="#c1faff" stroke-width="2.5"/>');
-         if(i===last)cl+=' fm-splash';
+         if(i===last){cl+=' fm-splash';body+=spray}
+         else if((i+m.seed)%5===0)body=fish;
        }
      }else if(enabled){
        cl+=m.remove?' melt':' target';
@@ -835,6 +899,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        if(!m.remove)body=target(angle(start,i));
        else if(i===m.from)body=art('prints','<path d="M12 19q-4 12 4 10t0-13ZM30 25q-5 11 4 9t-1-12Z" fill="#4387a9" stroke="none"/>');
      }
+     if(!body&&ice&&side<0&&(i*13+m.seed+m.round)%7===Math.floor(i/7))body=crystal;
+     if(!body&&!ice&&side<0&&[0,6,48,42].includes(i))body=corner([0,6,48,42].indexOf(i)*90);
      return btn(i,body,enabled,cl,name,style);
    });
    tip=ice?(m.remove?'2 из 2 · Уберите любую свободную льдину':'1 из 2 · Тяните пингвина или жмите стрелку'):
@@ -877,16 +943,18 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    const dest=i=>from!==null&&can(64*from+i);
    const x=i=>i%n,y=i=>Math.floor(i/n);
    const distance=(i,j)=>Math.max(Math.abs(x(i)-x(j)),Math.abs(y(i)-y(j)));
-   const wins=i=>race&&y(i)===5*p;
+   const wins=i=>race&&(y(i)===5*p||b[i]===1-p&&m.score[1-p]===1);
    const art=(cls,body)=>'<svg class="'+cls+'" viewBox="0 0 64 64" aria-hidden="true" stroke="#142451" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg>';
    const colors=['#ff7659','#4de3c0'],shadow=['#c9442e','#168774'];
    const pawn=side=>art('royal st-pawn',
      '<path fill="'+colors[side]+'" d="M25 29Q24 42 13 48V55H51V48Q40 42 39 29Z"/>'+
      '<path fill="'+shadow[side]+'" stroke="none" d="M34 33Q35 44 31 48H49Q39 42 38 33Z"/>'+
      '<path d="M12 48H52Q57 48 57 57H7Q7 48 12 48Z" fill="'+colors[side]+'"/>'+
-     '<path d="M15 52H25M23 43L26 39" stroke="#fff9" stroke-width="2.6"/>'+
+     '<path d="M15 52H25M23 43L26 39" stroke="#fffc" stroke-width="2.6"/>'+
+     '<path d="M30 52H51" stroke="'+shadow[side]+'" stroke-width="2.4"/>'+
      '<circle cx="32" cy="18" r="14" fill="'+colors[side]+'"/>'+
      '<path d="M22 17Q23 10 30 9" stroke="#fffc" fill="none" stroke-width="2.4"/>'+
+     '<path d="M36 28Q44 24 43 15" stroke="'+shadow[side]+'" fill="none" stroke-width="3"/>'+
      '<path d="M26 21L32 15L38 21" transform="rotate('+(side?180:0)+' 32 18)" fill="none"/>'+
      '<rect x="17" y="29" width="30" height="6" rx="3" fill="'+shadow[side]+'"/>');
    const microbe=side=>art('virus st-bug',
@@ -894,7 +962,9 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        '<path d="M32 6V16"/><circle cx="32" cy="6" r="3.1" fill="'+colors[side]+'" stroke-width="2"/></g>').join('')+
      '<circle cx="32" cy="32" r="22.5" fill="'+colors[side]+'"/>'+
      '<path d="M14 37Q37 57 52 28Q54 45 39 52Q23 57 14 37" fill="'+shadow[side]+'" stroke="none"/>'+
-     '<path d="M17 25Q20 18 27 16" stroke="#fff9" fill="none"/>'+
+     '<path d="M17 25Q20 18 27 16" stroke="#fffb" fill="none"/>'+
+     '<path d="M18 36h4m20 0h4" stroke="'+shadow[side]+'" stroke-width="3.5"/>'+
+     '<circle cx="34" cy="15" r="1.8" fill="#fffa" stroke="none"/>'+
      (side?'<path d="M21 32Q24 26 27 32M37 32Q40 26 43 32" fill="none"/>':
        '<circle cx="24" cy="30" r="2"/><circle cx="40" cy="30" r="2"/>')+
      '<path d="M27 37Q32 42 37 37" fill="none" stroke-width="2.5"/>');
@@ -914,7 +984,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
        const y=39-k*6;
        return '<path d="M9 '+y+'v6a23 13 0 0 0 46 0v-6" fill="'+shadow[side]+'" stroke-width="2.4"/>'+
          '<ellipse cx="32" cy="'+y+'" rx="23" ry="15" fill="'+colors[side]+'" stroke-width="2.4"/>';
-     }).join('')+'<path d="M15 '+(cy-3)+'q2-5 9-7" stroke="#fffd" fill="none"/>'+
+     }).join('')+'<ellipse cx="32" cy="'+cy+'" rx="19" ry="11" stroke="'+shadow[discs[h-1]]+'" fill="none" stroke-width="1.4"/>'+
+     '<path d="M15 '+(cy-3)+'q2-5 9-7" stroke="#fffd" fill="none"/>'+
      '<text x="32" y="'+(cy+6)+'" fill="#12204a" text-anchor="middle" stroke="none">'+h+'</text>'+
      (h===5?'<path d="M51 2l3 6 7 1-5 5 1 7-6-3-7 3 1-7-5-5 7-1Z" stroke-width="2" fill="#ffdb4b"/>':''));
    };
@@ -999,7 +1070,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
    };
    if(race){
      tip=from===null?(p?'Мята идёт вниз ↓':'Коралл идёт вверх ↑'):
-       y(from)===(p?4:1)?'Ход на край принесёт победу':b.some((v,i)=>v>=0&&dest(i))?'Рамка — можно взять пешку':'Ходите на жёлтую точку';
+       y(from)===(p?4:1)?'Ход на край принесёт победу':b.some((v,i)=>v>=0&&dest(i))?
+         m.score[1-p]===1?'Возьмите последнюю пешку':'В рамке — цель для взятия':'Ходите на жёлтую точку';
    }else if(tower){
      tip=from===null?'Выберите башню любого цвета':'В кружке — высота после хода';
    }else{

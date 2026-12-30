@@ -37,7 +37,7 @@ m=board({42:0,51:1});assert.deepEqual(m.legal(),[42*64+60]);
 m=board({42:2,51:1});assert.deepEqual(m.legal(),[42*64+60]);move(m,42,60);assert.equal(m.crowned,false);
 m=board({56:2,23:3});for(let j=0;j<2;j++){move(m,56,49);move(m,23,30);move(m,49,56);move(m,30,23)}
 assert.ok(m.finished&&m.winner===null);
-m=board({56:2,7:3});m.quiet=29;move(m,56,49);assert.ok(m.finished&&m.winner===null);
+m=board({56:2,23:3,58:0,12:1});m.quiet=29;move(m,56,49);assert.ok(m.finished&&m.winner===null);
 let seed=9032,total=0;
 for(let k=0;k<120;k++){
  m=new Match('draughts');const peer=new Match('draughts');

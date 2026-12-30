@@ -1,0 +1,186 @@
+/* Обложки и игровая комната */
+#feature .run-hero{box-shadow:0 5px var(--shadow),0 16px 27px -18px #364796a8,inset 0 2px #fff3}
+#feature .banner-stage:before,.poster:after,.tile-card .cover-img:after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+ background:repeating-conic-gradient(from 13deg at 50% 53%,#fff3 0deg 10deg,transparent 11deg 24deg);
+ mask-image:radial-gradient(closest-side,#000 20%,transparent 100%)
+}
+#feature .banner-stage:before{inset:-25%;opacity:.78;transform-origin:50% 53%;animation:burst-in .7s ease-out both}
+@keyframes burst-in{from{opacity:0;transform:scale(.6) rotate(-17deg)}}
+#feature .hero-run{--base:#2e339a;--lit:#6353ed;--orb:#9caaff}
+#feature .hero-draughts{--base:#702457;--lit:#c13d59;--orb:#ffa660}
+#feature .play-hero{border-radius:15px;box-shadow:0 4px #172349,inset 0 3px #fff7}
+#feature .pager button[aria-pressed=true] i{background:#ffde66}
+#feature .banner-copy{align-self:center}
+#shelf .tile-card .cover-img{box-shadow:0 4px var(--shadow),inset 0 3px #ffffff90,0 11px 15px -11px #1f335244}
+#shelf .tile-card .game-cover:active .cover-img{box-shadow:0 1px var(--shadow)}
+#shelf .tile-card .art{filter:drop-shadow(1px 3px 0 #15245120)}
+#shelf .tile-card .cover-img:after{inset:-35%;opacity:.75}
+#shelf .tile-card:nth-child(3n+2) .cover-img:after{background:repeating-radial-gradient(circle,#fff6 0 2px,transparent 3px 14px)}
+#shelf .tile-card:nth-child(3n) .cover-img:after{background:repeating-linear-gradient(-50deg,#fff3 0 8px,transparent 8px 19px)}
+#filters button[aria-pressed=true]{box-shadow:inset 0 2px #ffffff24,0 2px 0 #4f5c8623}
+#filters button{gap:5px}
+#filters button svg{width:15px;height:15px}
+#filters [data-type="Новые"]:before{display:none}
+#filters [data-type="Новые"] svg{color:#f66141;fill:#ffdc6b}
+#filters [data-type="Аркады"] svg{color:inherit;fill:#6282ff38}
+#filters [data-type="Карты"] svg{fill:#ff735933}
+#filters [data-type="Быстрые"] svg{fill:#ffcf56}
+#filters [data-type="Тактика"] svg{fill:#9b76ff55}
+#filters [data-type="На память"] svg{fill:#4de5c550}
+@media(max-width:609px){
+ #filters{column-gap:5px;row-gap:7px;overflow:visible}
+ #filters button{padding-inline:clamp(7px,2.1vw,12px);font-size:clamp(12px,3.35vw,13px);letter-spacing:-.02em}
+}
+@media(max-width:366px){#filters button svg{width:13px;height:13px}#filters button{gap:3px;padding-inline:6px}}
+@media(max-width:329px){#filters button svg{display:none}#filters button{padding-inline:8px}}
+#poster{background:linear-gradient(142deg,#fff3,transparent 53%,#2a44ba14),var(--tile);box-shadow:0 4px var(--shadow),inset 0 3px #fff9,0 16px 20px -17px #213d8466}
+#poster:after{inset:-45%;opacity:.95}
+#poster .art{filter:drop-shadow(1px 5px 0 #192a7430);animation:open-cover .43s cubic-bezier(.15,.83,.3,1.26) backwards}
+@keyframes open-cover{from{opacity:0;transform:translateY(12px) scale(.8) rotate(-6deg)}}
+#home #rules{
+ width:100%;min-height:44px;padding:7px 10px 7px 12px;color:var(--ink);font-size:14px;
+ font-weight:800;line-height:1.3;letter-spacing:-.015em;border:1.5px solid var(--line);border-radius:15px;
+ background:var(--surface);gap:8px;text-align:left;margin:1px 0 0
+}
+#home #rules b{margin-left:auto;color:var(--link);font-size:13px}
+#home #rules svg{color:var(--link);width:18px;height:18px}
+#home #rules svg:last-child{margin-left:-7px}
+#home #rules:active{background:var(--panel)}
+#home #train,#home #single{border-radius:14px}
+@media(max-width:379px){
+ #home #rules{font-size:12px;padding-inline:9px;gap:6px}
+ #home #rules b{font-size:12px}
+ #home #rules svg:last-child{display:none}
+}
+@media(max-height:700px){#home #rules{min-height:38px}}
+#home .switch button{transition:background .18s ease,box-shadow .18s ease,color .18s ease}
+#home .switch [aria-pressed=true] svg{animation:icon-up .26s ease-out}
+@keyframes icon-up{from{transform:translateY(3px) rotate(-10deg)}}
+#intro{max-width:24em}
+#home .choices>.btn.primary{background:linear-gradient(125deg,#5264ff,#3944c9);box-shadow:inset 0 3px #ffffff2b,0 4px var(--shadow)}
+#home .choices>.btn.primary:active{box-shadow:0 1px var(--shadow)}
+#modal:has(.guide){scrollbar-width:thin}
+#modal:has(.guide) .dialogtop{margin-bottom:5px}
+.guide .rule-art{
+ display:grid;grid-template-columns:37% 1fr;height:auto;min-height:98px;gap:6px;
+ color:var(--dark);padding:10px 16px 10px 4px;text-align:left;margin-bottom:18px;
+ background:linear-gradient(135deg,#fff2,#fff6),var(--tile);border-radius:18px
+}
+.guide .rule-art .art{position:relative;max-height:88px;filter:drop-shadow(0 3px #17285325)}
+.guide .rule-art small{display:block;font-weight:800;font-size:12px;margin-bottom:4px}
+.guide .rule-art strong{display:block;font:800 clamp(13px,3.8vw,16px)/1.4 var(--display);letter-spacing:-.035em;text-wrap:balance}
+.guide .objective{display:flex;align-items:center;font-size:16px;line-height:1.4;font-weight:800;gap:11px}
+.guide .objective svg{width:27px;height:27px;stroke:var(--dark);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:var(--gold);flex:none}
+.guide ol{list-style:none;padding:0;counter-reset:rule;margin:14px 0 0}
+.guide li{position:relative;counter-increment:rule;padding:11px 0 11px 34px;border-top:1px solid var(--line);line-height:1.51;text-wrap:pretty}
+.guide li:before{content:counter(rule);position:absolute;left:1px;top:12px;display:grid;place-items:center;width:22px;height:22px;font:800 11px var(--display);border-radius:8px;color:var(--link);background:var(--panel)}
+.guide .replay-note{color:var(--muted);font-size:13px}
+.guide #modes{display:flex;margin:8px auto 0;color:var(--link)}
+/* Подложка и табло остаются неподвижными во время прицеливания. */
+#game:before{
+ background:radial-gradient(ellipse at 38% 26%,color-mix(in srgb,var(--tile) 32%,transparent),transparent 64%),
+ radial-gradient(ellipse at 85% 98%,color-mix(in srgb,var(--tile) 20%,transparent),transparent 54%)
+}
+[data-theme=night] #game:before{opacity:.27}
+#game .score{position:relative;isolation:isolate;gap:6px}
+#game .score:before{content:"";position:absolute;inset:12% 9%;z-index:-1;border-radius:20px;background:#1a2a57}
+#game .score>div:nth-child(2){
+ color:#fff;background:linear-gradient(147deg,#263967,#172754);
+ min-width:clamp(63px,20vw,88px);border:2px solid #142451;box-shadow:0 3px var(--shadow),inset 0 2px #ffffff17;
+ border-radius:15px;padding:2px 5px 4px
+}
+#game .points{gap:6px;line-height:1.14;font-size:clamp(19px,5.75vw,24px)}
+#game .points i{color:#97aaca;font-size:.81em}
+#game #round{font-size:11px;color:#c5d5ff;letter-spacing:.015em}
+#game.reviewing #round{color:#ffe27d}
+#game #px,#game #po{min-width:.84em}
+#game .player{position:relative;background:var(--surface);border:2px solid var(--dark);box-shadow:0 3px var(--shadow),inset 0 2px #ffffff30;color:var(--ink)}
+#game #red{--tint:#ff856a;--wash:#ffe3d9}
+#game #mint{--tint:#42dabc;--wash:#d0fff2}
+#game .player small{font-weight:800}
+#game .player.on{
+ background:linear-gradient(115deg,#fff2,transparent 65%),linear-gradient(175deg,var(--wash),color-mix(in srgb,var(--wash),var(--tint) 48%));
+ color:#142451;border-color:var(--dark);box-shadow:0 3px var(--shadow),inset 0 3px #ffffff94
+}
+#game .player.on:after{
+ content:"";position:absolute;bottom:-6px;left:calc(50% - 5px);height:8px;width:8px;
+ transform:rotate(45deg);background:color-mix(in srgb,var(--wash),var(--tint) 47%);
+ border-right:2px solid var(--dark);border-bottom:2px solid var(--dark);border-radius:0 0 3px 0
+}
+#game .player.on>b{animation:turn-in .21s ease-out}
+#game[data-title=chess] .player.on:after{background:#fff2ba;border-color:#bc7e1d}
+@keyframes turn-in{from{transform:translateY(2px);opacity:.48}}
+#game #turn{gap:8px}
+#game #turn:before,#game #turn:after{content:"";height:3px;width:clamp(20px,7vw,34px);border:0;min-width:0;flex-shrink:1;border-radius:5px;box-shadow:none;background:linear-gradient(90deg,transparent,var(--spot,#a5b4df))}
+#game #turn:after{transform:rotate(180deg)}
+#game.finished #turn:before{display:block}
+#game #turn.done{color:var(--team,var(--ink))}
+#game .gamebar #match-help{background:var(--surface);border-color:var(--line)}
+#game .game-status{font-weight:700}
+@media(min-height:701px) and (min-width:360px){
+ #game .player{min-height:60px;font-size:15px}
+ #game .player small{font-size:12px}
+ #game .score>div:nth-child(2){padding:5px 8px 6px}
+ #game #turn{margin-top:16px}
+}
+@media(max-height:700px){#game .player.on:after{bottom:-5px;height:7px;width:7px}}
+@media(max-height:590px) and (min-aspect-ratio:6/5){
+ #game .score{gap:3px}
+ #game .score>div:nth-child(2){min-width:50px;padding:1px 4px 2px;border-radius:12px}
+ #game .points{font-size:17px;gap:3px}
+ #game #round{font-size:10px}
+ #game .player.on:after{display:none}
+}
+@media(prefers-reduced-motion:reduce){#poster .art,#game .player.on>b,#home .switch [aria-pressed=true] svg{animation:none}}
+
+/* Праздник по центру поля. У всех слоёв выключена обработка касаний. */
+#victory{
+ --a-light:#ffd596;--a-mid:#ff754e;--a-dark:#df3044;
+ position:fixed;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;z-index:25;
+ animation:award-fade 7.2s ease-out both
+}
+#victory.aqua{--a-light:#c2ffdb;--a-mid:#12d4b8;--a-dark:#0879aa}
+#victory *{pointer-events:none}
+#victory .award-light,#victory canvas{position:absolute;inset:0;width:100%;height:100%;
+ mask-image:linear-gradient(to bottom,#000 0,#000 calc(var(--a-end) - 74px),transparent var(--a-end))}
+#victory .award-light{
+ background:radial-gradient(circle at var(--acx) var(--acy),#7041ce 0%,#312995f2 32%,#191550fa 65%,#0d1038f7);
+}
+#victory .award-stage{
+ position:absolute;left:var(--acx);top:var(--acy);width:var(--award-size);
+ transform:translate(-50%,-50%);aspect-ratio:400/416
+}
+#victory .champion{position:relative;display:block;width:100%;height:100%;overflow:visible;
+ filter:drop-shadow(0 6px 0 #17153fb8) drop-shadow(0 12px 17px #15055373);
+ animation:cup-entry .86s .13s cubic-bezier(.15,.83,.3,1) both}
+#victory text{font-family:var(--display);font-weight:800}
+#victory .award-rays,#victory .award-wave{position:absolute;inset:-45%;margin:auto;aspect-ratio:1;border-radius:50%}
+#victory .award-rays{background:repeating-conic-gradient(#fff6af60 0 7deg,transparent 7.5deg 19deg),
+ radial-gradient(closest-side,var(--a-mid) 0%,#9255f89e 46%,transparent);
+ mask-image:radial-gradient(closest-side,black 10%,#0007 48%,transparent 100%);
+ animation:award-spin 14s linear infinite}
+#victory .award-wave{inset:0;border:4px solid #fff9d8;box-shadow:0 0 22px 4px #ffcd67,inset 0 0 14px #ffe994;
+ animation:award-wave 1.65s .22s ease-out 4 both}
+#victory .cup-wings,#victory .cup-banner,#victory .cup-stars,#victory .cup-shimmer use{
+ transform-box:fill-box;transform-origin:center
+}
+#victory .cup-wings{animation:award-pop .54s .75s both}
+#victory .cup-stars{animation:award-pop .66s .8s both}
+#victory .cup-banner{animation:award-pop .58s .54s both}
+#victory .cup-shimmer use{animation:cup-star 1.68s ease-in-out infinite}
+#victory .cup-shimmer use:nth-child(2n){animation-delay:-.71s}
+#victory .cup-shimmer use:nth-child(3){animation-delay:-1.1s}
+#victory .cup-float{animation:award-float 2.45s .96s ease-in-out infinite}
+#victory .cup-shine{animation:award-glint 2.04s .85s ease-in-out infinite}
+#victory.calm,#victory.calm *{animation:none!important}
+#victory.calm .award-wave,#victory.calm canvas{display:none}
+#victory.calm .award-rays{opacity:.42}
+@keyframes cup-entry{0%{opacity:0;transform:translateY(17%) scale(.12) rotate(-27deg)}55%{opacity:1;transform:translateY(-3%) scale(1.11) rotate(6deg)}78%{transform:scale(.97) rotate(-2deg)}100%{transform:none}}
+@keyframes award-pop{0%{opacity:0;transform:scale(.37,.08)}60%{opacity:1;transform:scale(1.12,1.08)}84%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes award-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes cup-star{0%,100%{transform:scale(.1) rotate(-60deg);opacity:.2}50%{transform:scale(1.33) rotate(30deg);opacity:1}}
+@keyframes award-glint{0%,42%{transform:translateX(0)}100%{transform:translateX(500px)}}
+@keyframes award-spin{to{transform:rotate(360deg)}}
+@keyframes award-wave{0%{opacity:0;transform:scale(.26)}24%{opacity:.75}100%{opacity:0;transform:scale(1.84)}}
+@keyframes award-fade{0%,100%{opacity:0}6%,91%{opacity:1}}

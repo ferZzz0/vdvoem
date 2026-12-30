@@ -59,6 +59,7 @@ export function saved(id){
   if(option('autosave')!=='yes'||id==='hockey'||!ids.includes(id))return null;
   try{
     const slot=JSON.parse(read(saveKey(id),'null'));
+    if(id==='fleet'&&slot?.size!==10)return null;
     if(!slot||slot.id!==id||typeof slot.moves!=='string'||slot.moves.length>50000||
        !Number.isInteger(slot.seed)||slot.seed<10||slot.seed>99||
        !Number.isSafeInteger(slot.round)||slot.round<0||!Number.isSafeInteger(slot.at)||
@@ -72,7 +73,8 @@ export const discard=id=>write(saveKey(id),null);
 export function saveLocal(m){
   if(m.finished)return discard(m.id);
   if(!m.seq||option('autosave')!=='yes'||m.id==='hockey'||m.history.length>50000)return false;
-  return write(saveKey(m.id),JSON.stringify({id:m.id,seed:m.seed,round:m.round,wins:m.wins,moves:m.history,at:Date.now()}));
+  const size=m.id==='fleet'?10:undefined;
+  return write(saveKey(m.id),JSON.stringify({id:m.id,size,seed:m.seed,round:m.round,wins:m.wins,moves:m.history,at:Date.now()}));
 }
 // Повторно проверяем каждый ход через те же правила, что и при обычной игре.
 export function restore(id){

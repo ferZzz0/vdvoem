@@ -2,6 +2,8 @@
 // Последовательность предыдущих ходов учитывается и в QR, и при ручном вводе.
 import {renderCode,scanCamera} from './scan.js';
 import {Match} from './board.js';
+// Отдельный идентификатор не даст принять код партии по старым правилам.
+export const revised=new Set(['fleet','chess','draughts']);
 const $=id=>document.getElementById(id);
 export function initPaper(ctx,dialog,draw) {
   let game=ctx.host ? String(ctx.match.seed) : '';
@@ -20,7 +22,8 @@ export function initPaper(ctx,dialog,draw) {
   modal.addEventListener('close',onClose);
   function ticket(id,cell) {
     const move=hiddenPick?pickCode(id,cell):cell+1;
-    const header=`VDM2.${m.id==='run'?'runclassic':m.id==='draughts'?'russian':m.id}.${id}.${m.round}.${m.seq}.${move}.`;
+    const rules=revised.has(m.id)?m.id+'rev':m.id==='run'?'runclassic':m.id;
+    const header=`VDM2.${rules}.${id}.${m.round}.${m.seq}.${move}.`;
     let check=0;
     for(const c of header+m.history) check=(check*31+c.charCodeAt(0))%97;
     const tail=String(check).padStart(2,'0');

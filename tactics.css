@@ -76,11 +76,25 @@
 #board.tk .tk-origin:not(.tk-changed) {--tk-bg:var(--tk-start)}
 #board.tk .tk-target .tk-marker {z-index:3;filter:drop-shadow(0 1.5px #16265336)}
 #board.tk .tk-turf {opacity:.55}
-#board.tk .tk-inlay {opacity:.29}
+#board.tk .tk-inlay {opacity:.6}
+#board.tk .tk-rose {opacity:.18}
+#board.tk .tk-bloom {opacity:.86}
+#board.tk .tk-sparks,#board.tk .tk-imprint {z-index:5;opacity:0}
 #board.tk .tk-diagram {z-index:1}
 #board.tk .tk-route {stroke:var(--tk-line);stroke-width:3;stroke-dasharray:.02 .045;opacity:.72}
 #board.tk .tk-shot {stroke:var(--tk-thread);stroke-width:2.5;stroke-dasharray:.065 .035}
 #board.tk .tk-missile,#board.tk .tk-feather {z-index:6;opacity:0}
+#board.tk-amazons .tk-cell:not(.tk-source,.tk-picked,.tk-last,.tk-origin,.tk-target,.tk-drop,.tk-over) {
+  background-image:
+    linear-gradient(122deg,#fff1,transparent 58%,#4635760a),
+    repeating-linear-gradient(156deg,transparent 0 27%,#8457a507 28% 30%,transparent 31% 55%);
+  box-shadow:inset 1px 2px #ffffff38,inset -1px -2px #4f407617;
+}
+#board.tk-amazons .tk-stone:not(.tk-changed) .tk-icon {transform:scale(.88)}
+#board.tk-amazons .tk-cell.tk-stone:not(.tk-changed) {
+  background-image:radial-gradient(ellipse at 50% 63%,#1d155766,transparent 65%);
+  box-shadow:inset 0 3px 4px #30246238,inset 0 -2px #fff3;
+}
 #board.tk-amazons .tk-changed {box-shadow:inset 0 0 0 2px #a45430}
 #board.tk-amazons .tk-target {box-shadow:inset 0 0 0 2px #66519e33}
 #board.tk-amazons .tk-origin:not(.tk-changed):before {
@@ -98,19 +112,18 @@
   display:grid;place-items:center;pointer-events:none;container-type:inline-size;
 }
 #board.tk-fox .tk-tally b {
-  position:relative;font-size:15px;font-size:18cqw;line-height:1;
-  margin-top:23%;letter-spacing:-.03em;color:#162653;
+  position:relative;font-size:15px;font-size:17cqw;line-height:1;
+  margin-top:21%;letter-spacing:-.04em;color:#162653;
 }
 #board.tk-fox .tk-source:before {width:95%;box-shadow:0 0 0 1.5px #29a284;background:#e8ffca}
 #board.tk-fox .tk-picked,#board.tk-fox .tk-last:not(.tk-changed) {background:#ffe46e;box-shadow:inset 0 0 0 1.5px #ad7713}
 #board.tk-fox .tk-prey {background:#ff9867;box-shadow:inset 0 0 0 2px #bb3d21}
 #board.tk-fox .tk-prey .tk-icon {transform:scale(.85)}
-#board.tk-fox :is(.tk-changed,.tk-origin):not(.tk-target):after {
-  content:"";width:34%;aspect-ratio:1;position:absolute;border-radius:50%;border:2px solid #bc6725;background:#fff2ba;
+#board.tk-fox :is(.tk-changed,.tk-origin):not(.tk-target) {
+  background:radial-gradient(circle,#fff6cb 0 34%,#b28544 35% 38%,transparent 40%);
 }
-#board.tk-fox .tk-changed:not(.tk-target):after {
-  border:0;background:#df6047;border-radius:0;
-  clip-path:polygon(0 20%,20% 0,50% 30%,80% 0,100% 20%,70% 50%,100% 80%,80% 100%,50% 70%,20% 100%,0 80%,30% 50%);
+#board.tk-fox .tk-changed:not(.tk-target) {
+  background:radial-gradient(circle,#ffb78d 0 41%,#ae5027 42% 45%,transparent 46%);
 }
 #arena #board.table.tk-stairs {
   --tk-light:#effedc;--tk-dark:#ceefc2;
@@ -138,6 +151,7 @@
 }
 #board.tk-stairs .tk-height.tk-level-2 {background:#19604f}
 #board.tk-stairs .tk-height.tk-level-3 {background:#ffe370;color:#162653;box-shadow:0 0 0 1.5px #162653}
+#board.tk-stairs .tk-summit {background:radial-gradient(circle,#fff 0%,#fff5b4 35%,#ffd550 84%)}
 #arena #board.table.tk-misere {
   --tk-light:#fff9eb;--tk-stamp:#efb39e;--tk-stamp-line:#a4554f;--tk-latest:#fff3bc;
   padding:clamp(6px,2.4cqw,10px);
@@ -152,15 +166,22 @@
   box-shadow:inset 0 -4px #a9593329,inset 0 2px #fff4,0 1.5px #973e45;
 }
 #board.tk-misere .tk-cell:not(:has(.tk-icon)):before {
-  content:"";width:11%;aspect-ratio:1;border-radius:32%;transform:rotate(45deg);
-  background:var(--tk-stamp);box-shadow:inset 1px 1px #70252930,1px 1px #fffa;
+  content:"";width:15%;aspect-ratio:1;
+  background:var(--tk-stamp);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
+}
+#board.tk-misere .tk-cell:has(.tk-icon):not(.tk-loss,.tk-last) {
+  background-image:radial-gradient(circle,#fff4 25%,transparent 75%),linear-gradient(145deg,#fff1,transparent);
+}
+#board.tk-misere .tk-cell:not(.tk-loss):after {
+  content:"";position:absolute;inset:5% 5% 10%;border-radius:16%;
+  border:1px solid #a34a250f;box-shadow:inset 0 1px #fff2;pointer-events:none;
 }
 #board.tk-misere .tk-preview {opacity:0;transform:scale(.8)}
 #board.tk-misere .tk-cell.tk-loss {--tk-bg:#ffdb73;box-shadow:inset 0 0 0 3px #ce3626}
 #board.tk-misere .tk-cell.tk-last:not(.tk-loss) {--tk-bg:var(--tk-latest);border-color:#182653;box-shadow:inset 0 0 0 3px #f4a733}
 #board.tk-misere .tk-diagram {z-index:4}
 #board.tk-misere .tk-line-shadow {stroke:var(--ink);stroke-width:6}
-#board.tk-misere .tk-line {stroke:#ff5e43;stroke-width:3}
+#board.tk-misere .tk-line {stroke:#fff091;stroke-width:2.6}
 #board.tk .tk-cell:enabled:active:not(.tk-dragging) {filter:brightness(.91)}
 #board.tk-misere .tk-cell:enabled:active .tk-preview {opacity:.5}
 @media(hover:hover) {
@@ -252,7 +273,24 @@
   from {transform:scale(.8)}
   60% {transform:scale(1.13)}
 }
+@keyframes tk-spark {
+  from {opacity:0;transform:scale(.66) rotate(-8deg)}
+  28% {opacity:1}
+  to {opacity:0;transform:scale(1.22) rotate(9deg)}
+}
+@keyframes tk-ring {
+  from {opacity:.85;transform:scale(.55)}
+  to {opacity:0;transform:scale(1.16)}
+}
+@keyframes tk-track {
+  from {opacity:0;transform:translateY(-13%) scale(1.26)}
+  80% {opacity:1;transform:scale(.94)}
+}
 @media(prefers-reduced-motion:no-preference) {
+  html:not(.still) #board.tk-fresh .tk-sparks {animation:tk-spark .4s calc(var(--tk-travel) + .21s) both}
+  html:not(.still) #board.tk-fresh.tk-misere .tk-imprint {animation:tk-ring .33s .11s ease-out both}
+  html:not(.still) #board.tk-fresh.tk-fox .tk-print {animation:tk-track .2s .06s ease-in both}
+  html:not(.still) #board.tk-fresh.tk-fox .tk-caught {animation:tk-track .24s .31s ease-out both}
   html:not(.still) #board.tk-fresh:not(.tk-previewed) .tk-moved:not(.tk-dragging) .tk-icon,
   html:not(.still) #board.tk-preview-step .tk-picked:not(.tk-dragging) .tk-icon {z-index:5;animation:tk-step var(--tk-travel) ease-out}
   html:not(.still) #board.tk-fresh.tk-amazons .tk-changed .tk-icon {animation:tk-rise .21s calc(var(--tk-travel) + .17s) ease-out both}

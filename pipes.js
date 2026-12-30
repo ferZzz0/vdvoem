@@ -27,7 +27,7 @@ function startBoard(m){
   return cells.map(i=>Math.floor(i/n)%2 ? (i%2 ? 0 : 3) : 0);
 }
 export const info={pipes:['Трубопровод','Тактика','3–5 мин',
-  'Замыкайте квадраты из труб и соберите больше капель за 12 ходов.',
+  'Замыкайте квадраты из труб и соберите больше капель. У каждого 12 ходов.',
   'Коснитесь трубы, чтобы повернуть её на четверть оборота по часовой стрелке. Удерживайте трубу, чтобы увидеть результат до хода. Отпустите на ней для поворота или отведите палец в сторону для отмены. Затем ходит соперник.',
   'Каждая синяя капля окружена четырьмя трубами. Соедините их в квадрат, чтобы получить одно очко. Боковые ответвления не мешают. Капля станет вашего цвета и останется у вас, даже если соперник разомкнёт квадрат.',
   'У каждого по 12 ходов. Побеждает тот, у кого больше капель. При равном счёте объявляется ничья.'
@@ -78,7 +78,8 @@ const port=linked=>`<path d="M50 50H${linked?100:91}" stroke="${ink}" stroke-wid
   <path d="M50 50H${linked?100:91}" stroke="${linked?'#47d9f9':'#759dde'}" stroke-width="21"/>
   <path d="M50 44H${linked?100:91}" stroke="#d7faff" stroke-width="4"/>
   <path d="M50 57H${linked?100:91}" stroke="#296bab" stroke-width="5"/>
-  ${linked?'':'<rect x="80" y="33" width="11" height="34" rx="3" fill="#eaf7ff" stroke="#162653" stroke-width="3.6"/>'}`;
+  ${linked?'<g class="pipes-bubble" fill="#f3ffff"><circle cx="80" cy="50" r="3.2"/><circle cx="88" cy="48" r="1.8"/></g>':
+   '<rect x="80" y="33" width="11" height="34" rx="3" fill="#eaf7ff" stroke="#162653" stroke-width="3.6"/><path d="M85 46V61" stroke="#8da7c4" stroke-width="3"/>'}`;
 const ports=[port(false),port(true)];
 const valve=`<circle cx="50" cy="53" r="21" fill="${ink}"/>
   <circle cx="50" cy="50" r="21" stroke="${ink}" stroke-width="4" fill="var(--valve)"/>
@@ -100,6 +101,7 @@ function marker(m,j,fresh){
   const name=who<0?'Свободная капля':who?'Капля мяты':'Капля коралла';
   return `<span class="pipes-drop${who>=0?' pipes-taken':''}${recent?' pipes-new':''}${recent&&fresh?' pipes-pop':''}"
     style="left:${x}%;top:${y}%;--liquid:${who?mint:coral}" role="img" aria-label="${name}, ряд ${1+Math.floor(j/(n-1))}, место ${1+j%(n-1)}">
+    ${recent&&fresh?'<svg class="pipes-circuit" viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="15" stroke="white" stroke-width="4" pathLength="100"/></svg>':''}
     <svg viewBox="-22 -22 44 44" aria-hidden="true">${drop(who<0?'#62c6ff':who?mint:coral,who>=0)}</svg></span>`;
 }
 export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
@@ -122,6 +124,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     clearTimeout(press.timer);
     if(press.preview){
       press.cell.classList.remove('pipes-preview');
+      table.classList.remove('pipes-looking');
       for(const [el,svg] of press.original)el.innerHTML=svg;
       table.querySelector('.pipes-ready')?.classList.remove('pipes-ready');
       hint.textContent=press.message;
@@ -140,7 +143,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
         if(!cell.isConnected||ctx.closed||ctx.stale)return;
         const after=m.board.slice();after[i]=(after[i]+1)%4;
         const j=corners.findIndex((a,k)=>m.drops[k]<0&&closed(after,a));
-        press.preview=true;cell.classList.add('pipes-preview');
+        press.preview=true;cell.classList.add('pipes-preview');table.classList.add('pipes-looking');
         // У соседей также меняется стык. До подтверждения сохраняем прежний вид.
         press.original=[];
         for(const k of cells){

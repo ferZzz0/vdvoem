@@ -21,6 +21,10 @@
   overflow:hidden;
 }
 #board.golf .gf-flag {transform-origin:180px 76px}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) #board.golf .gf-guide{animation:gf-aim-flow 1s linear 2}
+  @keyframes gf-aim-flow{to{stroke-dashoffset:-20}}
+}
 #game[data-title=golf] #move-info {font-size:clamp(11px,3.55vw,14px)}
 #game[data-title=golf] #board:has(.gf-aim:empty){cursor:default}
 #actions .gf-controls {

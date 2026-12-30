@@ -2,18 +2,19 @@
 // Выбор фигуры и примерка хода остаются на устройстве до последнего касания.
 export const info={
   amazons:['Амазонки','Тактика','5–9 мин','Заприте обеих амазонок соперника.',
-    'У каждого две амазонки. Перетащите свою или коснитесь её и выберите клетку. Ходите по прямой или диагонали на любое расстояние. Из новой точки выпустите стрелу по тем же правилам. Можно попасть и в клетку, которую вы только что покинули.',
-    'Стрела навсегда закрывает клетку. Ни фигуры, ни стрелы не проходят сквозь препятствия. Коснитесь выбранной фигуры ещё раз, чтобы изменить решение. Счётчик показывает число возможных перемещений. Кто остался без ходов, проиграл.'],
+    'В короткой версии на поле 6×6 у каждого по две амазонки. Перетащите одну из них или коснитесь её и выберите клетку. Пройдите по прямой или диагонали на любое расстояние. Перепрыгивать через фигуры и преграды нельзя.',
+    'Из новой клетки обязательно выпустите стрелу. Она летит по тем же правилам. Можно выстрелить в освободившуюся клетку или через неё. В месте попадания навсегда остаётся камень.',
+    'До выстрела нажмите «Назад», чтобы изменить шаг. Счётчик показывает число доступных перемещений обеих фигур. Если в начале хода вам некуда идти, побеждает соперник.'],
   fox:['Лиса и гуси','Тактика','5–10 мин','Поймайте девять гусей или окружите лису.',
-    'Коралл играет за лису и начинает. Мята управляет стаей из 13 гусей. Все ходят по линии на соседнюю свободную точку в любом направлении. Гуся перед ходом нужно выбрать.',
+    'В этой версии на поле 13 гусей и лиса. Коралл играет за лису и начинает из центра. Мята управляет гусями. Все ходят по линии на соседнюю свободную точку в любом направлении. Гуси не прыгают.',
     'Лиса обязана перепрыгнуть через гуся на свободную точку по прямой, если может. Коснитесь стрелки или перетащите лису на неё. Продолжайте прыгать, пока есть такая возможность. Счётчик с пером показывает, сколько гусей поймано.',
     'Лиса выигрывает, когда остаются четыре гуся. Гуси побеждают, если лиса не может ни шагнуть, ни прыгнуть. При третьем появлении одной и той же позиции с той же очередью хода объявляется ничья.'],
   misere:['Крестики наоборот','Быстрые','1–2 мин','Избегайте трёх своих знаков в ряд.',
     'Коралл ставит крестики и ходит первым. Мята ставит нолики. По очереди выбирайте пустые клетки на поле 4×4. До отпускания пальца можно сдвинуть знак на другую пустую клетку.',
     'Кто поставит хотя бы три своих знака подряд по горизонтали, вертикали или диагонали, тот проиграет. Если поле заполнено и троек нет, объявляется ничья.'],
   stairs:['Ступени','Тактика','6–12 мин','Первым поднимитесь на третий этаж.',
-    'Перетащите одного из своих двух строителей или выберите его и коснитесь соседней свободной клетки. Можно ходить по диагонали. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любую глубину.',
-    'Затем добавьте этаж в любой свободной клетке рядом с этим строителем. Можно строить и там, откуда ушли. Четвёртая постройка ставит синий купол и навсегда закрывает клетку. До постройки повторное касание строителя отменяет шаг.',
+    'На поле 5×5 у каждого по два строителя. Их начальные позиции заданы. Перетащите строителя или выберите его и коснитесь соседней свободной клетки. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любое число этажей.',
+    'Теперь добавьте этаж рядом с тем же строителем. Можно строить и там, откуда ушли. Шагать и строить разрешено по диагонали. Над третьим этажом ставится синий купол, который навсегда закрывает клетку. До постройки повторное касание строителя отменяет шаг.',
     'Звёздочка отмечает шаг на третий этаж. Он сразу приносит победу. Если у соперника нет доступного шага, вы тоже выигрываете. Счётчик рядом с именем показывает высоту того из ваших строителей, кто стоит выше.']
 };
 export const statNames={amazons:'Ходов',stairs:'Этаж'};
@@ -171,25 +172,30 @@ const path=(d,c='none',s=ink,w=3)=>'<path d="'+d+'" fill="'+c+'" stroke="'+s+'" 
 const dot=(x,y,r,c,s=ink,w=3)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>';
 const put=(x,y,obj,size=1,angle=0)=>'<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+size+')">'+obj+'</g>';
 const star=path('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',gold,ink,2);
+const reflection=path('M-16-7Q-12-17-2-18','none','#fff9',2.2)+dot(3,-18,1.2,milk,'none');
 const eyes=dot(-7,1,2.4,ink,'none')+dot(7,1,2.4,ink,'none');
 const shine=path('M-14-10Q-12-15-6-16','none','#fffc',3);
-const foxHead=path('M-21 1L-24-25-10-15Q0-19 10-15L24-25 21 1 27 9Q13 23 0 24Q-13 23-27 9Z',teams[0])+
+const foxHead=path('M-21 1L-24-25-10-15Q0-19 10-15L24-25 21 1 27 9Q13 23 0 24Q-13 23-27 9Z','#ff8146')+
+  path('M-20 1L-22-21-10-13Q0-16 10-13L21-21 17-11Q0-15-20 1','#ffb96a','none')+
   path('M-23 9Q-11 0 0 14Q11 0 23 9Q0 34-23 9',milk,'none')+
   path('M-19-15L-12-10-18-6ZM19-15L12-10 18-6Z','#a5382c','none')+put(0,0,eyes,1.35)+path('M-4 12Q0 10 4 12L0 16Z',ink)+
   path('M-6-10L-2-5 0-10 2-5 6-10','none','#ffb77a',2.5)+
   path('M-17 10L-12 9M12 9L17 10','none','#ffb294',3)+path('M-5 18Q0 21 5 18','none',ink,1.6);
-const goose=dot(0,1,25,teams[1])+path('M-2 22Q-21 24-19 5L-9 10V-6Q-8-22 6-20Q19-18 17-5L12 2V11Q11 21-2 22',milk)+
+const goose=dot(0,1,25,teams[1])+put(0,-1,reflection,1.07)+path('M-2 22Q-21 24-19 5L-9 10V-6Q-8-22 6-20Q19-18 17-5L12 2V11Q11 21-2 22',milk)+
+  path('M-14 15Q-2 24 10 8V13Q4 27-14 15','#c1dcf0','none')+
   path('M11-7L24-2 12 1Q7-2 11-7',gold,ink,2)+dot(5,-9,2,ink,'none')+path('M-11 10Q-7 16 0 12','none','#7495ba',2)+
   path('M-9-1Q1 2 13-1V5Q1 8-9 5Z',teams[1],ink,1.8)+path('M-14-16L-18-11','none','#fff9',3)+dot(1,-5,2,'#ffb3a1','none');
 const arrow=path('M-20 21L15-14','none',ink,5)+path('M-20 21L15-14','none',gold,2)+path('M7-5V-16L20-28V-18L29-17 16-5Z',teams[0],ink,2.5)+path('M-26 26L-19 7-14 15-6 19Z',milk);
 const emblem=c=>c===teams[0]?path('M0-5L5 0 0 5-5 0Z',milk,ink,1.8):dot(0,0,4,milk,ink,1.8);
 const queen=c=>path('M-16-9Q-24-28 1-27Q23-27 27-9Q12-16 7-5Z',c)+
+  path('M1-24Q13-24 20-16L13-17Q9-22 1-24','#fff8','none')+
   path('M-18 12Q-26-16-1-17Q19-16 19 3L15 15 22 21Q8 30-22 23Z',c)+
   path('M-24-6L-14-2-11-12 0-4 10-12 14-1 23-6 18 5H-19Z',gold,ink,2.5)+
   path('M-14 6H14Q13 21 0 21Q-13 20-14 6',ink)+put(0,10,dot(-6,1,2,milk,'none')+dot(6,1,2,milk,'none'))+
   path('M-13-19Q-8-24 0-23','none','#fffc',3)+
   path('M-17 16Q-2 24 16 15L19 20Q5 24-19 21Z','#11255a3b','none')+
-  path('M-20-2L-15 2M17-2L14 2','none','#fff9',2)+emblem(c);
+  path('M-20-2L-15 2M17-2L14 2','none','#fff9',2)+
+  path('M-19 19Q-1 27 18 18','none',gold,2.4)+emblem(c);
 const builder=c=>path('M-17 24Q-17 6 0 6Q17 6 17 24Q0 29-17 24Z',c)+dot(0,1,17,milk)+put(0,4,eyes)+
   path('M-19-5Q-16-25 0-23Q17-24 19-5Q29-1 18 1H-18Q-28-1-19-5',c)+
   path('M-5-10L-6-23Q0-28 6-23L5-10',c)+path('M-11-15L-13-11','none',milk,3)+put(0,-7,emblem(c))+
@@ -203,13 +209,17 @@ const marks=[
     shine+dot(-1,-18,1.5,milk,'none')+path('M6 17Q13 15 16 8','none','#10ad98',2.5)
 ];
 const cupola=path('M-17 6Q-15-12 0-12Q16-12 17 6Q0 14-17 6Z','#526bec',ink,2.4)+
-  path('M-10-1Q-8-5-4-6','none',milk,2.5)+path('M1 7Q13 6 13 3','none','#3040b1',2.5)+dot(0,-13,3.8,gold,ink,1.8);
+  path('M0-10Q-6-4-6 7H-14Q-14-6 0-10','#82cfff','none')+
+  path('M0-10Q10-6 14 4L6 7Q6-2 0-10','#2e419f','none')+
+  path('M-10-1Q-8-5-4-6','none',milk,2.5)+path('M-15 6Q0 11 15 6','none',gold,2.5)+dot(0,-13,3.8,gold,ink,1.8);
+const pennant=path('M-14-13V-29','none',ink,2.6)+path('M-13-29Q-6-32 1-27L-4-24 0-20Q-6-23-13-20Z',gold,ink,1.7);
 const tower=h=>cells(Math.min(h,3)).map(k=>'<g>'+put(0,14-k*11,
   path('M-24-10H24V8L17 12H-17L-24 8Z',['#b9d1ff','#92e9dd','#ffd552'][k],ink,2.2)+
   path('M-24-10L-17-15H17L24-10 18-4H-18Z',k===2?'#fff5b4':milk,ink,2)+
   path('M-18-3V10L-23 7V-7M18-3V10L23 7V-7','#1a428542','none')+
-  path('M-5 11V5Q0-3 5 5V11Z',k===0?ink:'#5c7ac0',ink,1.5)+
-  path('M-12 2V5M12 2V5','none',ink,2),1-k*.09)+'</g>').join('')+
+  path('M-17-2H17','none','#fff9',1.8)+
+  path('M-5 11V5Q0-3 5 5V11Z',k===0?ink:'#54749d',ink,1.5)+
+  path('M-12 2V5M12 2V5','none',ink,2),1-k*.09)+(h===3&&k===2?pennant:'')+'</g>').join('')+
   (h===4?'<g>'+put(0,-14,cupola)+'</g>':'');
 export const colors={amazons:'#d0baff',fox:'#bcf0b1',misere:'#ffbfa2',stairs:'#a5e5ff'};
 export const covers={
@@ -226,13 +236,16 @@ function meadow(){
   const sprig=path('M0 10Q-34 7-30-13Q-7-15 0 10Q4-17 27-22Q34 5 0 10','#65ba78','#397058',2)+
     cells(5).map(k=>put(0,-8,dot(0,-9,7,milk,'none'),1,k*72)).join('')+dot(0,-8,6,gold,'none');
   const grass=path('M-10 2L-15-6M-3 0L-4-10M4 3L12-5','none','#578753',3);
+  const berries=path('M0 0Q0-15 12-14Q11-4 0 0','#478963','#2d6542',1.5)+
+    [-1,1].map(s=>dot(s*5,1,5.7,'#ff9170','#78454c',1.6)+dot(s*5-1.6,-.7,1.3,milk,'none')).join('');
   const clearing='M130 32Q130 8 155 8H293Q318 8 318 32V130H416Q440 130 440 155V293Q440 318 416 318H318V416Q318 440 293 440H155Q130 440 130 416V318H32Q8 318 8 293V155Q8 130 32 130H130Z';
   return '<svg class="tk-field" viewBox="0 0 448 448" aria-hidden="true">'+
     [[53,66,-16,1.2],[86,100,14,.68],[66,398,16,1.32],[393,377,-18,1.12],[350,411,15,.55]].map(([x,y,a,s])=>put(x,y,sprig,s,a)).join('')+
-    [[94,39],[37,353],[101,373],[406,417],[348,350],[32,99]].map(([x,y])=>put(x,y,grass,.83)).join('')+
+    [[94,39],[37,353],[101,373],[406,417],[348,350],[32,99]].map(([x,y],i)=>put(x,y,i%2?grass:berries,.87,i*75)).join('')+
     put(0,4,path(clearing,'#618959','#496a48',3))+path(clearing,'#ffe9b5','#537951',3)+
     put(9,8,path(clearing,'#fff0c8','#f6d591',2),.96)+
-    path(links,'none','#b28958',3)+nodes.map(i=>dot(...xy(i),7,milk,'#71593e',3)).join('')+'</svg>';
+    path(links,'none','#b28958',3)+
+    nodes.map(i=>put(...xy(i),dot(0,1.8,7,'#967f52','#71593e',2)+dot(0,0,7,i===24?'#ffd874':milk,'#71593e',2.7))).join('')+'</svg>';
 }
 const field=meadow();
 const svg=(body,cl='tk-icon')=>'<svg aria-hidden="true" class="'+cl+'" viewBox="-32 -32 64 64">'+body+'</svg>';
@@ -240,15 +253,25 @@ const feather=path('M-6 14Q-20-4 0-18Q16-30 20-20L13-6H6L11-3Q9 11-6 14Z',milk,i
   path('M-15 23L8-10','none',ink,2.7);
 function foxScore(m){
   const caught=13-m.geese;
+  const rungs=cells(9).map(i=>put(0,0,path('M-6.7-23Q0-25 6.7-23','none',i<caught?gold:'#8ca478',3.3),1,40*i+20)).join('');
   return '<div class="tk-tally" role="img" aria-label="Поймано '+caught+' из 9">'+
-    svg(dot(0,0,26,'#496348',ink,1.6)+dot(0,0,23,'#fefad6','#9bcd76',2.4)+
-      '<circle cx="0" cy="0" r="23" transform="rotate(-90)" pathLength="9" stroke="'+gold+'" stroke-dasharray="'+caught+' 9" stroke-width="4"/>'+
-      put(0,-11,feather,.48),'tk-counter')+'<b>'+caught+' / 9</b></div>';
+    svg(dot(0,1,27,'#496348',ink,1.6)+dot(0,0,27,'#3f633e',ink,1.6)+rungs+
+      dot(0,0,20,'#fff7d4','#315d42',1.5)+put(0,-9,feather,.42),'tk-counter')+'<b>'+caught+' / 9</b></div>';
 }
-const barrier=path('M-26 14L-22 2-10-10 6-14 19-4 26 15 13 23H-14Z','#7e8abc')+
-  path('M-20 1L-8-8 5-12 0-2-9 3Z','#cedfff','none')+
-  path('M8-11L7 1-3 12-6 21H13L24 15 18-3Z','#596394','none')+
-  path('M-19 6L-14 11M-2 7L4 2M8 16L13 11','none','#28375e',2.3)+put(6,-6,arrow,.72);
+const barrier=path('M-25 10L-21-6-10-17 7-20 19-11 25 10 13 20H-14Z','#8587b7')+
+  path('M-20-5L-9-15 6-18 2-7-10-2Z','#d4e4ff','none')+
+  path('M8-17L17-10 22 8 12 18-6 18-2 8 8 0Z','#565784','none')+
+  path('M-20 11L-8 13-2 2 8 0M-8 13L-11 18M-14-3L0-7 6-15','none','#30366b',2)+
+  path('M-12-9L-8-13-4-14','none',milk,2.6);
+// Наконечник остаётся в точке попадания. У старых преград виден только
+// камень, чтобы после нескольких ходов легко найти последнюю стрелу.
+function struck(from,to){
+  const heading=angle(from,to,6),rad=heading*Math.PI/180;
+  return barrier+put(-10*Math.cos(rad),-10*Math.sin(rad),arrow,.68,heading-135);
+}
+const tracks=path('M-6 2Q0-8 6 2Q13 11 0 8Q-12 11-6 2','#9d5a31','none')+
+  [[-10,-3],[-4,-9],[4,-9],[10,-3]].map(([x,y])=>dot(x,y,3,'#9d5a31','none')).join('');
+const stepPrint=path('M0 9L-13-5-4-2 0-13 4-2 13-5Z','#268565','none');
 const tokens={fox:[foxHead,goose],misere:marks,amazons:[...teams.map(queen),barrier],stairs:teams.map(builder)};
 const names={fox:['лиса','гусь'],misere:['крестик','нолик'],amazons:['коралловая амазонка','мятная амазонка','преграда'],stairs:['коралловый строитель','мятный строитель']};
 const icons={
@@ -286,11 +309,18 @@ function diagram(m,n,a,to){
   return s?'<svg class="tk-diagram" viewBox="0 0 '+n*64+' '+n*64+'" aria-hidden="true">'+s+'</svg>':'';
 }
 const meadowPatch=path('M-21 21L-24 16M-17 19V14M-13 21L-10 17','none','#458857',2.1)+dot(20,-19,1.6,'#72ad68','none');
+const bloom=path('M0 5Q-11 5-10-2Q-4-3 0 5Q5-3 10-2Q10 5 0 5','#4ea66a','#277440',1)+
+  cells(5).map(k=>put(0,-3,dot(0,-4,3.8,milk,'none'),1,k*72)).join('')+dot(0,-3,3.6,'#ffaa30','none');
+const capital=path('M-26-6V-26H-6M-21-9V-21H-9V-14H-15','none','#6353a3',2.6)+
+  path('M-6-21L-2-26 2-21-2-16Z','#cd9627','none')+path('M-21-6L-26-2-21 2-16-2Z','#cd9627','none');
+const rose=cells(4).map(i=>put(0,0,path('M0-1Q-9-8 0-19Q9-8 0-1','#7860a9','none'),1,i*90)).join('')+
+  dot(0,0,4,'#ffe273','#7860a9',1.8);
 function ground(id,i){
+  if(id==='stairs'&&[2,10,14,22].includes(i))return svg(put(17,-16,bloom,.9,18),'tk-bloom');
   if(id==='stairs'&&i%3!==0)return svg(put(0,0,meadowPatch,1,[0,90,180,270][i%4]),'tk-turf');
-  if(id==='amazons'&&[0,5,30,35].includes(i)){
-    const key=path('M-23-9V-23H-9M-19-13L-13-19-7-13-13-7Z','none','#6353a3',2);
-    return svg(put(0,0,key,1,i===0?0:i===5?90:i===30?270:180),'tk-inlay');
+  if(id==='amazons'){
+    if([0,5,30,35].includes(i))return svg(put(0,0,capital,1,i===0?0:i===5?90:i===30?270:180),'tk-inlay');
+    if([14,15,20,21].includes(i))return svg(put(0,0,rose,.72,45),'tk-rose');
   }
   return '';
 }
@@ -350,7 +380,15 @@ function dragging(table,ctx,m,hint,sources,valid,aim){
   };
   const index=(e,r)=>{
     const x=Math.floor(n*(e.clientX-r.left)/r.width),y=Math.floor(n*(e.clientY-r.top)/r.height);
-    return x>=0&&y>=0&&x<n&&y<n?x+y*n:-1;
+    if(x<0||y<0||x>=n||y>=n)return -1;
+    const i=x+y*n;
+    // У плиток с зазорами доли ширины поля не совпадают с их границами.
+    // В просвете отпускание отменяет действие, как и обычное касание.
+    if(stamp||m.id==='stairs'){
+      const bounds=table.querySelector('[data-play="'+i+'"]').getBoundingClientRect();
+      if(e.clientX<bounds.left||e.clientX>=bounds.right||e.clientY<bounds.top||e.clientY>=bounds.bottom)return -1;
+    }
+    return i;
   };
   table.onpointerdown=e=>{
     if(!sources.size||!valid()||!e.isPrimary||e.button!==0)return;
@@ -359,9 +397,6 @@ function dragging(table,ctx,m,hint,sources,valid,aim){
     const start=index(e,rect);
     if(!sources.has(start))return;
     const cell=table.querySelector('[data-play="'+start+'"]');
-    // Зазор между кнопками не должен выбирать соседнюю клетку.
-    const bounds=cell.getBoundingClientRect();
-    if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)return;
     drag={rect,start,cell,pointer:e.pointerId,x:e.clientX,y:e.clientY,targets:sources.get(start)};
   };
   table.onpointermove=e=>{
@@ -478,12 +513,22 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
       label+=h===4?', купол':', этаж '+h;
     }
     if(who>=0){
-      let icon=tokens[id][who];
+      let icon=id==='amazons'&&who===2&&change?struck(m.last,i):tokens[id][who];
+      if(id==='amazons'&&who===2)cl.push('tk-stone');
       if(id==='fox'&&who===1&&i%7>3)icon='<g transform="scale(-1 1)">'+icon+'</g>';
       if(h)icon=put(-5,-9,icon,.79);
       body+=svg(icon);
       label+=', '+names[id][who];
     }
+    if(id==='fox'&&m.from===i&&!target&&who===-1){
+      body+=svg(put(0,0,b[m.last]===0?tracks:stepPrint,1,angle(i,m.last,7)+90),'tk-print');
+      label+=', отсюда ходил'+(b[m.last]===0?'а лиса':' гусь');
+    }
+    if(id==='fox'&&change&&!target){
+      body+=svg(put(0,0,feather,.62,-12),'tk-caught');
+      label+=', здесь пойман гусь';
+    }
+    if(id==='misere'&&last)body+=svg(dot(0,0,25,'none',teams[who],2.2),'tk-imprint');
     if(h&&h<4)body+='<b class="tk-height tk-level-'+h+'">'+h+'</b>';
     if(selected){
       cl.push('tk-picked');
@@ -497,11 +542,15 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     }else if(can&&who>=0)cl.push('tk-source');
     if(jump&&who===1&&targets.has(2*i-a))cl.push('tk-prey');
     if(last||change)cl.push('tk-last');
+    if(change&&(id==='stairs'||id==='amazons')){
+      const burst=put(-21,-13,star,.7)+put(22,-6,star,.62)+put(15,18,star,.46);
+      body+=svg(burst,'tk-sparks');
+    }
     if(last)cl.push('tk-moved');
     if(change)cl.push('tk-changed');
     if(i===(to===null?m.from:a))cl.push('tk-origin');
     if(m.line?.includes(i))cl.push('tk-loss');
-    if(m.finished&&id==='stairs'&&last&&h===3)cl.push('tk-picked');
+    if(m.finished&&id==='stairs'&&last&&h===3)cl.push('tk-picked','tk-summit');
     let style='';
     if(last&&m.from>=0)style=delta(m.from,i,n,'d');
     if(i===to)style=delta(a,i,n,'d');

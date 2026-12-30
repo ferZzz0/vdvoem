@@ -15,61 +15,39 @@ function links(n,near){
  return cells.map(i=>cells.filter(j=>near(i%n-j%n,Math.floor(i/n)-Math.floor(j/n))));
 }
 const square=(x,y)=>Math.abs(x)+Math.abs(y)===1;
-const sea=links(6,square),coast=links(7,square);
+const sea=links(10,square),coast=links(7,square);
 const islands=links(5,(x,y)=>(!x||!y)&&x+y!==0&&Math.abs(x+y)<=2);
 const hexes=links(7,(x,y)=>square(x,y)||x===-y&&Math.abs(x)===1);
 
-// Морской бой. Корабли могут соприкасаться, поэтому соседство не исключает клетку.
-const positions=[2,3].map(n=>range(36).flatMap(i=>[1,6].flatMap(d=>{
- if((d===1?i%6:Math.floor(i/6))+n>6)return [];
- return [range(n).map(k=>i+d*k)];
+// Морской бой. Проверяем каждое возможное положение корабля по открытым выстрелам.
+const positions=[2,3,4].map(n=>range(100).flatMap(i=>[1,10].flatMap(d=>{
+ if((d===1?i%10:Math.floor(i/10))+n>10)return [];
+ const line=range(n).map(k=>i+d*k);
+ const ends=[...new Set(line.flatMap(j=>sea[j]))].filter(j=>!line.includes(j));
+ return [{line,ends}];
 })));
 function fleet(m,legal,hard,brain){
  const p=m.turn,shots=m.shots[p],sunk=m.sunk[p];
  const hit=i=>shots[i]===1&&!sunk.includes(i);
- if(!hard){
-  const nearby=legal.filter(i=>sea[i].some(hit));
-  return pick(nearby.length&&Math.random()<.78?nearby:legal);
- }
+ const nearby=legal.filter(i=>sea[i].some(hit));
+ if(!hard)return pick(nearby.length&&Math.random()<.78?nearby:legal);
  const sizes=m.fleetLog[p].filter(s=>!s.wreck.length&&s.size>1).map(s=>s.size);
  if(!sizes.length)return pick(legal);
- const wounded=shots.filter((_,i)=>hit(i)).length;
- const heat=new Float64Array(36);
- const options=positions.map(list=>list.filter(s=>!s.some(i=>shots[i]===0||sunk.includes(i))&&!s.every(hit)));
- if(!wounded){
-  // В режиме поиска учитываем, сколько ещё возможных кораблей накрывают клетку.
-  brain.parity??=Math.random()<.5?0:1;
-  for(const size of sizes){
-   const opts=options[size-2];
-   for(const line of opts)for(const i of line)heat[i]+=1/opts.length;
+ const heat=new Float64Array(100),open=new Uint8Array(100);
+ for(const i of legal)open[i]=1;
+ for(const n of sizes){
+  for(const {line,ends} of positions[n-2]){
+   if(!line.every(i=>open[i]||hit(i)))continue;
+   // Корабли не соприкасаются. Все соседние ранения обязаны входить в эту линию.
+   if(nearby.length&&ends.some(hit))continue;
+   const hits=line.reduce((a,i)=>a+Number(!open[i]),0);
+   if(nearby.length&&!hits)continue;
+   for(const i of line)if(open[i])heat[i]+=hits?hits*hits:1;
   }
-  return best(legal,i=>heat[i]*((i%6+Math.floor(i/6))%2===brain.parity ? 1.15 : 1));
  }
- // Совместимые размещения должны закрыть все раненые палубы одновременно.
- // Однопалубные никогда не бывают ранены. Их неизвестные позиции равновероятны.
- const used=new Uint8Array(36);
- const candidates=options.map(lines=>lines.map((line,k)=>({line,k,hits:line.filter(hit).length})));
- // Для последнего корабля заранее отбираем размещения по числу оставшихся ранений.
- const last=candidates[sizes.at(-1)-2];
- const closing=range(wounded+1).map(n=>last.filter(s=>s.hits===n));
- function count(depth,missing,first){
-  if(depth===sizes.length)return missing===0?1:0;
-  const lines=depth===sizes.length-1?closing[missing]:candidates[sizes[depth]-2];
-  let total=0;
-  for(const {line,k,hits} of lines){
-   if(k<first||used[line[0]]||used[line[1]]||line.length===3&&used[line[2]])continue;
-   for(const i of line)used[i]=1;
-   const ways=count(depth+1,missing-hits,sizes[depth]===sizes[depth+1]?k+1:0);
-   total+=ways;
-   for(const i of line){
-    used[i]=0;
-    if(shots[i]<0)heat[i]+=ways*(hits?5+hits:1);
-   }
-  }
-  return total;
- }
- count(0,wounded,0);
- return best(legal,i=>heat[i]);
+ if(nearby.length)return best(nearby,i=>heat[i]);
+ brain.parity??=Math.random()<.5?0:1;
+ return best(legal,i=>heat[i]*((i%10+Math.floor(i/10))%2===brain.parity ? 1.15 : 1));
 }
 
 // Остров сокровищ. Ищем разницу в монетах с учётом пропусков и ловушек.

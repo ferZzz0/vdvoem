@@ -28,6 +28,35 @@ function again(m){
 }
 const value=a=>a.reduce((total,t,k)=>total+t*3**k,0);
 const code=a=>a[0]*25+a[1]*5+a[2];
+// Все 60 возможных кодов против всех 60 первых попыток. Отдельно
+// сверяем пересечение множеств и количество совпавших позиций.
+{
+  const combinations=new Match('code',10).legal();
+  const digits=n=>[Math.floor(n/25),Math.floor(n/5)%5,n%5];
+  for(const secret of combinations)for(const guess of combinations){
+    const m=new Match('code',10);
+    m.secret=digits(secret);
+    step(m,guess);
+    const row=m.log[0],all=6-new Set([...m.secret,...digits(guess)]).size;
+    assert.equal(row.right+row.off,all);
+    assert.equal(row.right,digits(guess).filter((v,k)=>m.secret[k]===v).length);
+    assert.equal(m.finished,secret===guess);
+  }
+}
+// Убираем две центральные колонки. Одинаковые крайние фрукты
+// должны образовать новую группу. Её сбор даёт ничью на пустой доске.
+{
+  const m=new Match('garden',39);
+  m.board.fill(-1);m.groups.fill(null);
+  m.board.splice(30,4,0,1,1,0);
+  m.groups[30]=[30];m.groups[31]=m.groups[32]=[31,32];m.groups[33]=[33];
+  step(m,32);
+  assert.deepEqual(m.legal(),[30,31]);
+  assert.equal(m.origin[31],33);
+  step(m,30);
+  assert(m.finished&&m.winner===null&&m.board.every(k=>k===-1));
+  assert.deepEqual(m.score,[4,4]);
+}
 let n=0,steps=0;
 for(const id of games)for(let seed=0;seed<128;seed++){
   const m=new Match(id,seed),other=new Match(id,seed);
@@ -120,6 +149,18 @@ function surface(id,wait=false){
   };
   redraw();
   return {table,hint,m,ctx,click,redraw};
+}
+// Проверяем оба однозначных вывода по реально открытым числам.
+for(const findBombs of [true,false]){
+  const {m,click,table}=surface('mines');
+  const adjacent=(i,j)=>Math.max(Math.abs(i%7-j%7),Math.abs(Math.floor(i/7)-Math.floor(j/7)))===1;
+  const clue=m.board.findIndex(n=>n>0&&n<=4);
+  for(const i of m.legal())if(adjacent(clue,i)&&m.board[i]<0&&(m.field[i]!==-1)===findBombs)click(i);
+  click('clue'+clue);
+  const expected=m.legal().filter(i=>adjacent(clue,i));
+  assert(expected.length>0&&expected.every(i=>(m.field[i]<0)===findBombs));
+  const tag=findBombs?'pz-sure':'pz-safe-zone';
+  assert.equal(table.innerHTML.split(tag).length-1,expected.length);
 }
 for(const id of games){
   const {table,click,m}=surface(id,true);

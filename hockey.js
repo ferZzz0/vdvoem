@@ -1,8 +1,9 @@
 // Состояние раунда меняют только подтверждаемые сообщения о голах.
 // Биты и шайбу симулирует ведущий. Гость интерполирует снимки и предсказывает движение.
 export const info=['Аэрохоккей','Аркады','3–5 мин','Первым забейте пять голов в ворота соперника.',
-  'Играйте одновременно с двух устройств в режиме «Рядом» или «Онлайн». Ваша бита всегда внизу поля. Ведите её пальцем по своей половине, чтобы отбивать золотую шайбу.',
-  'Быстрый взмах усиливает удар. Защищайте свои ворота и используйте отскоки от бортов. После гола шайба снова выходит из центра. Для быстрой реакции лучше подключиться по одной сети Wi-Fi.'];
+  'Играйте одновременно с двух устройств в режиме «Рядом» или «Онлайн». Ваша бита всегда внизу. Ведите её пальцем по своей половине. Быстрый взмах усиливает удар.',
+  'Стрелка показывает направление подачи. После гола шайба летит из центра к тому, кто пропустил. Если забьёте в свои ворота, очко получит соперник.',
+  'Огоньки на борту показывают, сколько вы забили. Гол засчитывается, когда оба устройства получили результат броска. Если связь прервётся, игра встанет на паузу.'];
 export const rule={
   init(m){m.score=[0,0];m.board=[0,0]},
   legal(m){return m.finished?[]:[0,1]},
@@ -61,8 +62,10 @@ function slideAlongRail(s,b,side){
   s[speed]=sign*Math.max(300,Math.abs(s[speed]));
   s[normal]=s[across]<b[across]?55:-55;
 }
-function moveBat(b){
-  const dx=b.tx-b.x,dy=b.ty-b.y;
+function moveBat(b,serving){
+  // Пока идёт отсчёт, оставляем место под шайбу. Цель под пальцем сохраняем.
+  const y=serving?(b.ty<H/2?Math.min(b.ty,H/2-GAP-4):Math.max(b.ty,H/2+GAP+4)):b.ty;
+  const dx=b.tx-b.x,dy=y-b.y;
   const k=Math.min(1,MAX_BAT*STEP/(Math.hypot(dx,dy)||1));
   b.vx=dx*k/STEP;b.vy=dy*k/STEP;
   b.x+=dx*k;b.y+=dy*k;
@@ -79,12 +82,15 @@ function contact(s,cx,cy,r,u=0,v=0){
     // У строго осевого отскока в узкой щели иначе получается вечный цикл.
     if(r===BAT&&s.vx===0)s.vx=cx<W/2?-14:14;
     if(r===BAT&&s.vy===0)s.vy=cy<H/2?14:-14;
-    if(rel< -68)s.hit=[s.x,s.y];
+    if(rel< -68){
+      s.hit=[s.x,s.y];
+      if(r===BAT)s.batHit=cy>H/2?0:1;
+    }
   }
 }
 // В одном шаге суммарное смещение биты и шайбы меньше радиуса шайбы.
 export function stepRink(s){
-  for(const b of s.bats)moveBat(b);
+  for(const b of s.bats)moveBat(b,s.serve>0);
   if(s.serve>0){
     s.serve=Math.max(0,s.serve-STEP);
     if(!s.serve){s.vx=s.tilt;s.vy=s.drop*175}
@@ -110,7 +116,13 @@ export function stepRink(s){
       if(Math.abs(s.vy)>180)s.hit=[s.x,s.y];
       s.vy=(s.y<H/2?1:-1)*Math.abs(s.vy)*.95;
     }
-  }else if(s.y<=TOP||s.y>=H-TOP)return s.y<=TOP?0:1;
+  }else if(s.y<=TOP||s.y>=H-TOP){
+    // Удар у ворот может превысить предел скорости. Даже последний снимок
+    // обязан пройти ту же проверку у гостя, иначе гол не подтвердится.
+    const k=MAX_SHOT/Math.hypot(s.vx,s.vy);
+    if(k<1){s.vx*=k;s.vy*=k}
+    return s.y<=TOP?0:1;
+  }
   // Если бита зажала шайбу у борта, выводим шайбу вдоль стенки.
   for(const b of s.bats){
     const dx=s.x-b.x,dy=s.y-b.y;
@@ -143,6 +155,8 @@ function endZone(c) {
     <path d="M271 13l5-6m6 6 5-6m6 6 5-6m6 6 5-6m6 6 5-6" stroke="${c}" stroke-width="3.5"/>
     ${[1,2,3,4,5].map(i=>`<circle class="ah-lamp-${team}-${i}" cx="${106-14*i}" cy="10" r="4.3" stroke="#101c47" stroke-width="1.7" fill="#213369"/>`).join('')}
     <path d="M98 19a82 78 0 0 0 164 0Z" fill="${c}" fill-opacity=".09" stroke="${c}" stroke-opacity=".72" stroke-width="2.5"/>
+    <path d="M109 20Q125 67 180 67T251 20Z" fill="url(#ah-net)" stroke="${c}" stroke-width="1.5" opacity=".52"/>
+    <path d="M113 20H247" stroke="${c}" stroke-width="7" opacity=".38"/>
     <path d="M90 19a90 86 0 0 0 180 0" fill="none" stroke="${c}" stroke-opacity=".51" stroke-width="1.6" stroke-dasharray="3 7"/>
     <path d="M16 141H344" stroke="${c}" stroke-width="2" opacity=".44"/>
     <rect x="107" y="5" width="146" height="17" rx="8" fill="${ink}"/>
@@ -163,6 +177,7 @@ const turf=`<svg class="ah-rink" viewBox="0 0 360 456" xmlns="http://www.w3.org/
     <linearGradient id="ah-red" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff635c" stop-opacity=".46"/><stop offset="1" stop-color="#ff635c" stop-opacity="0"/></linearGradient>
     <radialGradient id="ah-disc" cx=".28" cy=".2" r=".82"><stop stop-color="#fffad0"/><stop offset=".55" stop-color="${gold}"/><stop offset="1" stop-color="#ffab31"/></radialGradient>
     <pattern id="ah-air" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".95" fill="#b9ddff" fill-opacity=".28"/></pattern>
+    <pattern id="ah-net" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 0L14 14M0 14L14 0" fill="none" stroke="#e6fcff" opacity=".48" stroke-width="1.35"/></pattern>
     <clipPath id="ah-mask"><rect x="13" y="18" width="334" height="420" rx="13"/></clipPath>
   </defs>
   <rect x="2" y="2" width="356" height="452" rx="25" fill="url(#ah-rail)" stroke="${ink}" stroke-width="4"/>
@@ -220,7 +235,8 @@ function syncGuest(a,s,remote,view,latency){
   s.x=x;s.y=y;s.vx=vx;s.vy=vy;s.serve=a[8]/1000;
   target(b,remote,a[off],a[off+1]);
   // Компенсация части сетевой задержки с ограничением величины прогноза.
-  const steps=Math.round(clamp(latency/2000,0,.09)/STEP);
+  const crossed=x>POST&&x<W-POST&&(y<=TOP||y>=H-TOP);
+  const steps=crossed?0:Math.round(clamp(latency/2000,0,.09)/STEP);
   const tmp={...s,bats:s.bats.map(item=>({...item,tx:item.x,ty:item.y}))};
   const other=tmp.bats[remote];
   other.x=other.tx=b.tx;other.y=other.ty=b.ty;
@@ -345,7 +361,7 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     if(ctx.host)target(s.bats[other],other,a[0],a[1]);
     else{
       if(!syncGuest(a,s,other,view,ctx.rtt||0))return;
-      state.waitingGoal=false;
+      state.waitingGoal=s.x>POST&&s.x<W-POST&&(s.y<=TOP||s.y>=H-TOP);
     }
     state.rx=serial;
     // При одностороннем обрыве пакеты могут приходить, но подтверждения перестают расти.
@@ -392,6 +408,11 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     }
     if(showAim)place(aim,mine.tx,mine.ty);
     if(!reduce){
+      if(s.batHit!=null){
+        const pad=s.batHit?top:bottom;
+        pad.animate?.([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:165});
+        s.batHit=null;
+      }
       if(s.hit){blink=now;put(hit,...s.hit);s.hit=null}
       const frac=(now-blink)/160;
       if(blink){

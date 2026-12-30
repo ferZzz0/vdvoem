@@ -71,20 +71,20 @@ const repeat = chess('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8');
 assert.ok(repeat.finished && repeat.winner === null);
 
 const fleet = play('fleet');
-for (let i=0;i<36;i++) if (fleet.ships[1][i] === 1) step(fleet, i);
+for (let i=0;i<100;i++) if (fleet.ships[1][i] === 1) step(fleet, i);
 assert.equal(fleet.winner, 0);
-assert.deepEqual(fleet.score, [9, 0]);
-assert.equal(fleet.sunk[0].length,9);
+assert.deepEqual(fleet.score, [20, 0]);
+assert.equal(fleet.sunk[0].length,20);
 for(const side of [0,1])assert.ok(fleet.apply({type:'again',round:0},side));
 assert.deepEqual(fleet.lastShot,[-1,-1]);
 const target=fleet.fleets[1][0];
-step(fleet,target[0]);step(fleet,target[1]);
+for(const i of target.slice(0,-1))step(fleet,i);
 assert.match(fleet.report,/Попадание/);
-step(fleet,target[2]);
+step(fleet,target.at(-1));
 assert.match(fleet.report,/Потоплен/);
 for(const ship of fleet.fleets[1].slice(1))for(const i of ship)step(fleet,i);
 assert.equal(fleet.winner,1);
-assert.equal(screen(fleet).table.innerHTML.match(/blast sunk/g).length,9);
+assert.equal(screen(fleet).table.innerHTML.match(/blast sunk/g).length,20);
 assert.equal(screen(fleet,{local:false,side:0}).table.innerHTML.match(/blast/g),null);
 
 const twenty = play('twenty');
@@ -199,7 +199,7 @@ function verify(m, twin) {
     assert.deepEqual(m.ships, twin.ships);
     assert.deepEqual(m.shots, twin.shots);
     for (const p of [0,1]) {
-      assert.equal(m.ships[p].filter(v => v === 1).length, 9);
+      assert.equal(m.ships[p].filter(v => v === 1).length, 20);
       assert.equal(m.shots[p].filter(v => v === 1).length, m.score[p]);
     }
   }

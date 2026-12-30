@@ -1,17 +1,17 @@
 // Вся партия воспроизводится по номеру раунда, зерну и целочисленным ходам.
 export const info={
   mines:['Сапёр-дуэль','Тактика','3–6 мин','Найдите 6 из 11 мин раньше соперника.',
-    'По очереди открывайте по одной клетке. Мина приносит очко. Её цвет показывает, кто её нашёл. После каждого открытия ход переходит к сопернику.',
-    'Число учитывает все мины рядом, включая диагональные и уже найденные. Коснитесь числа, чтобы подсветить закрытых соседей и узнать, сколько мин ещё нужно найти вокруг него. Это не тратит ход. Пустая клетка автоматически открывает безопасных соседей.'],
+    'В этой дуэли мины нужно искать. На поле 7×7 уже открыты четыре числа. Выберите закрытую клетку. Найденная мина приносит очко и окрашивается в ваш цвет. После каждого открытия ход переходит к сопернику.',
+    'Число учитывает все мины рядом, включая диагональные и уже найденные. Коснитесь числа, чтобы подсветить закрытых соседей без расхода хода. Прицел означает, что в клетке точно есть мина, галочка отмечает безопасную клетку. Пустая клетка автоматически открывает безопасных соседей.'],
   code:['Звёздный код','Тактика','2–4 мин','Первым отгадайте три небесных знака в нужном порядке.',
-    'У вас один секретный код на двоих и шесть попыток по очереди. Наберите три разных знака. Коснитесь выбранного знака, чтобы освободить его место. Следующий знак займёт первое свободное место слева. Нажмите «Проверить», чтобы передать ход.',
+    'Игра загадывает три разных знака из пяти. На двоих у вас шесть попыток по очереди. Выберите знаки в нужном порядке. Коснитесь выбранного знака, чтобы освободить его место. Следующий знак займёт первое свободное место слева. Нажмите «Проверить», чтобы передать ход.',
     'Столбец «На месте» показывает число точных совпадений. В столбце «Не там» указано, сколько знаков есть в коде, но стоят в другой позиции. Повторять проверенные комбинации нельзя. Если за шесть попыток никто не угадал код, объявляется ничья.'],
   garden:['Фруктовый сад','Быстрые','1–3 мин','Собирайте большие группы фруктов и наберите больше очков.',
     'Группа состоит хотя бы из двух одинаковых фруктов, соседних по горизонтали или вертикали. Коснитесь одного из них, чтобы выделить группу и узнать, сколько очков она принесёт. Коснитесь ещё раз для сбора или выберите другую группу.',
-    'Число очков равно размеру группы в квадрате. Например, за три яблока вы получите 9 очков. Фрукты падают вниз, пустые столбцы исчезают, ход переходит к сопернику. Игра заканчивается, когда групп больше нет.'],
+    'Число очков равно размеру группы в квадрате. За три яблока вы получите 9 очков. Фрукты падают вниз, столбцы сдвигаются влево на место пустых, затем ход переходит к сопернику. Когда групп больше нет, сравните очки. При равенстве — ничья.'],
   vaults:['Сейфы','На память','2–4 мин','Запомните, где спрятано золото, и соберите больше монет.',
     'В каждом ряду три сейфа с одной, двумя и тремя монетами. Нажмите «Запомнить». Через три секунды сейфы закроются. Отметьте по одному сейфу в каждом ряду и нажмите «Открыть». До открытия выбор можно менять.',
-    'У каждого три попытки со своей раскладкой. Сначала четыре ряда, затем пять и шесть. После открытия вы увидите все призы. Передайте ход сопернику. Побеждает игрок с большей суммой.']
+    'У каждого три попытки со своей раскладкой. Сначала четыре ряда, затем пять и шесть. После открытия вы увидите все призы. В зачёт идут только отмеченные сейфы. Всего можно собрать 45 монет. При равной сумме — ничья.']
 };
 export const statNames={mines:'Мин',code:'На месте',garden:'Очки',vaults:'Монеты'};
 export const colors={mines:'#b5dbff',code:'#b4b1fb',garden:'#acf0bd',vaults:'#ffcf98'};
@@ -171,17 +171,28 @@ const signs=[
 ];
 const signNames=['Звезда','Месяц','Планета','Солнце','Ракета'];
 const leaf=line('M-1-9Q-3-15-7-19','none',ink,3.4)+line('M0-12Q2-23 15-22Q14-11 0-12Z','#6ed879',ink,2.2);
-const grape=(x,y)=>dot(x,y,7.5,'#aa84fa',ink,2)+dot(x-2,y-2,2,'#efe0ff','none');
+const grape=(x,y)=>dot(x,y,7.5,'#a875f5',ink,2)+at(x,y,line('M-3 5Q4 5 6-2Q7 7-3 5','#562796','none'))+dot(x-2,y-2,2,'#efe0ff','none');
 const fruits=[
-  line('M0-10C-26-21-22 20-8 20Q0 17 8 20C22 20 26-21 0-10Z','#ff644e')+leaf+line('M-12 0Q-12-5-8-5','none',white,3),
-  line('M-4-14Q1-18 6-12C14-4 6-3 14 4C24 25-23 27-16 5Q-10-3-9-9Q-8-13-4-14Z','#b0e353')+leaf+line('M-11 9L-9 5','none',white,3)+dot(9,10,1.6,'#688830','none'),
+  line('M0-10C-26-21-22 20-8 20Q0 17 8 20C22 20 26-21 0-10Z','#ff644e')+
+    line('M-12 14Q10 19 15-6Q20 4 12 16Q9 20 2 17Q-4 16-7 18Q-9 18-12 14','#ce3954','none')+leaf+line('M-12 0Q-12-5-8-5','none',white,3)+dot(-12,5,1.7,'#ffc397','none'),
+  line('M-4-14Q1-18 6-12C14-4 6-3 14 4C24 25-23 27-16 5Q-10-3-9-9Q-8-13-4-14Z','#b0e353')+
+    line('M-11 16Q10 18 10 2Q21 13 9 18Q0 23-11 16','#7abb43','none')+leaf+line('M-11 9L-9 5','none',white,3)+dot(7,8,1.6,'#688830','none')+dot(3,12,1,'#688830','none'),
   leaf+grape(0,15)+grape(-6,5)+grape(7,5)+grape(-12,-5)+grape(12,-5)+grape(0,-5),
-  at(0,0,line('M-18 4Q-22-9-11-15Q3-23 15-11L21-7Q24-3 19 1L17 6Q11 20-9 16L-17 16Q-24 13-18 4Z','#ffd444')+line('M-11-4Q-8-10-1-11','none',white,3)+dot(8,6,1.6,'#bd791b','none')+dot(12,2,1.5,'#bd791b','none'),.98,-19)
+  at(0,0,line('M-18 4Q-22-9-11-15Q3-23 15-11L21-7Q24-3 19 1L17 6Q11 20-9 16L-17 16Q-24 13-18 4Z','#ffd444')+line('M-14 8Q3 16 17-3Q16 16-6 15L-17 14Z','#f0a12a','none')+line('M-11-4Q-8-10-1-11','none',white,3)+dot(8,6,1.6,'#bd791b','none')+dot(12,2,1.5,'#bd791b','none'),.98,-19)
 ];
+const sprout=line('M1 13Q3-2-9-7M1 8Q2-2 12-6','none','#0f5840',2)+
+  line('M-1 1Q-15 4-17-10Q-4-13-1 1M4 3Q4-9 17-8Q18 4 4 3Z','#99dc8b','#0f5840',1.8);
+const seedlings=new Set([1,5,9,12,17,20,28,31]);
 const fruitNames=['Яблоко','Груша','Виноград','Лимон'];
 const coin=dot(0,2,13,'#e48b22')+dot(0,0,13,gold)+dot(0,0,8,'#ffb835','#db7511',1.8)+line('M0-6L4 0L0 6L-4 0Z','#fff2ab','none')+line('M-9-5L-6-9','none',white,2);
-const locker=box(-32,-20,64,43,6,'#5369ac')+box(-32,-23,64,42,6,'#8eacfa')+box(-26,-17,52,30,4,'#c7e2ff')+
-  box(-29,-12,7,9,2,white)+box(-29,2,7,9,2,white)+dot(1,-2,11,'#677fbd')+dot(1,-2,7,gold)+line('M1-9V-5M20-6V2','none',ink,3.2);
+const dial=dot(1,-1,12,'#617cc3')+dot(1,-2,9,gold)+
+  line('M-4-6Q-2-9 2-9','none',white,2)+dot(1,-2,3.5,'#ec902c',ink,1.8)+
+  line('M1-10V-6M-6 2L-2 0M8 2L4 0','none',ink,2.4);
+const locker=box(-32,-20,64,43,6,'#5369ac')+box(-32,-23,64,42,6,'#8eacfa')+box(-26,-17,52,30,4,'#afd4fa')+
+  line('M-24-11V9L-6-15H-20Q-24-15-24-11M-19 11L-1-15H4L-14 11','#fff9','none')+
+  box(-29,-12,7,9,2,white)+box(-29,2,7,9,2,white)+
+  '<g class="pz-wheel">'+dial+'</g>'+box(17,-8,5,12,2,'#fffae8')+
+  dot(26,-18,1.6,ink,'none')+dot(26,14,1.6,ink,'none');
 const shadow='<ellipse cx="120" cy="130" rx="76" ry="9" stroke="none" fill="#16265330"/>';
 export const covers={
   mines:shadow+at(111,75,box(-64,-38,130,86,9,'#667be1')+list(6).map(i=>at(i%3*41-40,Math.floor(i/3)*40-20,box(-18,-18,36,36,5,i===2||i===3?'#798de2':white))).join('')+
@@ -204,6 +215,8 @@ const minesLeft=n=>n+(n===1?' мина':n>=2&&n<=4?' мины':' мин');
 const spot=(i,n)=>'Ряд '+(1+Math.floor(i/n))+', клетка '+(1+i%n);
 const score=m=>m.score.join(' : ');
 const badge=p=>'<i class="pz-dot pz-side'+p+'" aria-label="'+team(p)+'"></i>';
+const sight=svg(dot(0,0,13,'none',ink,3.8)+line('M0-20V-9M0 9V20M-20 0H-9M9 0H20','none',ink,3.6)+dot(0,0,4,ink,'none'));
+const safeMark=svg(line('M-14 0L-4 10L14-11','none','#0d5f4e',5));
 function drawMines({m,btn,play,ui,redraw,wait,ctx}){
   let html='';
   const hit=m.last>=0&&m.board[m.last]>=9;
@@ -214,20 +227,25 @@ function drawMines({m,btn,play,ui,redraw,wait,ctx}){
     const value=show?m.field[i]:t;
     const bomb=value>=9||show&&value<0;
     const color=t===9?coral:t===10?mint:'#b7c8f1';
-    const name=bomb?(show?'Мина':team(t-9)+', мина'):value<0?'Закрыто':'Мин рядом '+value;
-    const body=bomb?svg(mine(color)):value>0?String(value):'';
-    const state=bomb?' pz-bomb pz-side'+(t-9):value<0?' pz-lid':' pz-number pz-n'+value;
-    const scan=i===ui.clue?' pz-source':targets.includes(i)?' pz-target':nearby.includes(i)&&bomb?' pz-counted':'';
+    // Учитываем только числа и мины, уже видимые обоим игрокам.
+    const marked=targets.includes(i);
+    const certain=marked&&remaining===targets.length,safe=marked&&remaining===0;
+    const name=bomb?(show?'Мина не найдена':player(ctx,m,t-9)+', мина'):safe?'Безопасно':certain?'Точно мина':value<0?'Закрыто':'Мин рядом '+value;
+    const body=bomb?svg(mine(color)):value>0?String(value):safe?safeMark:certain?sight:'';
+    const state=bomb?' pz-bomb '+(show?'pz-unclaimed':'pz-side'+(t-9)):value<0?' pz-lid':' pz-number pz-n'+value;
+    const scan=i===ui.clue?' pz-source':marked?' pz-target':nearby.includes(i)&&bomb?' pz-counted':'';
     const d=Math.max(Math.abs(m.last%7-i%7),Math.abs(Math.floor(m.last/7)-Math.floor(i/7)));
     const moved=m.changed.includes(i);
-    const cl='pz-square'+state+scan+(m.last===i?' pz-last':'')+(moved?' pz-bounce':'');
-    const readable=t>0&&t<9&&!show;
+    const cl='pz-square'+state+scan+(safe?' pz-safe-zone':certain?' pz-sure':'')+(m.last===i?' pz-last':'')+(moved?' pz-bounce':'');
+    const readable=t>0&&t<9&&!m.finished;
     const label=spot(i,7)+', '+name+(readable?', подсветить соседей':'');
     html+=btn(readable?'clue'+i:i,body,cl,label,readable||t<0&&!show,
       (readable?' aria-pressed="'+(i===ui.clue)+'"':'')+(moved?' style="--pz-lag:'+d*42+'ms"':''));
   }
   const left=11-m.score[0]-m.score[1];
-  const clue=remaining?minesLeft(remaining)+' в '+targets.length+(targets.length===1?' клетке':' клетках'):'Все мины рядом найдены';
+  const clue=!remaining?'Все мины рядом найдены':remaining===targets.length?
+    (remaining===1?'В отмеченной клетке мина':'Во всех отмеченных клетках мины'):
+    minesLeft(remaining)+' в '+targets.length+' клетках';
   const tip=m.finished?'Найдено мин · '+score(m):wait?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':
     nearby.length?clue:hit?player(ctx,m,1-m.turn)+' +1 · Цель 6 мин':
     m.seq?'На поле ещё '+minesLeft(left):'Найдите 6 мин · Коснитесь числа';
@@ -240,6 +258,10 @@ function drawMines({m,btn,play,ui,redraw,wait,ctx}){
   return {html,tip,pick};
 }
 
+// Цветные деления кодируют только количество, без привязки к позиции знака.
+function matches(n){
+  return '<b>'+n+'<span class="pz-meter" aria-hidden="true">'+list(3).map(i=>'<i'+(i<n?' class="pz-on"':'')+'></i>').join('')+'</span></b>';
+}
 function drawCode({ctx,m,ui,btn,redraw,play,wait}){
   const draft=m.finished?m.secret:ui.draft;
   const empty=draft.indexOf(null),full=empty<0;
@@ -247,11 +269,11 @@ function drawCode({ctx,m,ui,btn,redraw,play,wait}){
   let html='<div class="pz-log"><div class="pz-head"><span>Попытка</span><span>На месте</span><span>Не там</span></div>';
   for(const i of list(6)){
     const row=m.log[i];
-    const state=!m.finished&&i===used?' pz-used':row&&i===m.seq-1?' pz-new':!m.finished&&i===m.seq?' pz-active':'';
+    const state=!m.finished&&i===used?' pz-used':row&&i===m.seq-1?' pz-new':!m.finished&&i===m.seq?' pz-active':!row&&m.finished?' pz-closed':'';
     html+='<div class="pz-entry'+state+'">'+
       '<div><strong class="pz-index pz-side'+(row?.side??i%2)+'">'+(i+1)+'</strong>'+
       list(3).map(k=>row?'<span role="img" aria-label="'+signNames[row.signs[k]]+'">'+svg(signs[row.signs[k]])+'</span>':'<i></i>').join('')+'</div>'+
-      (row?'<b>'+row.right+'</b><b>'+row.off+'</b>':'<span>·</span><span>·</span>')+'</div>';
+      (row?matches(row.right)+matches(row.off):'<span>·</span><span>·</span>')+'</div>';
   }
   html+='</div><div class="pz-answer">'+draft.map((v,k)=>{
     const state=v===null?(k===empty&&!wait?' pz-next':''):m.finished?' pz-solved':' pz-loaded'+(k===ui.added?' pz-added':'');
@@ -281,7 +303,8 @@ function drawGarden({ctx,m,ui,btn,play,redraw,wait,fresh}){
     const g=m.groups[i],active=g?.length>1,marked=active&&g===chosen;
     const origin=m.origin[i],sx=(origin%6-i%6)*100,sy=(Math.floor(origin/6)-Math.floor(i/6))*100;
     const motion=origin!==i&&t>=0?' pz-falling':'';
-    let body=t<0?'':'<span class="pz-fruit'+motion+'" style="--pz-x:'+sx+'%;--pz-y:'+sy+'%">'+svg(fruits[t])+'</span>';
+    let body=t<0?(seedlings.has(i)?'<span class="pz-shoot">'+svg(at(0,0,sprout,.82,i%2?12:-16))+'</span>':''):
+      '<span class="pz-fruit'+motion+'" style="--pz-x:'+sx+'%;--pz-y:'+sy+'%">'+svg(fruits[t])+'</span>';
     if(fresh&&before?.[i]>=0&&!m.origin.includes(i))body+='<span class="pz-picked-up">'+svg(fruits[before[i]])+'</span>';
     if(fresh&&m.last===i)body+='<span class="pz-gain" aria-hidden="true">+'+m.gain+'</span>';
     if(marked&&i===ui.fruit)body+='<span class="pz-price" aria-hidden="true">+'+g.length**2+'</span>';
@@ -290,7 +313,7 @@ function drawGarden({ctx,m,ui,btn,play,redraw,wait,fresh}){
     const state=t<0?' pz-gone':marked?' pz-picked':!active?' pz-lone':' pz-ripe'+t;
     return btn(i,body,'pz-crop'+state+links,spot(i,6)+', '+label,active,active?' aria-pressed="'+marked+'"':'');
   }).join('');
-  const tip=m.finished?'Итог · '+score(m):chosen?chosen.length+' × '+chosen.length+' = '+chosen.length**2+' · Нажмите ещё раз':
+  const tip=m.finished?(m.board.every(t=>t<0)?'Весь урожай собран':'Групп больше нет')+' · '+score(m):chosen?chosen.length+' × '+chosen.length+' = '+chosen.length**2+' · Нажмите ещё раз':
     (m.gain?player(ctx,m,1-m.turn)+' +'+m.gain+' · ':'')+(wait?(ctx.training?'Ход бота':'Ход друга'):'Выберите группу фруктов');
   function pick(i){
     if(chosen===m.groups[i])return play(i);
@@ -316,7 +339,7 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
   const memorizing=ui.phase==='show',choosing=ui.phase==='choose';
   const elapsed=Math.max(0,Date.now()-ui.begin);
   const picked=cols.filter(v=>v>=0).length;
-  let html='<div class="pz-bank" style="--pz-rows:'+rows.length+'">';
+  let html='<div class="pz-bank'+(memorizing?' pz-preview':'')+'" style="--pz-rows:'+rows.length+'">';
   for(const [y,row] of rows.entries()){
     for(const [x,n] of row.entries()){
       const open=memorizing||!!old,selected=cols[y]===x;
@@ -338,15 +361,22 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     html+='<span class="pz-progress"><i style="animation-delay:-'+Math.min(elapsed,3000)+'ms"></i><b>Запомните · '+Math.ceil(left/1000)+' с</b></span>';
     tip='Ищите сейфы с тремя монетами';
     // Перерисовка не продлевает показ и не заводит второй таймер.
-    ui.timer=setTimeout(()=>{
+    const tick=()=>{
       ui.timer=null;
       if(ctx.closed||ctx.puzzle!==ui||ui.key!==m.round+'/'+m.seq)return;
+      const current=Math.max(0,Date.now()-ui.begin);
       if(ctx.stale||globalThis.document?.hidden||globalThis.document?.querySelector('dialog[open]'))pauseVaults(ui);
-      else if(Date.now()>=ui.begin+3000)ui.phase='choose';
+      else if(current>=3000)ui.phase='choose';
+      else if(Math.floor(current/1000)===Math.floor(elapsed/1000)){
+        ui.timer=setTimeout(tick,Math.min(120,1000-current%1000));
+        return;
+      }
       redraw();
-    },Math.min(1000,left));
+    };
+    ui.timer=setTimeout(tick,Math.min(120,left));
   }else if(choosing){
-    html+='<span class="pz-counter">'+picked+' из '+rows.length+'</span>'+btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
+    const dots=cols.map(x=>'<i'+(x>=0?' class="pz-on"':'')+'></i>').join('');
+    html+='<span class="pz-counter">'+picked+' из '+rows.length+'<span class="pz-rows" aria-hidden="true">'+dots+'</span></span>'+btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
     tip=complete?'Можно изменить выбор':'Выберите по сейфу в каждом ряду';
   }else{
     // При передаче телефона «Открыть» и «Запомнить» занимают одно место.
