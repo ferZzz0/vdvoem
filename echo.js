@@ -94,7 +94,12 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   ctx.echo={key,phase:'ready',at:0,light:-1,code:0,due:0,keyboard:false};
  }
  const state=ctx.echo;
- if(ctx.stale&&state.phase==='show')Object.assign(state,{phase:'ready',at:0,light:-1});
+ // При открытии правил сохраняем номер прерванной вспышки. Начинать
+ // серию заново нельзя, иначе можно повторно подсмотреть все кристаллы.
+ function pause(){
+  state.phase='ready';state.paused=true;state.light=-1;
+ }
+ if(ctx.stale&&state.phase==='show')pause();
  clearTimeout(state.timer);
  table.className='table echo';
  table.innerHTML=gems.map(i=>
@@ -109,14 +114,16 @@ export function render({ctx,m,table,hint,wait,lock,play}){
  function update(){
   const ready=state.phase==='ready',show=state.phase==='show',add=state.phase==='add';
   const canType=!lock&&(state.phase==='type'||add);
+  const resume=ready&&state.paused;
   table.className='table echo'+(show&&state.light>=0?' echo-on':add?' echo-extend':canType?' echo-input':'');
   start.hidden=lock||!ready;
   start.disabled=start.hidden;
+  if(start.lastChild)start.lastChild.nodeValue=resume?'Продолжить':'Показать';
   for(const [i,button] of buttons.entries()){
    button.disabled=!canType;
-   const good=ready&&report?.expected===i,bad=ready&&report?.actual===i;
+   const good=ready&&!resume&&report?.expected===i,bad=ready&&!resume&&report?.actual===i;
    const lit=show&&state.light===i;
-   const added=ready&&report?.added===i;
+   const added=ready&&!resume&&report?.added===i;
    button.className='echo-gem'+(lit?' echo-lit':'')+(good?' echo-good':bad?' echo-bad':added?' echo-added':'');
    button.setAttribute('data-step',lit?String(state.at+1):'');
    button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':added?', добавлен':lit?', вспышка '+(state.at+1):''));
@@ -124,7 +131,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   const point=report?owner(report.point)+' +1':'';
   const status=!report?(wait?(ctx.training?'Сейчас ход бота':'Сейчас ход соперника'):'Запомните порядок вспышек'):report.correct?'Верно! '+point:'Ошибка · нужен '+names[report.expected].toLowerCase();
   const idle=m.finished?'Итог · '+m.score.join(' : '):report&&!report.correct?point:wait?(ctx.training?'Ход бота':'Ход друга'):plural(n);
-  legend.textContent=ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
+  legend.textContent=resume?'Шаг '+(state.at+1)+' из '+n:ready?idle:show?'Запомните':add?'Добавьте вспышку':'Повторите · '+(state.at+1)+' из '+n;
   // До окончания показа не оставляем цветных подсказок. При вводе
   // показываем только уже сделанные касания игрока.
   progress.innerHTML=(m.finished||wait)?'':m.series.map((_,i)=>{
@@ -132,8 +139,11 @@ export function render({ctx,m,table,hint,wait,lock,play}){
    return '<i class="'+(i<state.at?'echo-filled':i===state.at&&(canType||state.light>=0)?'echo-now':'')+'"></i>';
   }).join('')+(add?'<strong>+</strong>':'');
   // В паузе между вспышками сохраняем подпись до следующего кристалла.
-  if(show&&state.light<0&&state.at>0)return;
-  hint.textContent=ctx.stale?'Восстанавливаем соединение':ready?status:
+  if(show&&state.light<0&&state.at>0&&!state.resuming){
+    hint.textContent=names[m.series[state.at-1]]+' · '+state.at+' из '+n;
+    return;
+  }
+  hint.textContent=ctx.stale?'Восстанавливаем соединение':resume?'Показ на паузе':ready?status:
    show&&state.light>=0?names[state.light]+' · '+(state.at+1)+' из '+n:show?'Смотрите внимательно':add?'Выберите любой из четырёх':'Нажимайте в том же порядке';
  }
  // Показ начинается по кнопке, когда телефон уже у следующего игрока.
@@ -146,7 +156,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   state.timer=null;
   if(!active()||state.phase!=='show')return;
   if(document.hidden||document.querySelector('dialog[open]')){
-   state.phase='ready';state.at=0;state.light=-1;update();return;
+   pause();update();return;
   }
   if(state.light>=0){
    state.light=-1;
@@ -158,7 +168,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
    }
    schedule(190);
   }else{
-   state.light=m.series[state.at];
+   state.resuming=false;state.light=m.series[state.at];
    schedule(540);
   }
   update();
@@ -168,7 +178,8 @@ export function render({ctx,m,table,hint,wait,lock,play}){
   if(!button||button.disabled||lock||!active())return;
   if(button===start){
    if(state.phase!=='ready')return;
-   state.phase='show';state.at=0;state.light=-1;state.keyboard=e.detail===0;update();
+   state.resuming=state.paused;state.paused=false;
+   state.phase='show';state.light=-1;state.keyboard=e.detail===0;update();
    schedule(300);return;
   }
   if(state.phase!=='type'&&state.phase!=='add')return;

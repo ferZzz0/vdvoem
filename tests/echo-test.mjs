@@ -93,6 +93,11 @@ for(let n=3;n<=6;n++){
 show();click(buttons[(m.series[0]+1)%4]);
 assert.equal(m.seq,5);assert.equal(m.echoResult.correct,false);
 assert.ok(buttons.some(b=>b.className.includes('echo-good'))&&buttons.some(b=>b.className.includes('echo-bad')));
+click(start);tick();tick();tick();document.hidden=true;tick();
+assert.equal(ctx.echo.phase,'ready');assert.equal(ctx.echo.at,1);
+document.hidden=false;click(start);tick();
+assert.equal(buttons[m.series[1]]['data-step'],'2');
+document.hidden=true;tick();document.hidden=false;
 click(start);ctx.closed=true;tick();assert.equal(timers.size,0);
 globalThis.setTimeout=realSet;globalThis.clearTimeout=realClear;delete globalThis.document;
 console.log('Эхо. Успешно проверены партии ('+games+'), ходы ('+steps+'), ввод, таймеры, промах, ожидание, восстановление и выход.');

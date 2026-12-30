@@ -162,6 +162,19 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   table.onclick=e=>{
     const cell=e.target.closest('button[data-play]');
     if(cancelled&&e.detail){cancelled=false;return}
-    if(cell&&!cell.disabled&&!lock)play(Number(cell.dataset.play));
+    if(!cell||cell.disabled||lock)return;
+    const i=Number(cell.dataset.play);
+    // При игре вдвоём на экране под пальцем сразу оказывается кнопка соперника.
+    // Не тратим его ход вторым касанием по той же трубе во время поворота.
+    if(ctx.local&&e.detail){
+      const prev=ctx.pipeTap;
+      if(prev&&prev.round===m.round&&prev.seq+1===m.seq&&m.last===i&&e.timeStamp-prev.time<260)return;
+      ctx.pipeTap={round:m.round,seq:m.seq,time:e.timeStamp};
+    }
+    const keyboard=cell.matches?.(':focus-visible')&&!e.detail;
+    play(i);
+    if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]')){
+      table.querySelector('[data-play="'+i+'"]:enabled')?.focus({preventScroll:true});
+    }
   };
 }

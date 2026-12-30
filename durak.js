@@ -158,6 +158,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const cardsWeight=c=>order(c)+(cards.length>6&&!playable(c)?100:0);
   cards.sort((a,b)=>cardsWeight(a)-cardsWeight(b));
   const pages=Math.ceil(cards.length/6);
+  const firstPageHasMove=ui.page>0&&cards.some(playable)&&!cards.slice(ui.page*6,ui.page*6+6).some(playable);
   const pager=pages>1?`<div class="dk-pages"><button type="button" data-page="-1" aria-label="Предыдущие карты">‹</button><span aria-live="polite">${ui.page+1} / ${pages}</span><button type="button" data-page="1" aria-label="Следующие карты">›</button></div>`:'';
   const face=cards.slice(ui.page*6,ui.page*6+6).map(c=>`<button type="button" class="dk-play" data-play="${codeFor(c)}" aria-label="${name(c)}" ${suit(c)===m.trump?'aria-description="Козырь"':''} ${playable(c)?'': 'disabled'}>${card(c,m.trump)}</button>`).join('');
   const back=`<div class="dk-handoff">${backs}${seat(viewer)}, ваш ход</div>`;
@@ -185,7 +186,9 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const chosen=ui.target<0?'':short(m.board[ui.target][0]);
     hint.textContent=!targets.length?'Нечем отбиться. Заберите карты':targets.length>1?'Побейте '+chosen+' или смените цель':'Побейте '+chosen+' или возьмите карты';
   }
+  if(firstPageHasMove)hint.textContent='Подходящие карты на первой странице';
   function pageBy(delta){
+    ctx.durakTap=null;
     ui.page=(ui.page+delta+pages)%pages;
     redraw();
   }
@@ -194,6 +197,8 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   if(pages>1){
     let start;
     table.onpointerdown=e=>{
+      // Новое касание после смахивания — уже самостоятельный выбор.
+      ui.swiped=0;
       start=e.isPrimary&&e.target.closest('.dk-hand')?e:null;
     };
     table.onpointerup=e=>{
@@ -211,10 +216,15 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
     const data=el.dataset;
     if(data.page&&pages>1){pageBy(Number(data.page));return}
     if(lock||ctx.stale)return;
+    if(e.isTrusted&&e.detail&&(data.play!==undefined||data.show!==undefined)){
+      const last=ctx.durakTap;
+      if(last&&e.timeStamp-last.at<280&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<16)return;
+      ctx.durakTap={x:e.clientX,y:e.clientY,at:e.timeStamp};
+    }
     if(data.show!==undefined&&hidden&&!(e.detail>1)){ui.handoff=false;ui.reveal=true;redraw();return}
     if(hidden)return;
     if(e.detail&&Date.now()-ui.swiped<250)return;
-    if(data.target!==undefined&&targets.includes(Number(data.target))){ui.target=Number(data.target);ui.page=0;redraw();return}
+    if(data.target!==undefined&&targets.includes(Number(data.target))){ctx.durakTap=null;ui.target=Number(data.target);ui.page=0;redraw();return}
     if(data.play!==undefined&&legal.includes(Number(data.play)))play(Number(data.play));
   }
   table.onclick=aid.onclick=click;

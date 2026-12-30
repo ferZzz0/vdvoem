@@ -169,6 +169,15 @@
 }
 #board.tk .tk-drop {box-shadow:inset 0 0 0 2px #ffbf3e}
 #board.tk .tk-over {background:#ffdc54;box-shadow:inset 0 0 0 2px #a95913}
+#board.tk-amazons .tk-sight {stroke:var(--ink);stroke-width:3;stroke-dasharray:.06 .03}
+#board.tk-amazons.tk-sliding .tk-over .tk-marker {transform:scale(1.2);animation:none}
+#board.tk-stairs .tk-projection {z-index:5;filter:drop-shadow(0 1.5px #14245260)}
+#board.tk-stairs.tk-draft .tk-over :is(.tk-marker,.tk-height,.tk-block) {visibility:hidden}
+#board.tk-misere.tk-sliding .tk-cell:not(.tk-over) .tk-preview {opacity:0}
+#board.tk-misere.tk-sliding .tk-cell.tk-over .tk-preview {opacity:.85;transform:scale(.94)}
+#board.tk-misere.tk-sliding .tk-cell.tk-over:before {visibility:hidden}
+#board.tk.tk-sliding .tk-cell:enabled:active {filter:none}
+#board.tk.tk-sliding .tk-source:not(.tk-dragging):before {visibility:hidden}
 #board.tk .tk-cell.tk-dragging {z-index:10;pointer-events:none}
 #board.tk .tk-dragging .tk-icon {
   transform:translate(var(--grab-x),var(--grab-y)) scale(1.09);

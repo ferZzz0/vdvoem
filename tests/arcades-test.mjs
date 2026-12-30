@@ -138,7 +138,15 @@ for(const id of games)for(const still of [true,false]){
    table.onclick({clientX:150,clientY:120});
    assert.equal(ctx.arcAim.pos,32);
   }
-  if(still)input.oninput({target:{value:'32'}});
+  if(still){
+   if(id==='curling'){
+    input.oninput({target:{value:'0'}});
+    table.onclick({clientX:170,clientY:224});
+    assert.equal(ctx.arcAim.pos,57);
+    table.onclick({clientX:150,clientY:115});
+   }
+   input.oninput({target:{value:'32'}});
+  }
   const seq=m.seq;
   if(id==='darts'){
    click('throw');assert.equal(m.seq,seq);

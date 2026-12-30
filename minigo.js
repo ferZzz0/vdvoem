@@ -164,7 +164,16 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(!el||el.disabled||m.finished||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
     const code=el.dataset.play;
     if(code==='area'){ctx.minigoShow=!show;redraw();return}
-    if(!lock&&legal.has(Number(code)))play(Number(code));
+    const move=Number(code);
+    if(lock||!legal.has(move))return;
+    // У первого и второго паса одна кнопка. Не засчитываем двойное
+    // касание за согласие второго человека завершить партию на общем экране.
+    if(move===PASS&&ctx.local&&e.isTrusted&&e.detail){
+      const last=ctx.minigoPass;
+      if(m.passes&&last?.key===key&&performance.now()-last.at<300)return;
+      ctx.minigoPass={key:m.round+'/'+(m.seq+1),at:performance.now()};
+    }
+    play(move);
   };
   // Обычное касание ставит камень сразу. Ведя пальцем, можно уточнить
   // пересечение перед отпусканием или отменить ход за краем доски.

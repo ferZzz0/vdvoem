@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="./minigo.css">
   <link rel="stylesheet" href="./echo.css">
   <link rel="stylesheet" href="./finish.css">
+  <link rel="stylesheet" href="./boards-final.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -139,7 +140,13 @@
         </div>
         <h2 id="turn" aria-live="polite"></h2>
        </div>
-       <div id="arena"><div id="board" role="group" aria-label="Игровое поле"></div></div>
+       <div id="arena">
+         <div id="board" role="group" aria-label="Игровое поле"></div>
+         <div id="paper-wait" hidden>
+           <div id="paper-art" aria-hidden="true"></div>
+           <p>Попросите друга сделать ход и показать код.</p>
+         </div>
+       </div>
        <div class="game-controls">
         <div id="actions"></div>
         <p id="move-info" aria-live="polite"></p>

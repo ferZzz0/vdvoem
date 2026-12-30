@@ -90,7 +90,8 @@
 .tricks .tr-slot{
   border:2px dashed #d7cdff73;background:#22143426;box-shadow:none;
 }
-.tricks .tr-slot .tr-suit{width:53%;height:43%;color:#e6dcff3b}
+.tricks .tr-slot .tr-suit{width:53%;height:43%;color:#f3ebffad}
+.tricks .tr-slot i{font:800 1.3em/1 var(--display);color:#e6dcff61}
 .tricks .tr-slot{box-shadow:inset 0 0 0 4px #d7cdff0e}
 .tricks .tr-place.tr-won .tr-card{outline:2px solid var(--tr-gold);outline-offset:2px}
 .tricks .tr-back .tr-crown{width:70%;height:60%;transform:rotate(8deg);filter:drop-shadow(0 2px var(--ink))}

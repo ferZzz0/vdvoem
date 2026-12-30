@@ -165,12 +165,13 @@ for(const id of games){
   try{
     const {m,ctx,click,table,redraw}=surface('vaults');
     assert(!table.innerHTML.includes('монет '));
-    click('show');ctx.stale=true;redraw();assert.equal(ctx.puzzle.phase,'ready');
+    click('show');now+=1000;ctx.stale=true;redraw();assert.equal(ctx.puzzle.phase,'ready');
     assert(!table.innerHTML.includes('монет '));assert.equal(timer,null);
     ctx.stale=false;redraw();
     click('show');
     assert(table.innerHTML.includes('монет '));
-    for(let i=0;i<3;i++){now+=1000;timer()}
+    assert.match(table.innerHTML,/Запомните · 2 с/);
+    for(let i=0;i<2;i++){now+=1000;timer()}
     assert.equal(ctx.puzzle.phase,'choose');
     assert(!table.innerHTML.includes('монет '));
     click('open');assert.equal(m.seq,0);
@@ -178,6 +179,8 @@ for(const id of games){
     m.rows.forEach((r,y)=>click(y*3+r.indexOf(3)));
     click('open');assert.equal(m.score[0],12);
     assert.equal(ctx.puzzle.phase,'ready');
+    click('show');assert.equal(ctx.puzzle.phase,'ready');
+    now+=500;timer();
     click('show');ctx.closed=true;now+=3000;timer();
     assert.equal(ctx.puzzle.phase,'show');
   }finally{[Date.now,globalThis.setTimeout,globalThis.clearTimeout]=saved}

@@ -156,7 +156,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.5.0';
+const RELEASE='2.5.1';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){
@@ -255,13 +255,14 @@ function lockField(playing) {
   const stop=e=>{if(e.cancelable)e.preventDefault()};
   // В окнах правил и сообщений один палец прокручивает только содержимое окна.
   const inside=e=>modal.open&&modal.contains(e.target);
+  const slider=e=>e.target.matches?.('input[type="range"]');
   for(const name of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(name,stop,options);
   document.addEventListener('touchstart',e=>{if(e.touches.length>1)stop(e)},options);
-  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(!inside(e)&&e.target!==$('seek')))stop(e)},options);
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(!inside(e)&&!slider(e)))stop(e)},options);
   document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey||!inside(e))stop(e)},options);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))stop(e);
-    if(!modal.open&&e.target!==$('seek')&&['Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stop(e);
+    if(!modal.open&&!slider(e)&&['Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stop(e);
   },options);
 }
 function screen(view) {
@@ -325,7 +326,26 @@ function home(nextMode=mode) {
   screen('home');
 }
 function fail(ctx, why) {
-  if (ctx!==current) return;
+  if (ctx!==current||ctx.detached) return;
+  // После финала итог и повтор уже полностью доступны на этом устройстве.
+  if(ctx.link&&ctx.playing&&ctx.match.finished){
+    ctx.detached=true;
+    ctx.ready=ctx.stale=false;
+    clearInterval(ctx.tick);
+    clearTimeout(ctx.deadline);
+    clearTimeout(ctx.deliveryTimer);
+    ctx.queue.length=0;
+    ctx.hockeyStop?.();
+    ctx.link.close();
+    ctx.link=null;
+    if(modal.open&&($('messages')||$('diagnosis')||$('quit')))modal.close();
+    $('meter').hidden=$('talk').hidden=$('badge').hidden=true;
+    $('single-label').hidden=false;
+    $('single-label').textContent=why==='Друг вышел из игры.'?'Друг вышел':'Связь завершена';
+    notify($('single-label').textContent+' · Итоги доступны');
+    paint(ctx);
+    return;
+  }
   const wasConnected=ctx.playing;
   const near=ctx.kind==='near';
   clear();
@@ -372,7 +392,7 @@ function callbacks(ctx) {
     room: id=>{if(ctx===current) shareRoom(ctx,id);},
     open: ()=>{if(ctx===current) connected(ctx);},
     restoring: ()=>{
-      if(ctx!==current || !ctx.playing) return;
+      if(ctx!==current || ctx.detached || !ctx.playing) return;
       ctx.stale=true;
       $('meter').classList.add('bad');
       delayText.textContent='Восстанавливаем…';
@@ -543,7 +563,7 @@ async function startOnline(ctx,code) {
 
 // Проверяем двустороннюю связь короткими запросами. Открытого канала самого по себе недостаточно.
 function transmit(ctx, obj) {
-  if(ctx!==current) return false;
+  if(ctx!==current || !ctx.link) return false;
   try {
     ctx.link.send(JSON.stringify({...obj,v:2,room:ctx.link.id}),obj.type==='live');
     return true;
@@ -579,10 +599,10 @@ function ping(ctx) {
   const n=++ctx.num;
   ctx.sent.set(n,performance.now());
   if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
-  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size});
+  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size,draughts:'ru'});
 }
 function connected(ctx) {
-  if(ctx.ready) return;
+  if(ctx.ready||ctx.detached) return;
   ctx.ready=true;
   loading('Проверяем связь','Ждём ответ от второго устройства…');
   ctx.sent=new Map(); ctx.num=0; ctx.echoes=0; ctx.last=performance.now();
@@ -615,6 +635,9 @@ function receive(ctx,data) {
   if (!m || m.room!==ctx.link.id || m.v!==2) return;
   if (m.type==='bye') { fail(ctx,'Друг вышел из игры.'); return; }
   if(m.type==='ping' && Number.isSafeInteger(m.n) && m.side===1-ctx.side) {
+    if((ctx.host?ctx.match.id:m.game)==='draughts'&&m.draughts!=='ru'){
+      fail(ctx,'На втором устройстве старые правила шашек. Обновите игру на обоих устройствах и подключитесь снова.');return;
+    }
     if((ctx.host?ctx.match.id:m.game)==='run' && m.courseSize!==course.size){
       fail(ctx,'На втором устройстве старая версия «Коридора». Обновите игру на обоих устройствах и подключитесь снова.');return;
     }
@@ -663,7 +686,10 @@ function receive(ctx,data) {
     pushChat(ctx,m.body,false); return;
   }
   if (m.type==='move' || m.type==='again') {
-    if (ctx.match.apply(m,1-ctx.side)) paint(ctx);
+    if (ctx.match.apply(m,1-ctx.side)) {
+      if(m.type==='again'&&ctx.review)notify('Друг предлагает реванш');
+      paint(ctx);
+    }
     else fail(ctx,'Позиции на телефонах не совпадают. Начните новую партию.');
   }
 }
@@ -716,7 +742,7 @@ function move(ctx,i) {
   if(ctx.paper) {ctx.paper.move(msg);return;}
   if(!m.apply(msg,ctx.local?m.next:ctx.side))return;
   if(ctx.training&&rewindable.has(m.id))ctx.checkpoints.push(msg.seq);
-  if(ctx.local||ctx.training||send(ctx,msg))paint(ctx);
+  if(ctx.local||ctx.training||send(ctx,msg)||ctx.detached)paint(ctx);
 }
 $('undo').onclick=()=>{
   const ctx=current;
@@ -770,7 +796,7 @@ function paint(ctx) {
     el.classList.toggle('on',side===active);
     $(side?'mintname':'redname').textContent=ctx.local?labels[side]:me?'Вы':ctx.training?'Бот':'Друг';
     const extra=$('stat'+side);
-    extra.textContent=statNames[id]?statNames[id]+' '+m.score[side]:id==='run'?'Стен '+m.stock[side]:
+    extra.textContent=id==='minigo'&&!m.finished?'Камней '+m.score[side]:statNames[id]?statNames[id]+' '+m.score[side]:id==='run'?'Стен '+m.stock[side]:
       ['boxes','pairs','kalah','draughts','flip'].includes(id)?({boxes:'Квадраты',pairs:'Пары',draughts:'Шашки',kalah:'Камни',flip:'Фишки'})[id]+' '+m.score[side]:'';
     extra.hidden=!extra.textContent;
   }
@@ -793,6 +819,19 @@ function paint(ctx) {
   $('turn').textContent=title;
   $('turn').classList.toggle('done',m.finished);
   if(!m.seq)$('arena').querySelectorAll('.prize').forEach(el=>el.remove());
+  const waiting=!!ctx.paper?.waiting;
+  $('game').classList.toggle('awaiting-code',waiting);
+  $('paper-wait').hidden=!waiting;
+  if(waiting){
+    $('turn').textContent='Ждём первый ход';
+    $('board').replaceChildren();
+    $('actions').replaceChildren();
+    $('move-info').textContent='';
+    $('ending').hidden=$('again').hidden=$('rematch-text').hidden=true;
+    $('paper-art').innerHTML=cover(id);
+    ctx.paper.paint();
+    return;
+  }
   if(changed&&m.seq&&device.option('still')!=='yes'&&$('arena').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     $('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
     if(m.finished&&m.winner!==null&&(ctx.local||m.winner===ctx.side)){
@@ -818,9 +857,9 @@ function paint(ctx) {
   paintTable(ctx,move,paint);
   $('ending').hidden=!m.finished;
   $('again').hidden=!m.finished;
-  $('again').disabled=!!ctx.stale || m.votes[ctx.side];
-  $('again').innerHTML=icon('again')+(m.votes[ctx.side]?'Ждём друга…':'Сыграть ещё');
-  $('rematch-text').hidden= !m.finished || !m.votes[1-ctx.side];
+  $('again').disabled=!ctx.detached&&(!!ctx.stale || m.votes[ctx.side]);
+  $('again').innerHTML=ctx.detached?icon('back')+'В меню':icon('again')+(m.votes[ctx.side]?'Ждём друга…':'Сыграть ещё');
+  $('rematch-text').hidden= ctx.detached || !m.finished || !m.votes[1-ctx.side];
   $('rematch-text').textContent='Друг предлагает реванш';
   ctx.paper?.paint();
   if(ctx.training)scheduleBot(ctx);
@@ -877,7 +916,7 @@ function seek(ctx,index){
   for(const i of [0,1]){
     $(i?'mint':'red').classList.toggle('on',i===p);
     const stat=$('stat'+i);
-    if(!stat.hidden)stat.textContent=stat.textContent.replace(/[0-9]+$/,m.id==='run'?m.stock[i]:m.score[i]);
+    if(m.id==='minigo')stat.textContent=(m.finished?'Очки ':'Камней ')+m.score[i];else if(!stat.hidden)stat.textContent=stat.textContent.replace(/[0-9]+$/,m.id==='run'?m.stock[i]:m.score[i]);
   }
   $('prev-step').disabled=!r.index;
   $('next-step').disabled=m.finished;
@@ -919,6 +958,7 @@ $('end-tape').onclick=()=>{if(current?.review)finishReplay(current)};
 $('again').onclick=()=>{
   const ctx=current, m=ctx.match;
   if(ctx.review||!m.finished)return;
+  if(ctx.detached){home();return}
   if(ctx.paper&&!ctx.paper.readyForRematch())return;
   const msg={type:'again',round:m.round};
   if(!m.apply(msg,ctx.side)) return;
@@ -931,6 +971,7 @@ $('again').onclick=()=>{
 $('leave').onclick=()=>{
   const ctx=current;
   if(ctx.review){finishReplay(ctx);return}
+  if(ctx.detached){home();return}
   const note=ctx.training?'Тренировка завершится. Сохранённая игра на двоих останется на месте.':
     ctx.local&&ctx.saved&&!ctx.match.finished?'Партия сохранена на этом устройстве. Продолжить можно из каталога.':
     ctx.match.finished?'Результат записан. Вы можете остаться и сыграть ещё раз.':
@@ -941,7 +982,12 @@ $('leave').onclick=()=>{
     <button class="btn" id="quit">Выйти в меню</button>`);
   $('stay').onclick=()=>modal.close();
   $('quit').onclick=()=>{
-    if(current.link) send(current,{type:'bye'});
+    // Завершающий ход может ждать подтверждения сообщения в чате.
+    // Порядковые номера защищают сторону получателя от повторного хода.
+    if(ctx.link){
+      for(const item of ctx.queue)if(!transmit(ctx,item))break;
+      if(ctx.link)transmit(ctx,{type:'bye'});
+    }
     home();
   };
 };

@@ -11,12 +11,13 @@ export const games = {
   xo:['Крестики-нолики','Быстрые','1–2 мин','Поставьте три знака в ряд.',
     'Ходите по очереди в пустые клетки. Крестики начинают. Соберите три своих знака по горизонтали, вертикали или диагонали. Если все клетки заняты и победителя нет, это ничья.'],
   draughts:['Шашки','Тактика','10–15 мин','Возьмите все шашки соперника или лишите его хода.',
-    'Английские шашки. Коралл начинает и идёт вверх, мята идёт вниз. Простая шашка ходит по диагонали на одну клетку вперёд и бьёт только вперёд.',
-    'Нажмите на шашку в белом кольце, затем на жёлтую точку. До хода можно выбрать другую шашку.',
-    'Взятие обязательно. Перепрыгните через соседнюю шашку соперника на свободную клетку за ней. Если бить может только одна шашка, она уже выбрана. Пунктиром отмечено, кого можно взять.',
-    'Если есть несколько вариантов взятия, выбирайте любой. Пока можно бить дальше, продолжайте той же шашкой.',
-    'На дальнем краю шашка становится дамкой и завершает ход. Дамка с короной ходит по диагонали на одну клетку. Ходить и бить она может в обе стороны.',
-    'Ничья наступает при третьем повторении позиции с той же очередью хода или после 80 ходов подряд без взятий и ходов простыми шашками.'],
+    'Русские шашки. Коралл начинает и идёт вверх, мята идёт вниз. Простая шашка ходит на одну клетку вперёд по диагонали, а бьёт и вперёд, и назад.',
+    'Взятие обязательно. Перепрыгните через соседнюю фигуру соперника на свободную клетку за ней. При нескольких вариантах можно выбрать любой.',
+    'Дамка ходит на любое расстояние по свободной диагонали в обе стороны. При взятии перепрыгните одну чужую фигуру и выберите любую свободную клетку за ней до следующей фигуры.',
+    'Если можно взять ещё, продолжайте той же фигурой. На последнем ряду шашка сразу становится дамкой и продолжает бой уже как дамка.',
+    'Побитые фигуры снимаются только в конце хода. Перепрыгнуть их повторно нельзя. Одну и ту же свободную клетку можно посетить снова.',
+    'Коснитесь фигуры в белом кольце и жёлтой точки или перетащите фигуру. Если бить может только одна фигура, она уже выбрана.',
+    'Ничья при третьем повторении позиции с той же очередью хода или после 15 ходов каждого только дамками без взятия. Для окончаний с малым числом фигур действуют отдельные ограничения.'],
   pairs:['Пары','На память','2–4 мин','Соберите больше пар, чем соперник.',
     'На поле 16 карт и 8 разных рисунков. Откройте две карты по очереди. Если рисунки совпали, карты останутся открытыми и окрасятся в ваш цвет. Вы получите очко и ещё один ход.',
     'Если рисунки разные, запомните их места. Когда полоски под рисунками исчезнут, карты закроются и ход перейдёт к сопернику.',
@@ -232,40 +233,95 @@ const pairs={
     }
   }
 };
-// Короткая дамка, обязательное взятие и продолжение серии одной шашкой.
-function draughtMoves(m,side,locked=-1){
+// Русские шашки. Луч заканчивается у второй фигуры, своей или уже побитой.
+const diagonals=dirs.slice(4);
+export function draughtMoves(m,side,locked=-1){
   const simple=[],jumps=[],b=m.board;
-  for(const i of range(64)){
-    if(b[i]<0||b[i]%2!==side||(locked>=0&&i!==locked)) continue;
-    for(const y of (b[i]>=2?[1,-1]:[side?1:-1]))for(const x of [-1,1]){
-      const j=neighbor(i,x,y,8),k=neighbor(i,x*2,y*2,8);
-      if(j<0)continue;
-      if(b[j]===-1)simple.push(i*64+j);
-      else if(b[j]%2!==side&&b[k]===-1)jumps.push(i*64+k);
+  for(let i=locked<0?0:locked;i<(locked<0?64:locked+1);i++){
+    if(b[i]<0||b[i]%2!==side)continue;
+    const king=b[i]>=2;
+    for(const [x,y] of diagonals){
+      let j=neighbor(i,x,y,8);
+      while(j>=0&&b[j]===-1){
+        if(locked<0&&!jumps.length&&(king||y===(side?1:-1)))simple.push(i*64+j);
+        if(!king)break;
+        j=neighbor(j,x,y,8);
+      }
+      if(j<0||b[j]<0||b[j]%2===side||m.captured?.includes(j))continue;
+      for(let k=neighbor(j,x,y,8);k>=0&&b[k]===-1;k=neighbor(k,x,y,8)){
+        jumps.push(i*64+k);
+        if(!king)break;
+      }
     }
   }
-  return jumps.length||locked!==-1?jumps:simple;
+  return jumps.length||locked>=0?jumps:simple;
+}
+export function draughtVictim(board,from,to){
+  const dx=to%8-from%8,dy=(to>>3)-(from>>3);
+  if(!dx||Math.abs(dx)!==Math.abs(dy))return -1;
+  const step=Math.sign(dy)*8+Math.sign(dx);
+  for(let i=from+step;i!==to;i+=step)if(board[i]>=0)return i;
+  return -1;
+}
+// Один участок хода. Бот использует тот же переход, что и игроки.
+export function draughtStep(m,v){
+  const a=v>>6,b=v%64,raw=m.board[a],side=m.turn;
+  m.victim=draughtVictim(m.board,a,b);
+  m.taken=m.victim<0?-1:m.board[m.victim];
+  m.crowned=raw<2&&(b>>3)===side*7;
+  m.from=a;m.last=b;m.board[a]=-1;m.board[b]=m.crowned?raw+2:raw;
+  m.quiet=m.victim>=0||raw<2?0:m.quiet+1;
+  m.lock=-1;
+  if(m.victim>=0){
+    m.captured.push(m.victim);
+    const next=draughtMoves(m,side,b);
+    if(next.length){m.lock=b;return next}
+    for(const i of m.captured)m.board[i]=-1;
+    m.captured=[];
+  }
+  return [];
+}
+// Считаем только законченные ходы. Каждый прыжок серии передаётся отдельно.
+function draughtDraw(m,side){
+  if(m.quiet>=30)return 'По 15 ходов дамками без взятия';
+  const b=m.board,n=m.score[0]+m.score[1];
+  if(n>7)return '';
+  const both=b.includes(2)&&b.includes(3);
+  m.stable=both&&m.taken<0&&!m.crowned?m.stable+1:0;
+  const limit=n<=3?5:n<=5?30:60;
+  if(m.stable>=limit*2)return 'По '+limit+' ходов без изменения сил';
+  // Большая дорога проходит от a1 до h8. Ходы отсчитываем с того
+  // момента, когда одинокая дамка заняла её против трёх фигур.
+  const strong=m.score[0]>m.score[1]?0:1,weak=1-strong;
+  const lone=b.indexOf(weak+2);
+  const road=n===4&&m.score[weak]===1&&lone>=0&&lone%7===0;
+  if(!road||m.taken>=0||m.crowned&&side===weak)m.road=0;
+  else if(side===strong&&++m.road>=5)return 'Дамка удержала большую дорогу';
+  const dominant=m.score[weak]===1&&lone>=0&&b.filter(v=>v===strong+2).length>=3;
+  if(!dominant)m.bearing=null;
+  else if(m.bearing===null)m.bearing=0;
+  else if(side===strong&&++m.bearing>=15)return 'Дамку не взяли за 15 ходов';
+  return '';
 }
 const draughts={
   init(m){
     m.board=range(64).map(i=>((i%8+Math.floor(i/8))%2?(i<24?1:i>=40?0:-1):-1));
-    m.lock=-1;m.score=[12,12];m.quiet=0;m.taken=-1;m.crowned=false;
+    m.lock=-1;m.score=[12,12];m.quiet=0;m.taken=m.victim=-1;m.crowned=false;m.captured=[];
+    m.road=m.stable=0;m.bearing=null;m.drawReason='';
   },
   legal(m){return draughtMoves(m,m.turn,m.lock)},
   act(m,v){
-    const a=v>>6,b=v%64,raw=m.board[a],side=m.turn;
-    const hit=Math.abs(a-b)>9,promote=raw<2&&Math.floor(b/8)===side*7;
-    m.from=a;m.board[a]=-1;m.board[b]=promote?raw+2:raw;m.last=b;
-    // Для анимации сохраняем тип снятой шашки, включая дамку.
-    m.taken=hit?m.board[(a+b)/2]:-1;m.crowned=promote;
-    if(hit){m.board[(a+b)/2]=-1;m.score[1-side]--}
-    m.lock=-1;
-    if(hit&&!promote&&draughtMoves(m,side,b).length){m.repeat=true;m.lock=b;m.note='Бейте дальше той же шашкой'}
-    m.quiet=hit||raw<2?0:m.quiet+1;
-    if(!m.repeat&&!draughtMoves(m,1-side).length)m.end(side);
-    else if(m.quiet>=80)m.end(null);
+    const side=m.turn,more=draughtStep(m,v);
+    if(m.taken>=0)m.score[1-side]--;
+    if(more.length){
+      m.repeat=true;
+      m.note=m.crowned?'Бейте дальше дамкой':m.board[m.last]>=2?'Бейте той же дамкой':'Бейте той же шашкой';
+      return;
+    }
+    if(!draughtMoves(m,1-side).length)m.end(side);
+    else if((m.drawReason=draughtDraw(m,side)))m.end(null);
   },
-  key(m){return m.board.join('')+'/'+m.turn+'/'+m.lock}
+  key(m){return m.board.join('')+'/'+m.turn+'/'+m.lock+'/'+m.captured.join(',')}
 };
 const rules={run,four:lineGame(7,4,6),xo:lineGame(3,3),five:lineGame(9,5),flip,boxes,nim,pairs,draughts,kalah};
 export function register(id,info,rule){

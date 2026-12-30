@@ -29,7 +29,7 @@ for(const hard of [false,true]){
  move(m,decide(m,hard));assert.equal(m.lock,28);
  move(m,decide(m,hard));assert.equal(m.winner,0);
  m=fixture('draughts',{17:0,10:1,12:1});move(m,decide(m,hard));
- assert.equal(m.board[3],2);assert.equal(m.turn,1);
+ assert.equal(m.board[3],2);assert.equal(m.turn,0);assert.equal(m.lock,3);move(m,decide(m,hard));assert.equal(m.winner,0);
  m=fixture('race',{6:0,24:0,25:1});move(m,decide(m,hard));assert.equal(m.winner,0);
  m=fixture('race',{7:0,24:1,30:0,32:0});move(m,decide(m,hard));assert.equal(m.winner,0);
  m=fixture('race',{12:0,28:1,33:0});move(m,decide(m,hard));assert.equal(m.last,28);

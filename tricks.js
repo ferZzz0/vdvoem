@@ -91,13 +91,17 @@ const color=s=>s%2?' tr-red':'';
 function face(c,trump){
   return `<span class="tr-card${color(suit(c))}" aria-hidden="true" data-rank="${ranks[rank(c)]}"><b>${ranks[rank(c)]}</b>${symbol(suit(c))}${trumped(c,trump)?crownIcon:''}</span>`;
 }
-function cardsOnTable(m,viewer,{local,training}){
+function cardsOnTable(m,viewer,{local,training},legal){
   const previous=!m.board.length&&m.tricks.length?m.tricks[m.tricks.length-1]:null;
   const leader=previous?previous.leader:m.board.length?1-m.turn:m.turn;
   const label=p=>local?seat(p):p===viewer?'Вы':training?'Бот':'Друг';
+  // Масть в пустой ячейке — подсказка только самому отвечающему.
+  // При свободном сбросе, передаче телефона и ожидании оставляем её нейтральной.
+  const required=m.board.length&&legal.length?suit(legal[0]):-1;
+  const symbolForReply=required>=0&&(required===suit(m.board[0])||required===m.trump)?symbol(required):'';
   const slot=(p,c)=>{
     const won=previous?.winner===p;
-    const figure=c===undefined?`<span class="tr-slot" aria-hidden="true">${symbol(p?1:0)}</span>`:face(c,m.trump);
+    const figure=c===undefined?`<span class="tr-slot" aria-hidden="true">${symbolForReply||'<i>?</i>'}</span>`:face(c,m.trump);
     const title=label(p)+(c===undefined?'':', '+name(c))+(won?', взятка':'');
     return `<div class="tr-place tr-seat${p}${won?' tr-won':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
   };
@@ -172,14 +176,21 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(ctx.training?'Бот':'Друг')+(m.board.length?' выбирает ответ':' начинает взятку'):hintFor(m,legal);
   }
   table.className='table tricks'+(fresh?' tr-new':'')+(review?' tr-review':'');
-  table.innerHTML=head+(review?'':cardsOnTable(m,viewer,ctx))+lower;
+  table.innerHTML=head+(review?'':cardsOnTable(m,viewer,ctx,legal))+lower;
   table.onclick=aid.onclick=e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled||ctx.closed||key!==m.round+'/'+m.seq)return;
     if(button.dataset.history!==undefined&&!hidden&&m.tricks.length){
-      ui.review=!review;redraw();return;
+      ctx.tricksTap=null;ui.review=!review;redraw();return;
     }
     if(review||ctx.stale||lock||wait||m.finished)return;
+    // Победитель отвечает и сразу начинает следующую взятку. Быстрый
+    // повтор в том же месте не должен отправить новую карту со сдвинувшейся руки.
+    if(e.isTrusted&&e.detail){
+      const last=ctx.tricksTap;
+      if(last&&e.timeStamp-last.at<280&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<10)return;
+      ctx.tricksTap={x:e.clientX,y:e.clientY,at:e.timeStamp};
+    }
     if(hidden){
       if(button.dataset.show!==undefined&&!(e.detail>1)){ui.hidden=false;ui.reveal=true;redraw()}
       return;

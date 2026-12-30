@@ -82,6 +82,12 @@
 #board.treasure .tr-won:after{width:40%;height:26%;background:#ffde4f;clip-path:polygon(0 0,25% 44%,50% 0,75% 44%,100% 0,88% 100%,12% 100%)}
 #board.treasure .tr-pirate svg{width:77%;height:77%;top:-5%}
 #board.treasure .tr-land{z-index:2}
+#board.treasure .tr-active{pointer-events:none}
+#board.treasure .tr-moving{z-index:4}
+#board.treasure .tr-moving svg{transform:translate(var(--tr-x),var(--tr-y)) scale(1.13);filter:drop-shadow(0 3px 1.5px #14275166)}
+#board.treasure .tr-moving .tr-jump{animation:none!important}
+#board.treasure .tr-moving .tr-gain,#board.treasure .tr-moving:after{visibility:hidden}
+#board.treasure .tr-open.tr-dock:before{border-color:#ffea63;box-shadow:0 0 0 2px var(--ink),0 0 0 4px #fff}
 #board.treasure .tr-jump{display:grid;place-items:center;position:absolute;inset:0}
 #board.treasure .tr-float{display:none}
 #board.treasure .tr-pirate .tr-gain{background:#165831;color:#fff4ab;box-shadow:0 0 0 1px white}

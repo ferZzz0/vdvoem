@@ -1,4 +1,5 @@
 import {rules as cornerRules} from './corners.js';
+import {draughtMoves,draughtStep,draughtVictim} from './board.js';
 
 // Ветви поиска работают с собственными досками. Число позиций ограничено,
 // поэтому выбор не зависит от скорости устройства и пауз системного таймера.
@@ -33,8 +34,8 @@ function search(m,legal,hard,game){
    if(depth<=0&&!game.extend)return game.value(s,ply);
    const list=game.moves(s);
    if(!list.length)return game.end?game.end(s):-WIN+ply;
-   if(s.quiet>=80)return 0;
-   if(depth<=0&&!(depth>-4&&game.extend(list)))return game.value(s);
+   if(game.draw?.(s))return 0;
+   if(depth<=0&&!game.extend(s,list,depth))return game.value(s);
    let high=-Infinity;
    for(const v of list){
      const next=game.play(s,v);
@@ -66,54 +67,45 @@ function search(m,legal,hard,game){
  return best;
 }
 
-// Английские шашки. Серия обязательных взятий остаётся ходом той же стороны.
-const diag=[-1,1].map(dy=>grid(8,(x,y)=>[-1,1].map(dx=>[
- pos(8,x+dx,y+dy),pos(8,x+2*dx,y+2*dy)
-]).filter(([j])=>j>=0)));
-const kingSteps=diag[0].map((up,i)=>up.concat(diag[1][i]));
-const jumps=v=>Math.abs((v>>6)-(v&63))>9;
-function draughtMoves({b,p,lock}){
- const steps=[],hits=[];
- for(let i=lock>=0?lock:0;i<(lock>=0?lock+1:64);i++){
-   if(b[i]<0||(b[i]&1)!==p)continue;
-   const dirs=b[i]>=2?kingSteps[i]:diag[p][i];
-   for(const [j,k] of dirs){
-     if(b[j]===-1){
-       if(lock<0&&!hits.length)steps.push(i*64+j);
-     }else if((b[j]&1)!==p&&k>=0&&b[k]===-1)hits.push(i*64+k);
-   }
- }
- return hits.length||lock>=0?hits:steps;
-}
+// Русские шашки. Один прыжок — один код, вся серия — один уровень поиска.
+// Движок сам проверяет бой назад, дальние посадки, превращения и преграды
+// из уже побитых шашек. В каждой ветви свои доска и список этих преград.
 const checkers={
  depth:7,shallow:()=>1,jitter:2,easy:44,budget:3500,
- start:m=>({b:m.board,p:m.turn,lock:m.lock,quiet:m.quiet}),
- moves:draughtMoves,extend:list=>jumps(list[0]),
- play({b,p,quiet},v){
-   const next=quietMove(b,v),from=v>>6,to=v&63,hit=jumps(v);
-   const crown=b[from]<2&&(to>>3)===p*7;
-   if(hit)next[(from+to)/2]=-1;
-   if(crown)next[to]+=2;
-   const s={b:next,p,lock:to,quiet:hit||b[from]<2?0:quiet+1};
-   if(hit&&!crown&&draughtMoves(s).length)return s;
-   s.lock=-1;s.p=1-p;
+ start:m=>m,
+ moves:s=>s.more.length?s.more:draughtMoves(s,s.turn,s.lock),
+ draw:s=>s.quiet>=30,
+ extend(s,list,depth){
+   // При обязательном взятии все ходы в списке — взятия. Длину прыжка
+   // проверять нельзя, дамка может пройти всю диагональ и без боя.
+   const v=list[0];
+   return s.lock>=0||depth>-4&&draughtVictim(s.board,v>>6,v&63)>=0;
+ },
+ play({board,turn,lock,quiet,captured},v){
+   const s={board:board.slice(),turn,lock,quiet,captured:captured.slice()};
+   s.more=draughtStep(s,v);
+   if(!s.more.length)s.turn^=1;
+   s.p=s.turn;
    return s;
  },
  repeat(m,s){
-   return m.seen.get(s.b.join('')+'/'+s.p+'/'+s.lock)||0;
+   return m.seen.get(s.board.join('')+'/'+s.turn+'/'+s.lock+'/'+s.captured.join(','))||0;
  },
  bonus(m,v){
    // При затяжном маневрировании продвигаем оставшиеся простые шашки,
    // если это не ведёт к немедленной потере материала.
    return m.board[v>>6]<2?Math.min(24,m.quiet):0;
  },
- value({b,p}){
+ value({board:b,p}){
    let score=0,ours=0,theirs=0;
    for(let i=0;i<64;i++){
      const t=b[i];if(t<0)continue;
      const x=i%8,y=i>>3,side=t&1,row=side?y:7-y;
      const center=7-Math.abs(x-3.5)-Math.abs(y-3.5);
-     const points=t>=2?175+center*3:100+center+row*3+(row===0?6:row===6?17:0);
+     // Дамки контролируют длинные диагонали. Простым особенно ценны
+     // предпоследняя горизонталь и прикрытие полей превращения.
+     const points=t>=2?295+center*4+(x+y===7?11:0):
+       100+center+row*3+(row===0?7:row===6?29:0);
      if(side===p){score+=points;ours++}else{score-=points;theirs++}
    }
    // При перевесе сближаем дамки с последними шашками соперника.

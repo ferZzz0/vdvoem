@@ -104,7 +104,20 @@ export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
  const current=()=>!ctx.closed&&!ctx.stale&&ctx.match===m&&ctx.key===key;
  table.onpointerdown=e=>{
    const button=e.target.closest('button[data-play]');
-   if(!e.isPrimary||e.button!==0||!current()||!button?.matches(source)||button.disabled)return;
+   if(!e.isPrimary||e.button!==0||!current()||!button||button.disabled)return;
+   // При передаче хода на одном экране то же место может сразу стать
+   // целью взятия или новой башней. Второй тап не ходит за соперника.
+   if(ctx.local){
+     const last=ctx.stonePress;
+     ctx.stonePress={time:e.timeStamp,cell:button.dataset.play,seq:m.seq,turn:m.turn,round:m.round};
+     if(last&&last.round===m.round&&last.seq+1===m.seq&&last.turn!==m.turn&&
+        last.cell===button.dataset.play&&e.timeStamp-last.time<230){
+       button.addEventListener('click',click=>{
+         if(click.isTrusted&&click.detail&&click.timeStamp-e.timeStamp<250)click.stopPropagation();
+       },{capture:true,once:true});
+     }
+   }
+   if(!button.matches(source))return;
    const previous=ctx.sel,from=Number(button.dataset.play),pointer=e.pointerId;
    const clear=()=>{table.onpointerup=table.onpointercancel=null;table.onpointermove=hover};
    let hover=table.onpointermove;
@@ -141,7 +154,7 @@ export function stoneDrag(table,ctx,m,redraw,source,destination,piece){
        }else{ctx.sel=previous;redraw()}
      };
      table.addEventListener('lostpointercapture',event=>{
-       if(event.pointerId===pointer&&current()&&table.contains(cell)){
+       if(event.target===table&&event.pointerId===pointer&&current()&&table.contains(cell)){
          clear();ctx.sel=previous;redraw();
        }
      },{once:true});
@@ -244,7 +257,11 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    const i=el?Number(el.dataset.play):-1;
    if(hover===i)return;
    hover=i;
-   table.querySelector('.crn-road').innerHTML=trace(options.get(i)||[]);
+   const line=table.querySelector('.crn-road');
+   line.innerHTML=trace(options.get(i)||[]);
+   if(el&&e.pointerType)el.onpointerleave=()=>{
+     if(hover===i){hover=-1;line.innerHTML=''}
+   };
  };
  if(!lock)stoneDrag(table,ctx,m,redraw,'.crn-source','.crn-dest','.crn-peg');
  table.onclick=e=>{

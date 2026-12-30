@@ -319,7 +319,10 @@ function drawCurling(m,aim,active){
  }
  if(active)body+=joint('guide',joint('meter',dot(0,0,13,'#ffdb5b66',ink,4)+dot(0,0,13,'none',gold,2.5)+
    line('M-18 0H-8M8 0H18M0-18V-8M0 8V18',ink,1.8)+dot(0,0,3,gold,ink,1)));
- return body;
+ // Даже верхние камни остаются на льду после столкновения. Отводим
+ // табло отдельное место, не перекрывая камни и прицел сильного броска.
+ return box(0,0,300,300,0,paint('dark'),'none')+
+  place(13.5,33,joint('rink',body),0,.91);
 }
 
 const wood=box(0,0,300,300,0,paint('dark'),'none')+
@@ -341,8 +344,12 @@ function drawBowling(m,aim,active){
   body+=joint('ball',bowlBall(teamPaint(m.shot.p)));
   if(m.shot.falls.length===m.shot.left.length)body+=flare(150,108,58);
  }
- if(active)body+=joint('guide',joint('launch',place(start,267,joint('meter',dashed(line('M0 0V-308',ink,3.2),'5 6')+
-   line('M-6-103L0-117 6-103 0-105Z',ink,2,gold)))+oval(start,284,21,5)+place(start,267,bowlBall(teamPaint(m.turn)))));
+ if(active){
+  const path=joint('meter',dashed(line('M0 0V-308',ink,3.2),'5 6')+
+    line('M-6-103L0-117 6-103 0-105Z',ink,2,gold));
+  // Перетаскивание и стрелки перемещают вместе шар, тень и пунктир.
+  body+=joint('guide',joint('launch',place(start,267,path+oval(0,17,21,5)+bowlBall(teamPaint(m.turn)))));
+ }
  return body;
 }
 const prompts={darts:'Яблочко +50',hoops:'Чисто +3',curling:'К центру!',bowling:'Страйк +12'};
@@ -524,9 +531,13 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  if(steer&&active){
   const steerAt=e=>{
    if(!inTurn())return;
-   const rect=table.getBoundingClientRect();
+   // Координаты отсчитываются внутри SVG, без рамки доски. Для короткого
+   // броска луч пересекает ближайшую отметку в 39 единицах от старта.
+   const field=id==='curling'?'.arc-rink > rect':'.arc-field';
+   const rect=table.querySelector(field)?.getBoundingClientRect?.()||table.getBoundingClientRect();
    const x=(e.clientX-rect.left)*300/rect.width,y=(e.clientY-rect.top)*300/rect.height;
-   steerTo(id==='curling'?32+(x-150)*148/(3*Math.max(65,263-y)):(x-55)/3);
+   const distance=263-clamp(y,iceY(63),iceY(0));
+   steerTo(id==='curling'?32+(x-150)*148/(3*distance):(x-55)/3);
   };
   table.onclick=steerAt;
   table.onpointerdown=e=>{
@@ -549,5 +560,11 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    motion.finished.then(unlock,unlock);
   }
  }
+ // Без анимации кнопка следующего игрока оказывается под тем же пальцем.
+ // После первого нажатия в дартсе на её месте также сразу появляется вторая.
+ // На короткое время блокируем лишь бросок, прицел уже можно настраивать.
+ if(active&&!flying&&submit?.ownerDocument&&(fresh||second)){
+  submit.disabled=true;
+  setTimeout(()=>{if(submit.isConnected&&inTurn())submit.disabled=false},second?140:240);
+ }
 }
-

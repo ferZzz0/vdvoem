@@ -9,7 +9,7 @@ export const info={
     'Лиса обязана перепрыгнуть через гуся на свободную точку по прямой, если может. Коснитесь стрелки или перетащите лису на неё. Продолжайте прыгать, пока есть такая возможность. Счётчик с пером показывает, сколько гусей поймано.',
     'Лиса выигрывает, когда остаются четыре гуся. Гуси побеждают, если лиса не может ни шагнуть, ни прыгнуть. При третьем появлении одной и той же позиции с той же очередью хода объявляется ничья.'],
   misere:['Крестики наоборот','Быстрые','1–2 мин','Избегайте трёх своих знаков в ряд.',
-    'Коралл ставит крестики и ходит первым. Мята ставит нолики. По очереди выбирайте пустые клетки на поле 4×4.',
+    'Коралл ставит крестики и ходит первым. Мята ставит нолики. По очереди выбирайте пустые клетки на поле 4×4. До отпускания пальца можно сдвинуть знак на другую пустую клетку.',
     'Кто поставит хотя бы три своих знака подряд по горизонтали, вертикали или диагонали, тот проиграет. Если поле заполнено и троек нет, объявляется ничья.'],
   stairs:['Ступени','Тактика','6–12 мин','Первым поднимитесь на третий этаж.',
     'Перетащите одного из своих двух строителей или выберите его и коснитесь соседней свободной клетки. Можно ходить по диагонали. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любую глубину.',
@@ -262,21 +262,25 @@ const icons={
 };
 // Читаемый след остаётся и при выключенной анимации. В крестиках рисуем
 // каждую завершённую прямую отдельно, включая пересечение последним знаком.
+function lossLines(m){
+  return axes.map(([x,y])=>m.line.filter(i=>(i%4-m.last%4)*y===(row(i,4)-row(m.last,4))*x))
+    .filter(line=>line.length>=3);
+}
+function segment(n,i,j,cl){
+  const xy=k=>[(k%n+.5)*64,(row(k,n)+.5)*64];
+  return '<path class="'+cl+'" pathLength="1" d="M'+xy(i)+'L'+xy(j)+'"/>';
+}
 function diagram(m,n,a,to){
-  const xy=i=>[(i%n+.5)*64,(row(i,n)+.5)*64];
-  const segment=(i,j,cl)=>'<path class="'+cl+'" pathLength="1" d="M'+xy(i)+'L'+xy(j)+'"/>';
   let s='';
   if(m.line){
-    for(const [x,y] of axes){
-      const line=m.line.filter(i=>(i%n-m.last%n)*y===(row(i,n)-row(m.last,n))*x);
-      if(line.length<3)continue;
+    for(const line of lossLines(m)){
       const l=Math.min(...line),r=Math.max(...line);
-      s+=segment(l,r,'tk-line-shadow')+segment(l,r,'tk-line');
+      s+=segment(n,l,r,'tk-line-shadow')+segment(n,l,r,'tk-line');
     }
   }else if(m.id==='amazons'){
-    if(to!==null)s+=segment(a,to,'tk-route');
+    if(to!==null)s+=segment(n,a,to,'tk-route');
     else if(a===null&&m.from>=0){
-      s+=segment(m.from,m.last,'tk-route')+segment(m.last,m.changed[0],'tk-shot');
+      s+=segment(n,m.from,m.last,'tk-route')+segment(n,m.last,m.changed[0],'tk-shot');
     }
   }
   return s?'<svg class="tk-diagram" viewBox="0 0 '+n*64+' '+n*64+'" aria-hidden="true">'+s+'</svg>':'';
@@ -292,7 +296,11 @@ function ground(id,i){
 }
 function tip(m,origin,to,jump){
   if(m.finished){
-    if(m.id==='misere')return m.line?'Линия из '+(m.board[m.last]?'ноликов':'крестиков'):'Поле заполнено без троек';
+    if(m.id==='misere'){
+      if(!m.line)return 'Поле заполнено без троек';
+      const count=lossLines(m).length;
+      return ['','Линия','Две линии','Три линии','Четыре линии'][count]+' из '+(m.board[m.last]?'ноликов':'крестиков');
+    }
     if(m.id==='fox')return m.winner===null?'Третий повтор позиции':m.geese===4?'Лиса поймала девять гусей':m.board[m.last]?'Лиса окружена':'У гусей нет хода';
     if(m.id==='stairs')return m.heights[m.last]===3?'На третьем этаже!':'Строители заперты';
     return 'Обе амазонки заперты';
@@ -313,49 +321,91 @@ function guide(hint,text,icon,back){
 }
 const delta=(x,y,n,prefix)=>'--'+prefix+'x:'+((x%n-y%n)*100)+'%;--'+prefix+'y:'+((row(x,n)-row(y,n))*100)+'%;';
 const angle=(i,j,n)=>Math.atan2(row(j,n)-row(i,n),j%n-i%n)*180/Math.PI;
+const jumpMark=(i,j)=>put(0,0,icons.jump,1,angle(i,j,7)+90);
 
-// Перетаскивание использует те же варианты, что и касания. Пока палец
-// не отпущен, двигается только рисунок, модель и выделение не меняются.
-function dragging(table,ctx,n,sources,valid){
+// Вторая часть хода не сдвигает фигуру повторно. Показываем результат
+// постройки либо линию прицеливания до отпускания пальца.
+function dragPreview(table,m,start,i,cell,aim){
+  if(m.id==='misere')return m.turn?'Поставить нолик':'Поставить крестик';
+  if(m.id==='fox')return jumped(start,i)?'Поймать гуся':'Шаг по линии';
+  if(m.id==='amazons'){
+    if(!aim)return 'Переместить амазонку';
+    table.querySelector('.tk-diagram').insertAdjacentHTML('beforeend',segment(6,start,i,'tk-sight'));
+    return 'Закрыть клетку';
+  }
+  const h=m.heights[i];
+  if(!aim)return h===3?'Шаг к победе':h?'Шаг на этаж '+h:'Шаг на землю';
+  cell.insertAdjacentHTML('beforeend',svg(tower(h+1),'tk-projection'));
+  return h===3?'Поставить купол':'Построить этаж '+(h+1);
+}
+function dragging(table,ctx,m,hint,sources,valid,aim){
   let drag;
+  const n=Math.sqrt(m.board.length),stamp=m.id==='misere';
+  const moving=!aim&&!stamp;
+  const guideText=hint.querySelector?.('.tk-help>span');
+  const before=guideText?.textContent;
+  const resetTarget=()=>{
+    table.querySelector('.tk-over')?.classList.remove('tk-over');
+    table.querySelector('.tk-sight,.tk-projection')?.remove();
+  };
   const index=(e,r)=>{
     const x=Math.floor(n*(e.clientX-r.left)/r.width),y=Math.floor(n*(e.clientY-r.top)/r.height);
     return x>=0&&y>=0&&x<n&&y<n?x+y*n:-1;
   };
   table.onpointerdown=e=>{
-    if(!sources||!valid()||!e.isPrimary||e.button!==0)return;
+    if(!sources.size||!valid()||!e.isPrimary||e.button!==0)return;
     ctx.tkEatClick=false;
     const rect=table.querySelector('.tk-grid').getBoundingClientRect();
     const start=index(e,rect);
     if(!sources.has(start))return;
     const cell=table.querySelector('[data-play="'+start+'"]');
+    // Зазор между кнопками не должен выбирать соседнюю клетку.
+    const bounds=cell.getBoundingClientRect();
+    if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)return;
     drag={rect,start,cell,pointer:e.pointerId,x:e.clientX,y:e.clientY,targets:sources.get(start)};
   };
   table.onpointermove=e=>{
     if(!drag||drag.pointer!==e.pointerId)return;
-    const {cell,x,y,rect,targets}=drag;
+    const {cell,x,y,rect,targets,start}=drag;
     const dx=e.clientX-x,dy=e.clientY-y;
     if(!drag.started){
-      if(dx*dx+dy*dy<49)return;
+      if(!(e.buttons&1)||dx*dx+dy*dy<49)return;
       drag.started=true;
       table.setPointerCapture?.(e.pointerId);
-      cell.classList.add('tk-dragging');
-      for(const i of targets.keys())table.querySelector('[data-play="'+i+'"]').classList.add('tk-drop');
+      table.classList.add('tk-sliding');
+      if(moving){
+        cell.classList.add('tk-dragging');
+        for(const i of targets.keys())table.querySelector('[data-play="'+i+'"]').classList.add('tk-drop');
+      }
     }
-    cell.style.setProperty('--grab-x',dx+'px');
-    cell.style.setProperty('--grab-y',dy+'px');
+    if(moving){
+      cell.style.setProperty('--grab-x',dx+'px');
+      cell.style.setProperty('--grab-y',dy+'px');
+    }
     const i=index(e,rect);
     if(i===drag.over)return;
     drag.over=i;
-    table.querySelector('.tk-over')?.classList.remove('tk-over');
-    if(targets.has(i))table.querySelector('[data-play="'+i+'"]').classList.add('tk-over');
+    resetTarget();
+    if(targets.has(i)){
+      const target=table.querySelector('[data-play="'+i+'"]');
+      target.classList.add('tk-over');
+      const message=dragPreview(table,m,start,i,target,aim);
+      if(guideText)guideText.textContent=message;
+    }else if(guideText)guideText.textContent=i===start||i===-1?'Отпустите для отмены':'Сюда нельзя';
   };
   table.onpointerup=table.onpointercancel=e=>{
     if(!drag||drag.pointer!==e.pointerId)return;
-    const {started,targets,rect}=drag;
+    const {started,targets,rect,cell}=drag;
     drag=null;
     if(!started)return;
-    for(const node of table.querySelectorAll('.tk-over,.tk-drop,.tk-dragging'))node.classList.remove('tk-over','tk-drop','tk-dragging');
+    resetTarget();
+    table.classList.remove('tk-sliding');
+    if(guideText)guideText.textContent=before;
+    if(moving){
+      cell.classList.remove('tk-dragging');
+      cell.style.removeProperty('--grab-x');cell.style.removeProperty('--grab-y');
+      for(const node of table.querySelectorAll('.tk-drop'))node.classList.remove('tk-drop');
+    }
     if(e.type==='pointercancel'||!valid())return;
     ctx.tkEatClick=true;
     const i=index(e,rect);
@@ -403,6 +453,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     targets.add(target);
     choices.set(target,actionFor(move));
   }
+  if(id==='misere')for(const i of choices.keys())drags.set(i,choices);
   const previewMove=to!==null&&ctx.tkPlaced!==to&&ctx.tkShown!==to;
   ctx.tkShown=to;ctx.tkPlaced=undefined;
   table.className='table tk tk-'+id+(fresh?' tk-fresh':'')+(previewed?' tk-previewed':'')+(to!==null?' tk-draft':'')+(previewMove?' tk-preview-step':'');
@@ -439,7 +490,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
       if(!foxTurn)label+=', отменить выбор';
       else cl.push('tk-hunter');
     }else if(target&&id!=='misere'){
-      const marker=jump?put(0,0,icons.jump,1,angle(a,i,n)+90):icons[action];
+      const marker=jump?jumpMark(a,i):icons[action];
       body+=svg(h?put(-6,-4,marker,.9):marker,'tk-marker');
       label+=', '+({step:'шаг',jump:'прыжок',aim:'выстрел',build:'построить этаж',cap:'поставить купол',climb:'подъём',win:'победный шаг'})[action];
       cl.push('tk-target','tk-'+action);
@@ -467,10 +518,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   table.innerHTML='<div class="tk-grid" style="--tk-n:'+n+'">'+(id==='fox'?field+foxScore(m):'')+buttons+diagram(m,n,a,to)+'</div>';
   aid.innerHTML='';
   const text=!m.finished&&ctx.stale?'Восстанавливаем связь…':!m.finished&&wait?(ctx.training?'Компьютер думает…':'Ход соперника'):tip(m,a,to,jump);
-  const sample=blocked?null:to!==null?(id==='stairs'?icons.build:icons.aim):jump?icons.jump:!foxTurn&&a!==null?icons.step:tokens[id][p];
+  const sample=blocked?null:to!==null?(id==='stairs'?icons.build:icons.aim):
+    jump?(targets.size===1?jumpMark(a,options[0][1]):feather):
+    !foxTurn&&a!==null?icons.step:tokens[id][p];
   const back=!blocked&&!foxTurn&&a!==null?()=>choose(to===null?null:a):null;
   guide(hint,text,sample,back);
-  dragging(table,ctx,n,drags.size?drags:null,valid);
+  dragging(table,ctx,m,hint,drags,valid,to!==null);
   table.onclick=e=>{
     const btn=e.target.closest('button[data-play]');
     if(!btn||btn.disabled||!valid()||ctx.tkEatClick&&e.detail)return;

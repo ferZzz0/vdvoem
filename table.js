@@ -1,4 +1,4 @@
-import {range,steps,canWall,course,flips,squareEdges,sowPreview} from './board.js';
+import {range,steps,canWall,course,flips,squareEdges,sowPreview,draughtVictim} from './board.js';
 import {pawn,tones,artSvg,motif} from './art.js';
 import {renderers} from './library.js';
 import {chessPiece} from './chess-art.js';
@@ -22,6 +22,21 @@ function drawnMark(p){
  ).join('')).join('');
  return `<svg viewBox="0 0 80 80" aria-hidden="true"><use href="#i-${p?'o':'x'}mark"/><g class="line-ink">${ink}</g></svg>`;
 }
+// После перерисовки сохраняем клавиатурный фокус на доступной кнопке.
+// В «Четырёх в ряд» тот же столбец часто остаётся доступным.
+function focusLine(table,i){
+ const available=[...table.querySelectorAll('button[data-play]:enabled')];
+ (available.find(el=>Number(el.dataset.play)>=i)||available[0])?.focus({preventScroll:true});
+}
+function linePick(table,ctx,play){
+ return i=>{
+  const keyboard=document.activeElement?.matches('#board button:focus-visible');
+  play(i);
+  if(!keyboard||ctx.closed||document.querySelector('dialog[open]'))return;
+  if(ctx.peek)ctx.pairFocus=i;
+  else focusLine(table,i);
+ };
+}
 // На узком экране можно уточнить место пальцем до отпускания. Обычный
 // тап и клавиатура по-прежнему используют стандартный click кнопки.
 function aimAtCell(table,ctx,m,hint){
@@ -30,6 +45,9 @@ function aimAtCell(table,ctx,m,hint){
  table.onpointerdown=e=>{
   const first=e.target.closest('button[data-play]');
   if(!e.isPrimary||e.button!==0||!current()||!first||first.disabled)return;
+  // Иначе при резком уходе за край первая же pointermove не попадает
+  // на доску. Захват на кнопке сохраняет обычный click до начала переноса.
+  if(e.isTrusted)first.setPointerCapture?.(e.pointerId);
   const initial=hint.textContent;
   let over=null,drag=false;
   const aim=button=>{
@@ -95,7 +113,12 @@ export function paintTable(ctx,move,paint) {
    if(ctx.peek){
      const duration=1650;
      ctx.peekUntil=performance.now()+duration;
-     ctx.flipTimer=setTimeout(()=>{if(ctx.closed||ctx.key!==key)return;ctx.peek=false;paint(ctx)},duration);
+     ctx.flipTimer=setTimeout(()=>{
+      if(ctx.closed||ctx.key!==key)return;
+      ctx.peek=false;paint(ctx);
+      if(ctx.pairFocus!=null&&document.activeElement===document.body)focusLine(table,ctx.pairFocus);
+      ctx.pairFocus=null;
+     },duration);
    }
  }
  const wait=!ctx.local&&ctx.side!==m.next,lock=m.finished||ctx.stale||wait||ctx.peek;
@@ -147,6 +170,7 @@ export function paintTable(ctx,move,paint) {
      return item(label,i,contents,cls,style,!ok);
    });
    if(!cross&&!lock)aimAtCell(table,ctx,m,hint);
+   onPick=linePick(table,ctx,onPick);
    tip=reversi?'Удерживайте «+», чтобы увидеть захват':cross?'Соберите три знака в ряд':'Ставьте камни на пересечения';
  } else if(m.id==='four'){
    const drop=[215,260,300,335,365,395];
@@ -158,10 +182,11 @@ export function paintTable(ctx,move,paint) {
       const land=y===free-1;
       return `<span class="slot${recent(i)}${land?' land c'+p:''}${m.line?.includes(i)?' hot':''}" style="--fall:calc(${-(y+1)*106}% - ${(y+1)*7}px)">${b[i]<0?'':token(b[i])}</span>`
     }).join('');
-    const status=free?'фишка упадёт в ряд '+free:'заполнен';
+    const status=m.finished?'фишек '+(6-free):free?'фишка упадёт в ряд '+free:'заполнен';
     html+=item('Столбец '+(x+1)+', '+status+(m.last>=0&&m.last%7===x?', последний ход':''),x,col,'column','',!legal.includes(x));
    }
    if(!lock)aimAtCell(table,ctx,m,hint);
+   onPick=linePick(table,ctx,onPick);
    tip='Стрелка показывает, куда упадёт фишка';
  } else if(m.id==='run'){
    const {size,gaps,joints,wallCode}=course;
@@ -174,7 +199,7 @@ export function paintTable(ctx,move,paint) {
      const shown=allowed&&!lock;
      const goal=i<size?' to-red':i>=size*gaps?' to-green':'';
      const finish=shown&&Math.floor(i/size)===p*gaps;
-     const marker=who===p&&!m.finished?' runner c'+p:i===m.from?' departed':who>=0?' rival':'';
+     const marker=who<0?(i===m.from?' departed':''):m.finished?'':who===p?' runner c'+p:' rival';
      return item(tag(i,size)+(who>=0?', '+color(who):shown?jump(i)?', прыжок':', шаг':'')+(finish?', победа':''),i,who>=0?figure(who):'',
        'square'+goal+marker+(shown?' can c'+p+(jump(i)?' jump':'')+(finish?' goal-step':''):'')+(m.finished&&who===(m.winner^m.x)&&m.winner!==null?' hot':''),'',!allowed);
    });
@@ -266,6 +291,7 @@ export function paintTable(ctx,move,paint) {
    }
    onPick=a=>{
     if(press?.moved)return;
+    const keyboard=document.activeElement?.matches('button:focus-visible');
     if(typeof a==='string'&&a.startsWith('tool')){
       ctx.mode=Number(a.slice(4));
       ctx.preview=ctx.mode&&ctx.preview!==null?ctx.preview%joints+(ctx.mode===1?0:joints):null;re();
@@ -274,42 +300,78 @@ export function paintTable(ctx,move,paint) {
     else if(a==='confirm'){if(valid.has(ctx.preview))move(ctx,wallCode+ctx.preview)}
     else if(a>=wallCode){ctx.preview=ctx.preview===a-wallCode?null:a-wallCode;re()}
     else move(ctx,a);
+    if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]')){
+      // После поворота оставляем фокус на подтверждении. При снятии выбора
+      // возвращаемся к тому же стыку, без повторного обхода поля.
+      const next=aid.querySelector('.wall-ok:enabled')||table.querySelector('.anchor[data-play="'+a+'"]:enabled')||
+        table.querySelector('.anchor.valid,.square.can')||aid.querySelector('.active:enabled');
+      next?.focus({preventScroll:true});
+    }
    };
  } else if(m.id==='draughts'){
-   const jump=legal.some(a=>Math.abs((a>>6)-a%64)>9);
+   // Дальний ход дамки может быть тихим. При обязательном бое у каждой
+   // допустимой клетки приземления есть ровно одна пересекаемая фигура.
+   const jump=legal.length>0&&draughtVictim(b,legal[0]>>6,legal[0]%64)>=0;
    const src=new Set(legal.map(a=>a>>6));
    const forced=jump&&src.size===1;
    if(lock)ctx.sel=null;
    else if(forced)ctx.sel=m.lock>=0?m.lock:legal[0]>>6;
    const dst=legal.filter(a=>(a>>6)===ctx.sel).map(a=>a%64);
-   const targets=jump?dst.map(a=>(ctx.sel+a)/2):[];
+   const via=new Map(),landings=new Map();
+   if(jump)for(const to of dst){
+     const hit=draughtVictim(b,ctx.sel,to);
+     via.set(to,hit);
+     if(!landings.has(hit))landings.set(hit,[]);
+     landings.get(hit).push(to);
+   }
+   if(fresh||ctx.ray?.from!==ctx.sel)ctx.ray=null;
+   const chosen=ctx.ray?.hit;
    const crowns=i=>b[ctx.sel]<2&&Math.floor(i/8)===p*7;
-   const removed=fresh&&m.taken>=0?(m.from+m.last)/2:-1;
+   const pending=new Set(m.captured),victim=fresh?m.victim:-1;
+   const previous=fresh&&ctx.dBoard?.key===m.round+'/'+(m.seq-1)?ctx.dBoard:null;
+   if(ctx.dBoard?.key!==key)ctx.dBoard={key,pending,pieces:b.slice()};
+   // Совмещаем начало снятия с пересечением фигуры на диагонали.
+   if(victim>=0){
+     const part=Math.abs((victim-m.from)/(m.last-m.from));
+     table.style?.setProperty('--st-hit',ctx.stoneDrop?'0ms':Math.round(30+part*185)+'ms');
+   }
    const promotion=artSvg('<path d="M2 5l6 4 4-6 4 6 6-4-3 14H5Z" fill="#ffdf66" stroke="#162653" stroke-width="2"/><path d="M6 16h12" stroke="#b8690b" stroke-width="1.5"/>','0 0 24 24','st-crown');
    if(fresh&&ctx.stoneDrop)table.classList.add('st-drop');
    grid(8,i=>{
     const v=b[i],here=!lock&&src.has(i),there=dst.includes(i),dark=(i%8+Math.floor(i/8))%2;
-    const selected=i===ctx.sel,target=targets.includes(i),king=there&&crowns(i);
-    const piece=v>=0?token(v%2,v>=2):i===removed?
-      '<span class="draughts-taken" aria-hidden="true">'+token(m.taken%2,m.taken>=2)+'</span>':king?promotion:'';
-    const action=there?(jump?'взять фигуру, '+tag((ctx.sel+i)/2,8):'ход сюда')+(crowns(i)?', в дамки':''):
+    const selected=i===ctx.sel,target=landings.has(i),king=there&&crowns(i),blocked=pending.has(i);
+    const gone=victim>=0&&previous?.pending.has(i),old=gone?previous.pieces[i]:i===victim?m.taken:-1;
+    const piece=v>=0?token(v%2,v>=2):old>=0?
+      '<span class="draughts-taken'+(gone?' st-crossed':'')+'" aria-hidden="true">'+token(old%2,old>=2)+'</span>':king?promotion:'';
+    const action=there?(jump?'взять фигуру, '+tag(via.get(i),8):'ход сюда')+(king?', в дамки':''):
       v<0?'пусто':color(v%2)+(v>=2?', дамка':', шашка')+
-      (selected?', выбрана':here?jump?', нужно бить':', можно выбрать':target?', можно взять':'');
+      (blocked?', уже побита, путь закрыт':selected?', выбрана':here?jump?', нужно бить':', можно выбрать':
+       target?landings.get(i).length>1?', показать клетки за фигурой':', можно взять':'');
     return item(tag(i,8)+', '+action,i,piece,
      'square '+(dark?'dark':'')+(here?' pickable':'')+(there?' option':'')+(selected?' selected':'')+
-     (target?' target':'')+(king?' st-promote':'')+(i===m.from?' origin':'')+recent(i)+(i===m.last&&m.crowned?' crowned':''),'',!(here||there||target));
+     (target?' target':'')+(chosen!=null&&(i===chosen||via.get(i)===chosen)?' st-ray':'')+
+     (blocked?' st-crossed'+(i===victim?' st-hit':''):'')+
+     (king?' st-promote':'')+(i===m.from?' origin':'')+recent(i)+(i===m.last&&m.crowned?' crowned':''),'',blocked||!(here||there||target));
    });
    if(!lock)stoneDrag(table,ctx,m,re,'.pickable','.option, .target','.stone');
    if(ctx.sel===null){
-     tip=jump?'Нужно бить. Выберите шашку':!m.seq?'Нажмите или перетащите шашку':
+     tip=jump?'Нужно бить. Выберите фигуру':!m.seq?'Нажмите или перетащите шашку':
        b.includes(p+2)?'Выберите фигуру в белом кольце':p?'Выберите шашку. Ход вниз ↓':'Выберите шашку. Ход вверх ↑';
-   }else if(dst.some(crowns))tip=jump?'Взятие с выходом в дамки':'На корону — в дамки';
+   }else if(jump&&[...landings.values()].some(list=>list.length>1))tip='Выберите точку за фигурой';
+   else if(dst.some(crowns))tip=jump?'Взятие с выходом в дамки':'На корону — в дамки';
+   else if(jump&&b[ctx.sel]<2&&dst.some(i=>(i-ctx.sel)*(p?1:-1)<0))tip='Можно бить назад · нажмите цель';
    else tip=jump?'Нажмите на цель или точку':'Ходите на жёлтую точку';
-   if(m.finished)menu='<p class="st-result">'+(m.winner===null?(m.quiet>=80?'80 ходов дамками без взятия':'Позиция повторилась трижды'):
+   if(m.finished)menu='<p class="st-result">'+(m.winner===null?(m.drawReason||'Позиция повторилась трижды'):
      m.score.includes(0)?'Взята последняя шашка':'Больше нет доступных ходов')+'</p>';
    onPick=a=>{
      const keyboard=document.activeElement?.matches('#board button:focus-visible');
-     if(targets.includes(a))a=dst[targets.indexOf(a)];
+     const choices=landings.get(a);
+     if(choices?.length>1){
+       ctx.ray={from:ctx.sel,hit:a};re();
+       if(keyboard)table.querySelector('.option.st-ray')?.focus({preventScroll:true});
+       return;
+     }
+     if(choices)a=choices[0];
      if(dst.includes(a))move(ctx,ctx.sel*64+a);
      else if(!forced){ctx.sel=ctx.sel===a?null:a;re()}
      if(keyboard&&!ctx.closed){
@@ -334,6 +396,14 @@ export function paintTable(ctx,move,paint) {
    }
    for(let j=0;j<25;j++)html+=`<i class="pin" style="${point(j%5*25,Math.floor(j/5)*25)}"></i>`;
    tip=gains.includes(2)?'Линия с +2 закроет два квадрата':gains.some(Boolean)?'Замкните квадрат, чтобы ходить ещё':'Проведите линию или нажмите на неё';
+   onPick=i=>{
+     const keyboard=document.activeElement?.matches('.edge:focus-visible');
+     move(ctx,i);
+     if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]')){
+       const free=[...table.querySelectorAll('.edge:enabled')];
+       (free.find(el=>Number(el.dataset.play)>i)||free[0])?.focus({preventScroll:true});
+     }
+   };
    // Сохраняем нажатие на грань и разрешаем провести её от точки до точки.
    if(!lock){
      let start=null;
@@ -400,16 +470,11 @@ export function paintTable(ctx,move,paint) {
     const label='Карта '+(i+1)+', '+(face?names[m.deck[i]]:'закрыта')+(owned?', пара игрока «'+color(b[i])+'»':selected?', первая карта':'');
     return item(label,i,(face&&!flip&&!peek?'':back)+front,'memory'+(face?' face':'')+state+(flip?' uncover':''),'',owned||selected);
    });
-   tip=ctx.peek?'Пары нет. Запомните карты':ctx.sel===null?(m.score[0]+m.score[1]===7?'Откройте последнюю пару':'Откройте первую карту'):'Найдите '+twins[m.deck[ctx.sel]];
-   onPick=a=>{
+   tip=ctx.peek?'Пары нет. Запомните карты':ctx.sel===null?'Откройте первую карту':'Найдите '+twins[m.deck[ctx.sel]];
+   onPick=linePick(table,ctx,a=>{
     if(ctx.sel!==null)return move(ctx,ctx.sel*16+a);
-    const keyboard=document.activeElement?.matches('#board button:focus-visible');
     ctx.sel=a;re();
-    if(keyboard&&!ctx.closed){
-     const available=[...table.querySelectorAll('.memory:enabled')];
-     (available.find(el=>Number(el.dataset.play)>a)||available[0])?.focus({preventScroll:true});
-    }
-   };
+   });
  } else if(m.id==='nim'){
    const count=ctx.sel===null?0:b[ctx.sel>>3]-ctx.sel%8,total=b.reduce((s,n)=>s+n,0);
    for(const [j,n] of b.entries()){
@@ -431,8 +496,12 @@ export function paintTable(ctx,move,paint) {
    }
    tip=count?(count===total?'Последний кристалл принесёт победу':'На поле останется · '+(total-count)):'Берите кристалл и все справа от него';
    onPick=a=>{
-      if(a==='take'){if(legal.includes(ctx.sel))move(ctx,ctx.sel);return}
       const keyboard=document.activeElement?.matches('button:focus-visible');
+      if(a==='take'){
+        if(legal.includes(ctx.sel))move(ctx,ctx.sel);
+        if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]'))table.querySelector('.jewel:enabled')?.focus({preventScroll:true});
+        return;
+      }
       if(a==='less'||a==='more')ctx.sel+=a==='less'?1:-1;
       else ctx.sel=ctx.sel===a?null:a;
       re();
@@ -485,6 +554,13 @@ export function paintTable(ctx,move,paint) {
    }
    tip=(p?'Ход сверху':'Ход снизу')+(extra.length?' · ★ ещё ход':'')+(legal.some(capture)?' · + захват':'');
    if(!lock){
+     onPick=i=>{
+       const keyboard=document.activeElement?.matches('.pit:focus-visible');
+       move(ctx,i);
+       if(keyboard&&!ctx.closed&&!document.querySelector('dialog[open]')){
+         table.querySelector('.pit:enabled')?.focus({preventScroll:true});
+       }
+     };
      let held=null;
      const clear=()=>{
        if(!held)return;
@@ -532,7 +608,7 @@ export function paintTable(ctx,move,paint) {
      ],{duration:210,delay:i*interval,easing:'ease-out'}));
    }
  }
- const again=m.id==='pairs'?'Пара найдена! Ещё один ход':m.id==='boxes'?'+'+m.changed.length+' · Ещё один ход':'Ещё один ход';
+ const again=m.id==='pairs'?(m.score[0]+m.score[1]===7?'Откройте последнюю пару':'Пара найдена! Ещё один ход'):m.id==='boxes'?'+'+m.changed.length+' · Ещё один ход':'Ещё один ход';
  hint.textContent=m.finished?'':ctx.stale?'Восстанавливаем соединение':ctx.peek?tip:wait?'Сейчас ход соперника':
    m.note||(m.repeat&&ctx.sel===null?again:tip);
  const respond=e=>{

@@ -140,6 +140,12 @@
 #board.pz .pz-sign {width:18%;height:95%;background:#fff;border:var(--pz-stroke) solid var(--ink);box-shadow:0 2px var(--ink),inset 0 -3px #dadcff}
 #board.pz .pz-sign svg {width:85%;height:85%}
 #board.pz .pz-sign.pz-spent {background:#b4c5f8;box-shadow:inset 0 2px #2631754a}
+#board.pz .pz-sign.pz-unavailable {opacity:.55;box-shadow:none}
+#board.pz .pz-loaded:enabled:after {
+  content:"×";position:absolute;top:-3%;right:-3%;display:grid;place-items:center;
+  width:38%;aspect-ratio:1;border:1px solid #162653;border-radius:50%;
+  background:white;color:#162653;font:800 clamp(10px,4cqmin,16px)/1 Arial,sans-serif;pointer-events:none
+}
 .pz-sign b {position:absolute;bottom:-4%;right:-4%;display:grid;place-items:center;width:39%;aspect-ratio:1;border-radius:50%;font-size:.92em;color:#152451;background:#ffdd69;border:1px solid #13214f}
 .pz-bank {
   display:grid;
@@ -176,12 +182,19 @@
   60%{transform:translate(var(--pz-x),3%)}
   80%{transform:translateY(-4%)}
 }
-@keyframes pz-reveal {from{transform:perspective(120px) rotateX(90deg);opacity:.2}75%{transform:rotateX(-8deg)}}
+/* Переворачиваем только видимую крышку, область касания кнопки всегда
+   остаётся на месте, даже пока соседние клетки открываются волной. */
+@keyframes pz-reveal {from{transform:scaleY(1)}to{transform:scaleY(0)}}
 @keyframes pz-fly {0%{opacity:0;transform:translateY(15%)}20%,62%{opacity:1}to{transform:translateY(-80%);opacity:0}}
 @keyframes pz-harvest {0%{transform:scale(.9)}28%{transform:scale(1.08)}100%{transform:translateY(-40%) rotate(16deg) scale(.1);opacity:0}}
 @keyframes pz-chime {from{transform:rotateY(80deg)}55%{transform:rotateY(-7deg) scale(1.04)}}
 @media(prefers-reduced-motion:no-preference) {
-  html:not(.still) .pz-fresh .pz-bounce {animation:pz-reveal .23s var(--pz-lag) ease-out backwards}
+  html:not(.still) .pz-fresh .pz-bounce:after {
+    content:"";position:absolute;inset:0;background:linear-gradient(#748cf8,#536bdf);
+    border-radius:inherit;box-shadow:inset 0 2px #e1edff9e,inset 0 -.97cqmin #334aa8d9;
+    transform-origin:top;pointer-events:none;
+    animation:pz-reveal .2s var(--pz-lag) ease-out both
+  }
   html:not(.still) .pz-fresh .pz-bomb.pz-last svg {animation:pz-pop .36s .13s ease-out backwards}
   html:not(.still) .pz-fresh .pz-new b,html:not(.still) .pz .pz-clicked,html:not(.still) .pz .pz-price,html:not(.still) .pz .pz-picked svg,html:not(.still) .pz .pz-added svg {animation:pz-pop .21s ease-out}
   html:not(.still) .pz .pz-closing svg,html:not(.still) .pz-fresh .pz-open.pz-chosen {animation:pz-chime .27s ease-out}

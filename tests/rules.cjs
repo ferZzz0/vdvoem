@@ -65,7 +65,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  b=new Match('kalah');b.board=[14,1,1,1,1,1,1,1,1,1,1,1,1,22];doIt(b,0);
  assert.equal(b.board[13],22);assert.equal(b.board[6],2);assert.equal(b.last,1);
  b=new Match('draughts');b.board.fill(-1);b.board[17]=0;b.board[10]=b.board[12]=1;b.score=[1,2];
- doIt(b,17*64+3);assert.equal(b.board[3],2);assert.equal(b.next,1);assert.equal(b.lock,-1);
+ doIt(b,17*64+3);assert.equal(b.board[3],2);assert.equal(b.next,0);assert.equal(b.lock,3);doIt(b,3*64+39);assert.equal(b.winner,0);
  for(const id of ids){
  let results=[0,0,0],total=0;
  for(let a=1;a<= (id==='run'?16:120);a++){
@@ -80,7 +80,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
     assert.deepEqual(m.board,c.board);
     if(id==='run'){assert.deepEqual(m.pawns,c.pawns);assert.deepEqual(m.walls,c.walls);assert.equal(m.stock[0]+m.stock[1]+m.walls.length,20)}
     if(id==='kalah')assert.equal(m.board.reduce((s,n)=>s+n),48);
-    if(id==='draughts')assert.equal(m.board.filter(x=>x>=0).length,m.score[0]+m.score[1]);
+    if(id==='draughts')assert.equal(m.board.filter(x=>x>=0).length-m.captured.length,m.score[0]+m.score[1]);
    }
    assert.equal(c.winner,m.winner);results[m.winner??2]++;total+=m.seq;
    for(const g of [m,c])for(const side of [0,1])assert.ok(g.apply({type:'again',round},side));

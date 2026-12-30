@@ -147,7 +147,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
  const who=ctx.local?names[previous]:(ctx.side^m.x)===previous?'Вы':rival;
  const report=who+' · '+(m.gain?labels[m.loot]+' '+signed(m.gain):'Ловушка без потерь');
  hint.textContent=m.finished?'Монеты · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
-  !m.seq?(wait?rival+' выбирает островок':'Выберите островок в белой рамке'):
+  !m.seq?(wait?rival+' выбирает островок':'Нажмите на островок или перетащите пирата'):
   m.repeat?(wait?'У вас нет хода · Ход '+(ctx.training?'бота':'друга'):(ctx.training?'Бот':'Соперник')+' застрял · Ходите ещё'):
   stops.length?report+' · ! — тупик':report;
  table.onclick=e=>{
@@ -155,5 +155,38 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
   if(!button||button.disabled||lock||ctx.closed||key!==m.round+'/'+m.seq)return;
   const i=Number(button.dataset.play);
   if(legal.includes(i))play(i);
+ };
+ // Пират не является допустимым ходом. Жест начинается на его месте,
+ // а точку назначения проверяем тем же списком правил, что и при нажатии.
+ if(!lock)table.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  const pirate=table.querySelector('.tr-active'),r=pirate.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  table.setPointerCapture(e.pointerId);
+  let dock=null;
+  const follow=ev=>{
+   const next=table.ownerDocument.elementFromPoint(ev.clientX,ev.clientY)?.closest('.tr-open');
+   if(next!==dock){
+    dock?.classList.remove('tr-dock');
+    dock=next&&table.contains(next)?next:null;
+    dock?.classList.add('tr-dock');
+   }
+  };
+  table.onpointermove=ev=>{
+   if(ev.pointerId!==e.pointerId||ctx.closed||ctx.stale||key!==m.round+'/'+m.seq)return;
+   pirate.classList.add('tr-moving');
+   pirate.style.setProperty('--tr-x',ev.clientX-e.clientX+'px');
+   pirate.style.setProperty('--tr-y',ev.clientY-e.clientY+'px');
+   follow(ev);
+  };
+  table.onpointerup=table.onpointercancel=ev=>{
+   if(ev.pointerId!==e.pointerId)return;
+   table.onpointerup=table.onpointermove=table.onpointercancel=null;
+   if(ev.type==='pointerup')follow(ev);
+   pirate.classList.remove('tr-moving');
+   pirate.style.removeProperty('--tr-x');pirate.style.removeProperty('--tr-y');
+   dock?.classList.remove('tr-dock');
+   if(dock&&ev.type==='pointerup'&&!ctx.stale&&!ctx.closed&&key===m.round+'/'+m.seq)dock.click();
+  };
  };
 }

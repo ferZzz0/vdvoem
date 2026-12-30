@@ -294,6 +294,7 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     state.waitingGoal=false;
     if(document.hidden||ctx.stale)state.touch=null;
     accumulator=0;view.dx=view.dy=0;history=[];
+    trail.setAttribute('points','');core.setAttribute('points','');
   }
   function visibility(){
     if(document.hidden)pause();
@@ -356,7 +357,8 @@ export function render({m,ctx,table,aid,hint,send,goal}){
   function draw(now,dt){
     const canPlay=ready(now);
     const scored=now-state.goalTime<840;
-    const tally=m.score[me]+' : '+m.score[other];
+    // Порядок чисел всегда совпадает с табло над полем и с итогами.
+    const tally=m.score[0]+' : '+m.score[1];
     let message='';
     if(!m.finished){
       if(scored&&!ctx.stale)message=(m.last===me?'Ваш гол!  ':'Гол друга  ')+tally;

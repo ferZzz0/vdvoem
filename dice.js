@@ -156,6 +156,14 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(cell>=32&&preview[cell-32]===0&&a!=='zero'){
       ui.confirm=cell-32;redraw();return;
     }
+    // После броска в том же месте сразу появляется кнопка переброса.
+    // Это же место занимает подтверждение нуля перед первым броском соперника.
+    if(e.detail>0){
+      const prev=ctx.fdTap;
+      if(cell<32&&prev&&prev.round===m.round&&prev.seq+1===m.seq&&
+        e.timeStamp-prev.at<210&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24)return;
+      ctx.fdTap={round:m.round,seq:m.seq,x:e.clientX,y:e.clientY,at:e.timeStamp};
+    }
     play(cell);
   };
 }

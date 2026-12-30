@@ -160,7 +160,7 @@ function preview(course,from,code){
     `<circle cx="${from[0]}" cy="${from[1]}" r="21.4" fill="none" stroke="#25376996" stroke-width="4.3"/>
      <circle transform="translate(${from}) rotate(-90)" r="21.4" fill="none" stroke="${gold}" stroke-width="3.3" stroke-dasharray="${level*8.404} 135"/>`;
 }
-function animateBall(table,{p,path,sunk}){
+function animateBall(table,{p,path,sunk},cupX){
   const distances=[0];
   for(let i=1;i<path.length;i++){
     const [x,y]=path[i-1],[u,v]=path[i];
@@ -170,7 +170,7 @@ function animateBall(table,{p,path,sunk}){
   const frames=path.map(([x,y],i)=>({
     transform:`translate(${x}px,${y}px)`,offset:distances[i]/travel*(sunk?.85:1)
   }));
-  if(sunk)frames.push({transform:'translate(180px,76px) scale(.43)',offset:1});
+  if(sunk)frames.push({transform:`translate(${cupX}px,76px) scale(.43)`,offset:1});
   const duration=clamp(200+travel*1.6,280,860),easing='cubic-bezier(.15,.43,.42,1)';
   table.querySelector('.gf-ball-'+p).animate?.(frames,{duration,easing});
   // Момент вспышки совпадает с отскоком даже на замедляющемся участке.
@@ -192,9 +192,11 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     (ctx.golfAim={key,...choose(cup[0]-from[0],cup[1]-from[1])});
   const current=()=>!ctx.closed&&!ctx.stale&&!lock&&!m.finished&&key===m.round+'/'+m.seq;
   const previous=m.shot;
+  const bothIn=m.finished&&m.board.every(pos=>dist2(pos)===0);
+  const cupX=i=>cup[0]+(bothIn?(i?5:-5):0);
   const pieces=[1-p,p].map(i=>{
     const [x,y]=m.board[i],sunk=!dist2(m.board[i]);
-    return `<g class="gf-ball-${i}" transform="translate(${x} ${y}) scale(${sunk?.43:1})">
+    return `<g class="gf-ball-${i}" transform="translate(${sunk?cupX(i):x} ${y}) scale(${sunk?.43:1})">
         ${p===i&&!m.finished?circle(0,0,16,'none','#fff',3)+circle(0,0,18,'none',ink,1.4):''}
         ${ball(i?mint:coral)}
       </g>`;
@@ -210,7 +212,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
      <g class="gf-aim"></g>${pieces}
    </svg>`;
   if(fresh&&previous&&!document.documentElement.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    animateBall(table,previous);
+    animateBall(table,previous,cupX(previous.p));
   }
   const reply=!dist2(m.board[0]);
   hint.textContent=m.finished?m.winner===null?'Ничья · '+(reply?'оба в лунке':'равное расстояние'):
@@ -228,6 +230,12 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     <button type="button" class="gf-hit" data-play="0">Удар</button>
   </div>`;
   const slider=aid.querySelector('input'),label=aid.querySelector('span'),hit=aid.querySelector('.gf-hit');
+  // На общем экране кнопка следующего игрока возникает прямо под пальцем.
+  // Прицеливаться можно сразу, повторное касание не тратит его удар.
+  if(ctx.local&&previous&&fresh){
+    hit.disabled=true;
+    setTimeout(()=>{if(current())hit.disabled=false},320);
+  }
   const aim=table.querySelector('.gf-aim');
   let lastCode=-1;
   function update(){
@@ -250,7 +258,7 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
   };
   aid.onclick=e=>{
     const button=e.target.closest('button[data-play]');
-    if(!button||!current())return;
+    if(!button||button.disabled||!current())return;
     if(button===hit){play(Number(hit.dataset.play));return}
     trial.angle=(trial.angle+(button.dataset.play==='left'?-1:1))&255;update();
   };

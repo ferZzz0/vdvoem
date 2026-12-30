@@ -1,11 +1,12 @@
 // Номер сеанса и действие сопровождаются контрольными цифрами от опечаток.
 // Последовательность предыдущих ходов учитывается и в QR, и при ручном вводе.
 import {renderCode,scanCamera} from './scan.js';
+import {Match} from './board.js';
 const $=id=>document.getElementById(id);
 export function initPaper(ctx,dialog,draw) {
   let game=ctx.host ? String(ctx.match.seed) : '';
   const sent=[];
-  const m=ctx.match;
+  let m=ctx.match,received=null;
   const modal=$('modal');
   // В дуэлях не показываем номер выбранного жеста в коде передачи.
   const hiddenPick=['penalty','rps'].includes(m.id);
@@ -15,10 +16,11 @@ export function initPaper(ctx,dialog,draw) {
     stop?.();
     stop=null;
   }
-  modal.addEventListener('close',cancel);
+  const onClose=()=>{if(!modal.open)cancel()};
+  modal.addEventListener('close',onClose);
   function ticket(id,cell) {
     const move=hiddenPick?pickCode(id,cell):cell+1;
-    const header=`VDM2.${m.id==='run'?'runclassic':m.id}.${id}.${m.round}.${m.seq}.${move}.`;
+    const header=`VDM2.${m.id==='run'?'runclassic':m.id==='draughts'?'russian':m.id}.${id}.${m.round}.${m.seq}.${move}.`;
     let check=0;
     for(const c of header+m.history) check=(check*31+c.charCodeAt(0))%97;
     const tail=String(check).padStart(2,'0');
@@ -28,28 +30,29 @@ export function initPaper(ctx,dialog,draw) {
     const last=sent[index];
     if(!last) return;
     cancel();
-    dialog('Покажите свой ход',`<div class="movecode">
+    const more=index<sent.length-1;
+    dialog(`Покажите ход ${last.num}`,`<div class="movecode">
       <p>${last.num===1 && m.round===0?'Друг выбирает эту же игру, «По QR» и «Присоединиться».':'На втором телефоне нажмите «Принять ход».'}</p>
       <canvas id="code" role="img" aria-label="QR-код хода"></canvas>
       <output id="digits">${last.short}</output>
       ${sent.length>1?`<div class="history"><button class="link" id="older" ${index?'':'disabled'}>Назад</button><b>Ход ${last.num}</b><button class="link" id="newer" ${index<sent.length-1?'':'disabled'}>Далее</button></div>`:''}
       <p>Отсканируйте QR-код или введите цифры на втором телефоне.${m.repeat&&!m.finished?' Передайте этот ход перед следующим.':''}</p>
-      <button id="shared" class="btn primary">${m.finished?'Код передан · К результату':'К полю'}</button>
+      <button id="shared" class="btn primary">${more?'Следующий код':m.finished?'Код передан · К результату':'К полю'}</button>
     </div>`);
     renderCode($('code'),last.payload);
     if(sent.length>1){
       $('older').onclick=()=>show(index-1);
       $('newer').onclick=()=>show(index+1);
     }
-    $('shared').onclick=()=>{last.confirmed=true;modal.close()};
+    $('shared').onclick=()=>{last.confirmed=true;if(more)show(index+1);else modal.close()};
   }
   function read() {
     if (m.finished || m.next===ctx.side) return;
     cancel();
-    dialog('Принять ход',`<div class="movecode">
-      <p>Наведите камеру на QR-код хода друга или введите цифры под ним.</p>
+    dialog(`Принять ход ${m.seq+1}`,`<div class="movecode">
+      <p>Раунд ${m.round+1}. Отсканируйте QR-код друга или введите цифры под ним.</p>
       <div class="scanner" id="scanbox"><video id="reader" muted playsinline autoplay></video></div>
-      <form id="digitsform"><input id="entry" inputmode="numeric" placeholder="Код от 5 до 8 цифр" aria-label="Код хода" autocomplete="off" maxlength="8" required>
+      <form id="digitsform"><input id="entry" inputmode="numeric" placeholder="Код от 5 до 8 цифр" aria-label="Код хода" autocomplete="off" maxlength="20" required>
       <button class="btn primary">Принять ход</button></form>
       <div role="status" id="issue" class="errorline"></div>
     </div>`);
@@ -63,8 +66,10 @@ export function initPaper(ctx,dialog,draw) {
         const cell=hiddenPick?[0,1,2].find(i=>pickCode(parsed[1],i)===+parsed[2]):+parsed[2]-1;
         const expected=ticket(parsed[1],cell);
         const valid=value===(manual?expected.short:expected.payload);
-        if(valid&&!game){m.seed=+parsed[1];m.reset()}
-        if(valid&&m.apply({type:'move',cell,seq:m.seq,round:m.round},1-ctx.side)) {
+        const next=valid&&!game?new Match(m.id,+parsed[1]):m;
+        if(valid&&next.apply({type:'move',cell,seq:m.seq,round:m.round},1-ctx.side)) {
+          m=ctx.match=next;
+          received=expected;
           game=parsed[1];
           sent.length=0;
           cancel();
@@ -73,20 +78,24 @@ export function initPaper(ctx,dialog,draw) {
           return true;
         }
       }
-      el.textContent='Код не подходит. Проверьте ход и номер раунда.';
+      el.textContent=value===(manual?received?.short:received?.payload)?
+        `Этот ход уже принят. Нужен ход ${m.seq+1}.`:
+        `Код не подходит. Нужен ход ${m.seq+1}, раунд ${m.round+1}.`;
+      if(manual){$('entry').focus();$('entry').select()}
       return false;
     }
-    $('digitsform').onsubmit=e=>{e.preventDefault();receive($('entry').value.trim(),true);};
+    $('digitsform').onsubmit=e=>{e.preventDefault();receive($('entry').value.replace(/[\s–—-]/g,''),true);};
     stop=scanCamera($('reader'),code=>receive(code,false),msg=>{
       if(!active() || !msg) return;
       $('scanbox').hidden=true;
-      el.textContent='Камера недоступна. Введите цифры вручную.';
+      if(!el.textContent)el.textContent='Камера недоступна. Введите цифры вручную.';
     });
   }
   $('read-move').onclick=read;
   $('show-move').onclick=()=>show();
   return {
     read,
+    get waiting(){return !game},
     readyForRematch(){
       if(!sent.length||sent.at(-1).confirmed)return true;
       show();
@@ -118,7 +127,7 @@ export function initPaper(ctx,dialog,draw) {
     },
     close(){
       cancel();
-      modal.removeEventListener('close',cancel);
+      modal.removeEventListener('close',onClose);
       $('read-move').onclick=$('show-move').onclick=null;
     }
   };

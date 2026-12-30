@@ -260,8 +260,8 @@ function drawCode({ctx,m,ui,btn,redraw,play,wait}){
   }).join('')+btn('check',m.finished?'Ответ':used>=0?'Уже было':'Проверить','pz-confirm',m.finished?'Ответ':'Проверить',full&&used<0)+'</div>';
   html+='<div class="pz-signs">'+signs.map((s,i)=>{
     const at=draft.indexOf(i);
-    return btn(i,svg(s)+(at>=0?'<b>'+(at+1)+'</b>':''),'pz-sign'+(at>=0?' pz-spent':''),
-      (at>=0?'Убрать ':'')+signNames[i],!full||at>=0,' aria-pressed="'+(at>=0)+'"');
+    return btn(i,svg(s)+(at>=0?'<b>'+(at+1)+'</b>':''),'pz-sign'+(at>=0?' pz-spent':full?' pz-unavailable':''),
+      (at>=0&&!m.finished?'Убрать ':'')+signNames[i],!full||at>=0,' aria-pressed="'+(at>=0)+'"');
   }).join('')+'</div>';
   const tip=m.finished?(m.winner===null?'Никто не угадал · Ответ внизу':'Код разгадан!'):wait?(ctx.training?'Бот':'Соперник')+' подбирает код':
     used>=0?'Было в попытке '+(used+1)+' · Замените знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
@@ -303,8 +303,15 @@ function prize(n){
   const pile=list(n).map(i=>at((i-(n-1)/2)*10,i%2===0?2:-4,coin,.88)).join('');
   return svg(pile,'-25 -18 50 36')+'<b>'+n+'</b>';
 }
+// Пауза не возобновляет отсчёт с нуля. Повторный показ доступен
+// только на остаток времени, в течение которого игрок ещё не видел призы.
+function pauseVaults(ui){
+  ui.seen=Math.max(0,Date.now()-ui.begin);
+  ui.phase=ui.seen>=3000?'choose':'ready';
+}
 function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
-  const old=ui.phase==='ready'&&m.opened;
+  const paused=ui.phase==='ready'&&ui.seen>0;
+  const old=ui.phase==='ready'&&!paused&&m.opened;
   const rows=old?old.rows:m.rows,cols=old?old.cols:ui.cols;
   const memorizing=ui.phase==='show',choosing=ui.phase==='choose';
   const elapsed=Math.max(0,Date.now()-ui.begin);
@@ -334,7 +341,7 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     ui.timer=setTimeout(()=>{
       ui.timer=null;
       if(ctx.closed||ctx.puzzle!==ui||ui.key!==m.round+'/'+m.seq)return;
-      if(ctx.stale||globalThis.document?.hidden||globalThis.document?.querySelector('dialog[open]'))ui.phase='ready';
+      if(ctx.stale||globalThis.document?.hidden||globalThis.document?.querySelector('dialog[open]'))pauseVaults(ui);
       else if(Date.now()>=ui.begin+3000)ui.phase='choose';
       redraw();
     },Math.min(1000,left));
@@ -342,14 +349,24 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     html+='<span class="pz-counter">'+picked+' из '+rows.length+'</span>'+btn('open','Открыть','pz-confirm','Открыть сейфы',complete);
     tip=complete?'Можно изменить выбор':'Выберите по сейфу в каждом ряду';
   }else{
-    html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',wait?(ctx.training?'Ход бота':'Ход друга'):'Запомнить · '+attempt+'/3','pz-confirm','Запомнить расположение монет');
-    tip=wait?(ctx.training?'Ожидаем ход бота':'Ожидаем ход соперника'):ctx.local&&old?'Передайте телефон · '+team(m.turn):'На запоминание 3 секунды';
+    // При передаче телефона «Открыть» и «Запомнить» занимают одно место.
+    // Второе касание двойного нажатия не должно расходовать чужую попытку.
+    const delay=ctx.local&&old?Math.max(0,(ctx.vaultHandoff||0)-Date.now()):0;
+    if(delay)ui.timer=setTimeout(()=>{
+      ui.timer=null;
+      if(!ctx.closed&&ctx.puzzle===ui&&ui.key===m.round+'/'+m.seq)redraw();
+    },delay);
+    const title=wait?(ctx.training?'Ход бота':'Ход друга'):paused?'Продолжить показ':'Запомнить · '+attempt+'/3';
+    html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',title,'pz-confirm',title,!delay);
+    tip=paused?'Показ на паузе · Осталось '+Math.ceil((3000-ui.seen)/1000)+' с':
+      wait?(ctx.training?'Ожидаем ход бота':'Ожидаем ход соперника'):ctx.local&&old?'Передайте телефон · '+team(m.turn):'На запоминание 3 секунды';
   }
   html+='</div>';
   function pick(v){
     if(v==='show'){
-      ui.begin=Date.now();ui.phase='show';
+      ui.begin=Date.now()-(ui.seen||0);ui.phase='show';
     }else if(v==='open'){
+      if(ctx.local)ctx.vaultHandoff=Date.now()+450;
       return play(cols.reduce((sum,x,y)=>sum+x*3**y,0));
     }else {cols[Math.floor(v/3)]=v%3;ui.cell=v}
     redraw();
@@ -366,7 +383,7 @@ export function render(env){
     key,draft:[null,null,null],fruit:-1,clue:-1,phase:'ready',begin:0,cols:Array(m.rows?.length||0).fill(-1),
     before:ctx.puzzle?.garden, garden:m.id==='garden'?m.board.slice():null
   };
-  if(ctx.stale&&ctx.puzzle.phase==='show')ctx.puzzle.phase='ready';
+  if(ctx.stale&&ctx.puzzle.phase==='show')pauseVaults(ctx.puzzle);
   const btn=(v,body,cl,label,ok=true,attrs='')=>{
     const data=String(v).startsWith('clue')?'data-clue':'data-play';
     return `<button type="button" class="${cl}" ${data}="${v}" aria-label="${label}"${attrs} ${lock||!ok?'disabled':''}>${body}</button>`;

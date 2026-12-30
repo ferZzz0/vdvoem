@@ -48,7 +48,11 @@ for(const id of ids){
   const m=new Match('amazons'),u=ui(m);
   assert.deepEqual(m.score,[24,24]);
   assert.equal(m.legal().length,360);
-  u.click(31);u.click(13);u.click(13);u.click(31);
+  u.click(31);u.click(13);
+  const previousShot=u.table.onclick;
+  u.click(13);u.click(31);
+  // Запоздалое касание из предыдущего этапа выбора не выпускает стрелу.
+  previousShot({target:{closest:()=>({dataset:{play:'31'}})}});
   assert.equal(m.history,'');
   assert.deepEqual(u.enabled(),[31,34]);
   u.click(31);u.click(13);u.click(31);
@@ -129,7 +133,9 @@ for(const [moves,loser,n] of [
   const m=new Match('misere');
   for(const i of moves)step(m,i);
   assert.ok(m.finished);assert.equal(m.winner,loser===null?null:1-loser);assert.equal(m.line?.length||0,n);
-  assert.equal((ui(m).table.innerHTML.match(/class="tk-line"/g)||[]).length,n===0?0:n===5?2:1);
+  const end=ui(m);
+  assert.equal((end.table.innerHTML.match(/class="tk-line"/g)||[]).length,n===0?0:n===5?2:1);
+  assert.match(end.hint.textContent,n===0?/без троек/:n===5?/Две линии/:/Линия из/);
 }
 let state=31;
 function random(a){
