@@ -1,4 +1,4 @@
-import {range,steps,canWall} from './board.js';
+import {range,steps,canWall,course} from './board.js';
 import {pawn,tones,artSvg,motif} from './art.js';
 const $=id=>document.getElementById(id);
 const token=(p,king=false)=>`<span class="stone c${p}">${king?artSvg('<path d="M3 6l5 4 4-6 4 6 5-4-3 13H6Z" fill="#ffda5b" stroke="#142451" stroke-width="2"/>','0 0 24 24','crown'):''}</span>`;
@@ -17,7 +17,7 @@ export function badge(id,p){
 }
 export function paintTable(ctx,move,paint) {
  const m=ctx.match,p=m.turn,table=$('board'),aid=$('actions'),hint=$('move-info');
- const key=m.round+'/'+m.seq;
+ const key=m.round+'/'+m.seq,fresh=key!==ctx.key&&m.seq>0;
  if(key!==ctx.key){
    ctx.key=key;ctx.sel=null;ctx.mode=0;ctx.preview=null;
    clearTimeout(ctx.flipTimer);
@@ -48,40 +48,42 @@ export function paintTable(ctx,move,paint) {
       const i=x+y*7;
       return `<span class="slot${recent(i)}${m.line?.includes(i)?' hot':''}" style="--fall:${-(y+1)*118}%">${b[i]<0?'':token(b[i])}</span>`
     }).join('');
-    html+=item('Столбец '+(x+1),x,col,'column','',!legal.includes(x));
+    html+=item('Столбец '+(x+1)+', свободно '+range(6).filter(y=>b[y*7+x]===-1).length,x,col,'column','',!legal.includes(x));
    }
    tip='Нажмите на столбец, чтобы опустить фишку';
  } else if(m.id==='run'){
+   const {size,gaps,joints,wallCode}=course;
    const k=ctx.mode;
-   const targets=legal.filter(a=>(a>=50)===(k===1));
-   grid(7,i=>{
-     const a=i+(k===1?50:0),valid=k<2&&targets.includes(a),who=m.pawns.indexOf(i);
+   table.style.setProperty('--n',size);
+   grid(size,i=>{
+     const valid=k===0&&legal.includes(i),who=m.pawns.indexOf(i);
      const shown=valid&&!wait&&!ctx.stale&&!m.finished;
-     const goal=i<7?' to-red':i>41?' to-green':'';
-     return item(tag(i,7)+(who>=0?', '+color(who):shown?k===1?', рывок':', шаг':''),a,who>=0?figure(who):'',
+     const goal=i<size?' to-red':i>=size*gaps?' to-green':'';
+     return item(tag(i,size)+(who>=0?', '+color(who):shown?', шаг':''),i,who>=0?figure(who):'',
        'square'+goal+(shown?' can c'+p:'')+(m.finished&&who===(m.winner^m.x)&&m.winner!==null?' hot':''),'',!valid);
    });
-   const pos=w=>point((w%6+1)*100/7,(Math.floor(w%36/6)+1)*100/7);
-   const wall=(w,who,preview=false)=>`<span class="wall c${who} ${w<36?'horiz':'vert'}${preview?' preview':''}" style="${pos(w)}"></span>`;
+   const pos=w=>point((w%gaps+1)*100/size,(Math.floor(w%joints/gaps)+1)*100/size);
+   const wall=(w,who,preview=false)=>`<span class="wall c${who} ${w<joints?'horiz':'vert'}${preview?' preview':''}" style="${pos(w)}"></span>`;
    m.walls.forEach((v,j)=>html+=wall(v,m.owners[j]));
-   if(k>=2&&!lock){
+   if(k&&!lock){
     html+='<div class="wall-dim"></div>';
-    for(let i=0;i<36;i++){
-      const w=i+(k===2?0:36),ok=canWall(m,w);
-      html+=item((w<36?'Горизонтальная':'Вертикальная')+' стена, '+tag(i,6),100+w,'','anchor'+(ok?' valid':'')+(w===ctx.preview?' selected':''),pos(w),!ok);
+    for(let i=0;i<joints;i++){
+      const w=i+(k===1?0:joints),ok=canWall(m,w);
+      html+=item((w<joints?'Горизонтальная':'Вертикальная')+' стена, '+tag(i,gaps),wallCode+w,'','anchor'+(ok?' valid':'')+(w===ctx.preview?' selected':''),pos(w),!ok);
     }
     if(ctx.preview!==null)html+=wall(ctx.preview,p,true);
    }
    if(!m.finished){
-    const labels=['Шаг','Рывок','Стена —','Стена |'];
-    menu='<div class="pick">'+labels.map((v,i)=>item(v,'tool'+i,v,k===i?'active':'','',i===1&&!legal.some(a=>a>=50)||i>=2&&m.stock[p]===0)).join('')+'</div>';
-    if(k>=2&&ctx.preview!==null)menu+=item('Поставить стену','confirm','Поставить стену','btn primary wall-ok');
-    tip=k===0?(p?'Идите к нижнему краю ↓':'Идите к верхнему краю ↑'):k===1?'Выберите точку для двойного шага':'Выберите стык для стены или вернитесь к шагу';
+    const labels=['Шаг','Стена <i class="h-fence"></i>','Стена <i class="v-fence"></i>'];
+    const names=['Шаг','Горизонтальная стена','Вертикальная стена'];
+    menu='<div class="pick">'+labels.map((v,i)=>item(names[i],'tool'+i,v,k===i?'active':'','',i>0&&m.stock[p]===0)).join('')+'</div>';
+    if(k&&ctx.preview!==null&&!lock)menu+=item('Поставить стену','confirm','Поставить стену','btn primary wall-ok');
+    tip=k===0?(p?'Идите к нижнему краю ↓':'Идите к верхнему краю ↑'):ctx.preview===null?'Выберите стык для стены':'';
    }
    onPick=a=>{
     if(typeof a==='string'&&a.startsWith('tool')){ctx.mode=Number(a.slice(4));ctx.preview=null;re()}
-    else if(a==='confirm'&&ctx.preview!==null)move(ctx,100+ctx.preview);
-    else if(a>=100){ctx.preview=ctx.preview===a-100?null:a-100;re()}
+    else if(a==='confirm'&&ctx.preview!==null)move(ctx,wallCode+ctx.preview);
+    else if(a>=wallCode){ctx.preview=ctx.preview===a-wallCode?null:a-wallCode;re()}
     else move(ctx,a);
    };
  } else if(m.id==='draughts'){
@@ -99,7 +101,7 @@ export function paintTable(ctx,move,paint) {
  } else if(m.id==='boxes'){
    for(let i=0;i<16;i++){
     const v=m.squares[i];
-    if(v>=0)html+=`<span class="owned c${v}" style="${point(i%4*25,Math.floor(i/4)*25)}">${xo(v)}</span>`;
+    if(v>=0)html+=`<span class="owned c${v}${m.changed.includes(i)?' captured':''}" style="${point(i%4*25,Math.floor(i/4)*25)}">${xo(v)}</span>`;
    }
    for(let i=0;i<40;i++){
     const v=b[i],h=i<20,j=h?i:i-20,x=h?i%4+.5:j%5,y=h?Math.floor(i/4):Math.floor(j/5)+.5;
@@ -120,7 +122,8 @@ export function paintTable(ctx,move,paint) {
     html+='<div class="pile">';
     for(let i=0;i<2*j+1;i++){
       const a=j*8+i,active=ctx.sel!==null&&(ctx.sel>>3)===j&&a>=ctx.sel;
-      html+=item('Ряд '+(j+1)+', взять '+Math.max(0,n-i),a,i<n?artSvg(motif(2).replace(tones[1],tones[[3,0,1,2][j]]),'-23 -24 46 48','motif'):'',
+      const leaving=fresh&&m.changed.includes(a);
+      html+=item('Ряд '+(j+1)+', взять '+Math.max(0,n-i),a,i<n||leaving?artSvg(motif(2).replace(tones[1],tones[[3,0,1,2][j]]),'-23 -24 46 48',leaving?'motif leaving':'motif'):'',
         'jewel'+(i>=n?' gone':active?' marked':''),'',i>=n);
     }
     html+='</div>';
@@ -146,6 +149,32 @@ export function paintTable(ctx,move,paint) {
    tip=p?'Выберите лунку сверху':'Выберите лунку снизу';
  }
  table.innerHTML=html;aid.innerHTML=menu;
+ if(fresh)table.classList.add('played');
+ if(m.id==='run')aid.querySelectorAll('.pick button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===ctx.mode)));
+ if(m.id==='pairs'&&ctx.sel!==null)table.querySelector('[data-play="'+ctx.sel+'"]')?.classList.add('uncover');
+ if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const cell=i=>table.querySelector('[data-play="'+i+'"]');
+   if(m.id==='run'&&m.last>=course.wallCode)table.querySelector('.wall:last-child')?.classList.add('placed');
+   if(m.from>=0){
+     const src=cell(m.from),dst=cell(m.last),piece=dst?.firstElementChild;
+     if(piece?.animate&&src){
+       const x=src.offsetLeft-dst.offsetLeft,y=src.offsetTop-dst.offsetTop;
+       dst.style.zIndex='2';
+       const a=piece.animate([
+         {transform:`translate(${x}px,${y}px)`},
+         {transform:`translate(${x/2}px,${y/2-9}px) scale(1.13)`,offset:.45},
+         {transform:'translate(0,0) scale(.96)',offset:.9},
+         {transform:'none'}
+       ],{duration:270,easing:'ease-in-out'});
+       a.onfinish=()=>dst.style.removeProperty('z-index');
+     }
+   }
+   if(m.id==='kalah'){
+     const visited=[...new Set(m.changed)];
+     visited.forEach((v,i)=>cell(v)?.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)',background:'#ffda5b'},{transform:'scale(1)'}],{duration:240,delay:Math.min(i*45,440)}));
+   }
+   if(m.id==='pairs')for(const v of m.reveal)cell(v)?.classList.add('uncover');
+ }
  hint.textContent=m.finished?'':ctx.stale?'Восстанавливаем соединение':ctx.peek?tip:wait?'Сейчас ход соперника':m.note||m.repeat&&'Ещё один ход'||tip;
  const respond=e=>{
    const el=e.target.closest('button[data-play]');

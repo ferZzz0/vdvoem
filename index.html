@@ -76,19 +76,21 @@
         <div id="step"></div>
       </section>
       <section id="game" class="view narrow" hidden>
+       <div class="game-head">
         <div class="gamebar">
           <button class="link" id="leave"><svg><use href="#i-back"/></svg>Выйти</button>
-          <button class="link signal" id="meter"><svg><use href="#i-sig"/></svg><span id="delay">Проверка…</span></button>
-          <span id="single-label" hidden>Один экран</span>
+          <h1 id="playing"></h1>
+          <button class="round" id="match-help" aria-label="Правила игры">?</button>
         </div>
-        <h1 id="playing"></h1>
         <div class="score">
           <div class="player" id="red"><svg><use href="#i-xmark"/></svg><b id="redname">Вы</b><small id="stat0"></small></div>
           <div><div class="points"><span id="px">0</span><i>:</i><span id="po">0</span></div><div id="round"></div></div>
           <div class="player" id="mint"><svg><use href="#i-omark"/></svg><b id="mintname">Друг</b><small id="stat1"></small></div>
         </div>
         <h2 id="turn" aria-live="polite"></h2>
-        <div id="board" role="group" aria-label="Игровое поле"></div>
+       </div>
+       <div id="arena"><div id="board" role="group" aria-label="Игровое поле"></div></div>
+       <div class="game-controls">
         <div id="actions"></div>
         <p id="move-info" aria-live="polite"></p>
         <div id="exchange" hidden>
@@ -98,17 +100,21 @@
         </div>
         <button class="btn primary" id="again" hidden></button>
         <p id="rematch-text" hidden></p>
-        <button class="link" id="talk"><svg><use href="#i-chat"/></svg>Сообщения<span id="badge" hidden></span></button>
+        <div class="game-status">
+          <button class="link signal" id="meter"><svg><use href="#i-sig"/></svg><span id="delay">Проверка…</span></button>
+          <span id="single-label" hidden>Один экран</span>
+          <button class="link" id="talk"><svg><use href="#i-chat"/></svg>Сообщения<span id="badge" hidden></span></button>
+        </div>
+       </div>
       </section>
       <noscript>Чтобы запустить игру, включите JavaScript в браузере.</noscript>
     </main>
     <footer>
-      <button class="btn primary" id="upgrade" hidden>Обновить игры</button>
       <button class="link" id="install"><svg id="cache-icon" hidden><use href="#i-check"/></svg><span id="cache-text">Загружаем игру…</span></button>
     </footer>
   </div>
   <dialog id="modal" aria-labelledby="modal-title">
-    <div class="dialogtop"><h2 id="modal-title"></h2><button class="round" id="close" aria-label="Закрыть"><svg><use href="#i-cross"/></svg></button></div>
+    <div class="dialogtop"><h2 id="modal-title" tabindex="-1" autofocus></h2><button id="close" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-cross"/></svg></button></div>
     <div id="dialogbody"></div>
   </dialog>
   <div id="notice" role="status" hidden></div>

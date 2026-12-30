@@ -120,7 +120,8 @@ textarea{margin:6px auto;resize:vertical;min-height:74px;overflow-wrap:anywhere;
 #turn{margin:24px auto 20px;line-height:1.22}
 #board{display:grid;grid-template-columns:repeat(3,1fr);aspect-ratio:1;gap:9px;width:min(100%,46vh,366px);width:min(100%,46svh,366px);margin:0 auto 17px}
 .cell{aspect-ratio:1;border-radius:18%;background:white;border:2.5px solid var(--ink);box-shadow:0 4px var(--ink);min-height:0;overflow:hidden}
-.cell svg{width:78%;height:78%;stroke:none;animation:mark .22s ease-out}
+.cell svg{width:78%;height:78%;stroke:none}
+.xo.played .cell.recent svg{animation:mark .22s ease-out}
 .cell.hot{background:#ffe897}
 .cell.faint{opacity:.68}
 .cell.last{background:#e2e8ff}
@@ -130,9 +131,15 @@ textarea{margin:6px auto;resize:vertical;min-height:74px;overflow-wrap:anywhere;
 #rematch-text{font-size:14px}
 dialog{background:var(--light);color:var(--ink);width:min(423px,calc(100vw - 28px));padding:20px;border:2px solid var(--ink);border-radius:23px;box-shadow:0 5px var(--ink);max-height:88vh;max-height:88dvh;overscroll-behavior:contain}
 dialog::backdrop{background:#0b1c50a3}
-.dialogtop{margin:0 0 16px;gap:8px}
+.dialogtop{position:sticky;top:-20px;z-index:10;margin:-20px -20px 14px;padding:12px 10px 8px 20px;gap:8px;background:var(--light)}
 .dialogtop h2{font-size:20px}
-.dialogtop .round{width:35px;height:35px}
+#modal-title{outline:0}
+#close{width:44px;height:44px;flex-shrink:0;border:0;background:transparent;box-shadow:none}
+#close svg{width:26px;height:26px;stroke-width:2.5;pointer-events:none}
+#close:active{color:var(--blue)}
+#close:focus-visible{outline-offset:-3px}
+dialog{overflow-y:auto;touch-action:pan-y}
+html:has(#modal[open]){overflow:hidden;overscroll-behavior:none}
 #dialogbody{font-size:15px}
 #dialogbody p{margin:11px 0 17px}
 #dialogbody b{color:var(--ink);font-weight:800}

@@ -1,10 +1,10 @@
 // Идентификаторы игр и числовые коды ходов едины для всех способов подключения.
 // Цвет 0 начинает раунд. Номер телефона и цвет меняются местами при реванше.
 export const games = {
-  run: ['Коридор','Тактика','5–10 мин','Доберитесь до противоположного края раньше соперника.',
-    'Коралл идёт к верхнему краю, мята — к нижнему. Шагайте на соседнюю клетку по прямой. Через соперника можно перепрыгнуть. Если за ним стена или край, разрешён обход по диагонали.',
-    'Вместо шага можно поставить одну из пяти стен. Выберите направление, коснитесь стыка клеток и подтвердите. Нельзя пересекать стены и отрезать кому-либо путь к финишу.',
-    'У каждого есть один рывок за раунд. Он позволяет сделать два шага по прямой через свободную клетку. При третьем повторении позиции или после 150 ходов засчитывается ничья.'],
+  run: ['Коридор','Тактика','10–20 мин','Первым дойдите до противоположного края поля 9×9.',
+    'Коралл идёт к верхнему краю, мята — к нижнему. За ход можно переместить фишку на одну клетку вверх, вниз, вправо или влево либо поставить стену.',
+    'Если рядом стоит соперник и между вами нет стены, можно перепрыгнуть его по прямой. Когда за ним стена или край поля, можно выйти сбоку от него по открытой стороне.',
+    'У каждого по 10 стен. Выберите направление, коснитесь стыка клеток и подтвердите. Стена закрывает два соседних прохода. Стены нельзя пересекать или накладывать друг на друга. Обоим игрокам должен оставаться путь к финишу.'],
   four:['Четыре в ряд','Быстрые','3–5 мин','Соберите линию из четырёх фишек.',
     'Нажмите на любой столбец. Фишка упадёт в нижнюю свободную ячейку. Соберите четыре своего цвета по вертикали, горизонтали или диагонали. Если поле заполнено и ряда нет, это ничья.'],
   xo:['Крестики-нолики','Быстрые','1–2 мин','Поставьте три знака в ряд.',
@@ -62,47 +62,48 @@ function lineGame(n,k,rows=n){
     }
   };
 }
-// Одна стена лежит на двух рёбрах соседних клеток.
+// Номера клеток 0–80. Стены начинаются со 100, по 64 стыка на направление.
+const N=9, GAP=N-1, CELLS=N*N, JOINTS=GAP*GAP;
+export const course={size:N,gaps:GAP,joints:JOINTS,wallCode:100};
 export function wallEdges(w){
-  const k=w%36,a=7*Math.floor(k/6)+k%6;
-  return w<36 ? [[a,a+7],[a+1,a+8]] : [[a,a+1],[a+7,a+8]];
+  const k=w%JOINTS,a=N*Math.floor(k/GAP)+k%GAP;
+  return w<JOINTS ? [[a,a+N],[a+1,a+N+1]] : [[a,a+1],[a+N,a+N+1]];
 }
 function openRoad(m,p,blocks){
   const q=[m.pawns[p]],seen=new Set(q);
   for(const i of q){
-    if(Math.floor(i/7)===p*6) return true;
+    if(Math.floor(i/N)===p*GAP) return true;
     for(const [x,y] of cardinal){
-      const j=neighbor(i,x,y,7);
-      if(j>=0&&!seen.has(j)&&!blocks.has(i*49+j)){seen.add(j);q.push(j)}
+      const j=neighbor(i,x,y,N);
+      if(j>=0&&!seen.has(j)&&!blocks.has(i*CELLS+j)){seen.add(j);q.push(j)}
     }
   }
   return false;
 }
 function edgeSet(walls) {
   const s=new Set();
-  for(const w of walls) for(const [a,b] of wallEdges(w)){s.add(a*49+b);s.add(b*49+a)}
+  for(const w of walls) for(const [a,b] of wallEdges(w)){s.add(a*CELLS+b);s.add(b*CELLS+a)}
   return s;
 }
 export function canWall(m,w) {
-  if(!Number.isInteger(w)||w<0||w>71||m.walls.some(f=>f%36===w%36)||!m.stock[m.turn])return false;
+  if(m.finished||!Number.isInteger(w)||w<0||w>=2*JOINTS||!m.stock[m.turn]||m.walls.some(f=>f%JOINTS===w%JOINTS))return false;
   const blocks=edgeSet(m.walls);
   for(const [a,b] of wallEdges(w)){
-    if(blocks.has(a*49+b))return false;
-    blocks.add(a*49+b);blocks.add(b*49+a);
+    if(blocks.has(a*CELLS+b))return false;
+    blocks.add(a*CELLS+b);blocks.add(b*CELLS+a);
   }
   return openRoad(m,0,blocks)&&openRoad(m,1,blocks);
 }
 export function steps(m) {
+  if(m.finished)return [];
   const p=m.turn,i=m.pawns[p],rival=m.pawns[1-p],blocks=edgeSet(m.walls),out=[];
-  const step=(a,x,y)=>{const b=neighbor(a,x,y,7);return b<0||blocks.has(a*49+b)?-1:b};
+  const step=(a,x,y)=>{const b=neighbor(a,x,y,N);return b<0||blocks.has(a*CELLS+b)?-1:b};
   for(const [x,y] of cardinal){
     const j=step(i,x,y);
     if(j<0)continue;
+    if(j!==rival){out.push(j);continue}
     const k=step(j,x,y);
-    if(j!==rival){
-      out.push(j);
-      if(m.boost[p] && k>=0 && k!==rival) out.push(50+k);
-    }else if(k>=0)out.push(k);
+    if(k>=0)out.push(k);
     else for(const sign of [-1,1]){
       const l=step(j,y*sign,x*sign);
       if(l>=0)out.push(l);
@@ -112,20 +113,17 @@ export function steps(m) {
 }
 const run={
   init(m){
-    m.pawns=[45,3];m.stock=[5,5];m.boost=[true,true];m.walls=[];m.owners=[];
+    m.pawns=[CELLS-1-GAP/2,GAP/2];m.stock=[10,10];m.walls=[];m.owners=[];
   },
-  legal(m){return steps(m).concat(range(72).filter(w=>canWall(m,w)).map(w=>100+w))},
-  valid(m,i){return i>=100?canWall(m,i-100):steps(m).includes(i)},
+  legal(m){return steps(m).concat(range(2*JOINTS).filter(w=>canWall(m,w)).map(w=>course.wallCode+w))},
+  valid(m,i){return i>=course.wallCode?canWall(m,i-course.wallCode):steps(m).includes(i)},
   act(m,i){
-    if(i>=100){m.walls.push(i-100);m.owners.push(m.turn);m.stock[m.turn]--}
+    if(i>=course.wallCode){m.walls.push(i-course.wallCode);m.owners.push(m.turn);m.stock[m.turn]--}
     else{
-      if(i>=50)m.boost[m.turn]=false;
-      m.pawns[m.turn]=i%50;
-      if(Math.floor(i%50/7)===6*m.turn)m.end(m.turn);
+      m.from=m.pawns[m.turn];m.pawns[m.turn]=i;
+      if(Math.floor(i/N)===GAP*m.turn)m.end(m.turn);
     }
-  },
-  key(m){return [m.pawns.join(','),m.boost.join(','),m.walls.join(','),m.turn].join('/')},
-  limit:150
+  }
 };
 function flips(m,i,p){
   if(m.board[i]!==-1)return [];
@@ -172,7 +170,10 @@ const boxes={
 const nim={
   init(m){m.board=[1,3,5,7]},
   legal(m){return m.board.flatMap((n,r)=>range(n).map(k=>r*8+k))},
-  act(m,i){m.board[i>>3]=i%8;if(!m.board.some(Boolean))m.end(m.turn)}
+  act(m,i){
+    m.changed=range(m.board[i>>3]-i%8).map(x=>i+x);
+    m.board[i>>3]=i%8;if(!m.board.some(Boolean))m.end(m.turn)
+  }
 };
 const kalah={
   init(m){m.board=fill(14,4);m.board[6]=m.board[13]=0},
@@ -180,7 +181,7 @@ const kalah={
   act(m,i){
     const b=m.board,p=m.turn,store=p*7+6;
     let n=b[i];b[i]=0;
-    while(n){i=(i+1)%14;if(i===13-7*p)continue;b[i]++;n--}
+    while(n){i=(i+1)%14;if(i===13-7*p)continue;b[i]++;m.changed.push(i);n--}
     m.last=i;
     if(i===store)m.repeat=true;
     else if(i>=p*7&&i<store&&b[i]===1&&b[12-i]){
@@ -237,7 +238,7 @@ const draughts={
   act(m,v){
     const a=v>>6,b=v%64,raw=m.board[a],side=m.turn;
     const hit=Math.abs(a-b)>9,promote=raw<2&&Math.floor(b/8)===side*7;
-    m.board[a]=-1;m.board[b]=promote?raw+2:raw;m.last=b;
+    m.from=a;m.board[a]=-1;m.board[b]=promote?raw+2:raw;m.last=b;
     if(hit){m.board[(a+b)/2]=-1;m.score[1-side]--}
     m.lock=-1;
     if(hit&&!promote&&draughtMoves(m,side,b).length){m.repeat=true;m.lock=b;m.note='Продолжите взятие'}
@@ -257,7 +258,7 @@ export class Match{
   get next(){return this.turn^this.x}
   reset(){
     this.turn=0;this.seq=0;this.score=[0,0];this.votes=[false,false];this.note='';
-    this.last=-1;this.finished=false;this.line=null;this.winner=null;this.board=[];
+    this.from=-1;this.last=-1;this.finished=false;this.line=null;this.winner=null;this.board=[];
     this.changed=[];this.repeat=false;this.seen=new Map();this.history='';
     const r=rules[this.id];r.init(this);if(r.key)this.seen.set(r.key(this),1);
   }
@@ -274,13 +275,13 @@ export class Match{
     const i=msg.cell,r=rules[this.id];
     if(msg.type!=='move'||this.finished||msg.seq!==this.seq||player!==this.next||
       !Number.isInteger(i)||i<0||i>4095||!(r.valid?r.valid(this,i):this.legal().includes(i)))return false;
-    this.last=i;this.repeat=false;this.note='';this.changed=[];
+    this.from=-1;this.last=i;this.repeat=false;this.note='';this.changed=[];
     this.seq++;this.history+=i.toString(36)+'.';
     r.act(this,i);
     if(!this.repeat)this.turn^=1;
     if(!this.finished&&r.key){
       const key=r.key(this),n=(this.seen.get(key)||0)+1;this.seen.set(key,n);
-      if(n===3||this.seq>=r.limit)this.end(null);
+      if(n===3)this.end(null);
     }
     return true;
   }

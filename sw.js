@@ -1,7 +1,8 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const CACHE = PREFIX + '2.0.1';
+const RELEASE = '2.1.0';
+const CACHE = PREFIX + RELEASE;
 const ASSETS = [
   'index.html','app.js','style.css','links.js','board.js','art.js','table.js','club.css','scan.js','paper.js','manifest.webmanifest',
   'assets/app-180.png','assets/app-192.png','assets/app-512.png','assets/app-maskable.png',
@@ -16,16 +17,36 @@ const ASSETS = [
 
 self.addEventListener('install', event=>{
   event.waitUntil((async()=>{
+    const existed=await caches.has(CACHE);
     const cache=await caches.open(CACHE);
-    await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
+    try {
+      await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
+      const source=await (await cache.match(new URL('app.js',BASE).href)).text();
+      if(!source.includes("const RELEASE='"+RELEASE+"'"))throw Error('Файлы из разных версий');
+    } catch (error) {
+      if(!existed)await caches.delete(CACHE);
+      throw error;
+    }
+    await self.skipWaiting();
   })());
 });
-// Новую версию подключаем после закрытия старых вкладок, не меняя игру посреди партии.
+// Версии до 2.1 не слушают смену контроллера. Один раз перезапускаем их из воркера.
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
+    const legacy=keys.some(k=>['1.0.0','2.0.0','2.0.1'].some(v=>k===PREFIX+v));
     await Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));
     await self.clients.claim();
+    if(legacy){
+      const windows=await self.clients.matchAll({type:'window'});
+      // Загрузка страницы сама ждёт окончания activate. Не ждём её внутри waitUntil.
+      for(const client of windows){
+        const url=new URL(client.url);
+        if(url.origin===BASE.origin && [BASE.pathname,BASE.pathname+'index.html'].includes(url.pathname)){
+          client.navigate(client.url).catch(()=>{});
+        }
+      }
+    }
   })());
 });
 self.addEventListener('fetch',event=>{
@@ -45,7 +66,7 @@ self.addEventListener('fetch',event=>{
   })());
 });
 self.addEventListener('message',event=>{
-  if(event.data==='update'){ event.waitUntil(self.skipWaiting());return; }
+  if(event.data==='release?'){event.source?.postMessage({type:'release',version:RELEASE});return;}
   if (event.data!=='ready?' || !event.ports[0]) return;
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);

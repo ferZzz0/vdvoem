@@ -5,15 +5,28 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  function random(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
  function doIt(m,v) {const t=m.next;const msg={type:'move',round:m.round,seq:m.seq,cell:v};
  assert.ok(!m.apply(msg,1-t));assert.ok(m.apply(msg,t),m.id+' '+m.seq+' '+v);assert.ok(!m.apply(msg,t));}
- const trapped=new Match('run');
- trapped.pawns=[45,3];trapped.walls=[32,69];
- assert.equal(canWall(trapped,67),false,'Нельзя полностью перекрыть путь');
  const demo=new Match('run');
- for(const i of [38,10,31,17,24,31,17,38,10,45]){doIt(demo,i);}
+ assert.deepEqual(demo.pawns,[76,4]);assert.deepEqual(demo.stock,[10,10]);
+ assert.deepEqual(steps(demo).sort(),[67,75,77]);
+ assert.equal(demo.legal().length,3+128);
+ for(const i of [58,81,99,228])assert.ok(!demo.apply({type:'move',round:0,seq:0,cell:i},0));
+ for(const i of [67,13,58,22,49,31,40,49,31,58,22,67,13,76])doIt(demo,i);
  assert.equal(demo.winner,1);
- let b=new Match('run');doIt(b,100);assert.ok(!canWall(b,36)&&!canWall(b,1)&&!canWall(b,0));
- b=new Match('run');doIt(b,81);assert.deepEqual(b.boost,[false,true]);assert.ok(steps(b).includes(67));
- b=new Match('run');b.pawns=[24,17];b.walls=[8];assert.ok(steps(b).includes(16)&&steps(b).includes(18)&&!steps(b).includes(10));
+ let b=new Match('run');doIt(b,100);assert.ok(!canWall(b,64)&&!canWall(b,1)&&!canWall(b,0));
+ assert.ok(canWall(b,2)&&canWall(b,127));assert.deepEqual(b.stock,[9,10]);
+ b=new Match('run');b.walls=[59,124];assert.ok(!canWall(b,122),'Нельзя отрезать путь кораллу');
+ b.walls=[3,68];assert.ok(!canWall(b,66),'Нельзя отрезать путь мяте');
+ b=new Match('run');b.pawns=[40,31];
+ assert.ok(steps(b).includes(22)&&!steps(b).includes(32));
+ b.walls=[20];assert.ok(steps(b).includes(30)&&steps(b).includes(32)&&!steps(b).includes(22));
+ b.walls.push(91);assert.ok(!steps(b).includes(30)&&steps(b).includes(32));
+ b.walls=[28];assert.ok(![30,31,32,22].some(i=>steps(b).includes(i)));
+ b=new Match('run');b.pawns=[13,4];doIt(b,5);assert.equal(b.winner,0);
+ b=new Match('run');for(let j=0;j<20;j++)doIt(b,164+16*Math.floor(j/8)+j%8);
+ assert.deepEqual(b.stock,[0,0]);assert.ok(b.legal().every(i=>i<81));
+ assert.ok(!canWall(b,63));
+ b=new Match('run');for(let j=0;j<40;j++)for(const i of [75,3,76,4])doIt(b,i);
+ assert.equal(b.finished,false);
  b=new Match('four');for(let i of [0,0,1,1,2,2,3])doIt(b,i);assert.equal(b.winner,0);
  b=new Match('five');for(let i of [0,1,10,2,20,3,30,4,40])doIt(b,i);assert.equal(b.line.length,5);
  b=new Match('flip');assert.deepEqual(b.legal(),[19,26,37,44]);doIt(b,19);assert.deepEqual(b.score,[4,1]);
@@ -28,11 +41,12 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
    for(let round=0;round<2;round++){
    while(!m.finished){
     let l=m.legal();
-    assert.ok(l.length&&m.seq<550,'no moves '+id+' '+m.seq);
+    assert.ok(l.length&&m.seq<20000,'no moves '+id+' '+m.seq);
     let cell=l[Math.floor(random()*l.length)];
     if(id==='pairs'&&random()<0.5)cell=l.find(v=>m.deck[v>>4]===m.deck[v%16]);
     doIt(m,cell);doIt(c,cell);assert.equal(m.next,c.next);
     assert.deepEqual(m.board,c.board);
+    if(id==='run'){assert.deepEqual(m.pawns,c.pawns);assert.deepEqual(m.walls,c.walls);assert.equal(m.stock[0]+m.stock[1]+m.walls.length,20)}
     if(id==='kalah')assert.equal(m.board.reduce((s,n)=>s+n),48);
     if(id==='draughts')assert.equal(m.board.filter(x=>x>=0).length,m.score[0]+m.score[1]);
    }

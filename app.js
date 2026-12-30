@@ -1,6 +1,6 @@
 import {Nearby, Online, readTicket, roomFormat, LOCAL_FAIL, CLOUD_FAIL} from './links.js';
 import {renderCode, scanPhoto, scanCamera} from './scan.js';
-import {Match,ids,games} from './board.js';
+import {Match,ids,games,course} from './board.js';
 import {cover,colors} from './art.js';
 import {badge,paintTable} from './table.js';
 import {initPaper} from './paper.js';
@@ -18,11 +18,11 @@ function filteredGames(){
 function catalog(){
   const featured=filter==='Все';
   $('feature').innerHTML=!featured?'':`<button data-game="run" class="run-hero" aria-label="Играть в Коридор">
-      <span class="banner-copy"><strong>Коридор</strong><span>Перекройте путь сопернику и обгоните его.</span>
+      <span class="banner-copy"><strong>Коридор</strong><span>Поставьте стены и обгоните соперника.</span>
       <span class="play-hero"><svg viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></svg>Играть</span></span>
       ${cover('run')}</button>`;
   $('filters').innerHTML=['Все','Быстрые','Тактика','На память'].map(v=>`<button data-type="${v}" aria-pressed="${filter===v}">${v}</button>`).join('');
-  $('shelf').innerHTML=filteredGames().filter(g=>!featured||g!=='run').map(g=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]}">
+  $('shelf').innerHTML=filteredGames().filter(g=>!featured||g!=='run').map((g,i)=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]};--order:${i}">
     <span class="cover-img">${cover(g)}</span><strong>${games[g][0]}</strong>
     <span class="minutes">${clock}${games[g][2]}</span></button>`).join('');
 }
@@ -51,6 +51,7 @@ $('library').onclick=e=>{
 $('fast').onclick=()=>{choose('net');begin('net',false)};
 $('all').onclick=()=>{screen('library');window.scrollTo(0,catalogScroll)};
 $('rules').onclick=()=>rules(chosen);
+$('match-help').onclick=()=>rules(chosen);
 function rules(id){
   const [name,,time,goal,...paras]=games[id];
   showDialog(name,`<div class="rule-art" style="--tile:${colors[id]}">${cover(id)}</div>
@@ -89,6 +90,7 @@ function showDialog(title, html) {
   $('modal-title').textContent=title;
   $('dialogbody').innerHTML=html;
   if (!modal.open) modal.showModal();
+  $('modal-title').focus({preventScroll:true});
   modal.scrollTop=0;
 }
 function notify(text) {
@@ -118,6 +120,21 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
+const RELEASE='2.1.0';
+let updatePending='',reloading=false;
+function restartIfReady(){
+  if(!updatePending||reloading||current||document.hidden)return;
+  try{
+    const key='vd-restart-'+location.pathname;
+    if(sessionStorage.getItem(key)===updatePending){
+      notify('Не удалось запустить обновление. Попробуем позже.');
+      return;
+    }
+    sessionStorage.setItem(key,updatePending);
+  }catch{}
+  reloading=true;
+  location.reload();
+}
 async function saveOffline() {
   const missing='Для офлайн-игры откройте сайт по HTTPS';
   if (!window.isSecureContext || !('serviceWorker' in navigator)) {
@@ -130,38 +147,83 @@ async function saveOffline() {
   }
   const timer=setTimeout(()=>status(false),18000);
   try {
-    await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    const sw=navigator.serviceWorker;
+    const checkVersion=()=>sw.controller?.postMessage('release?');
+    sw.addEventListener('controllerchange',checkVersion);
+    sw.addEventListener('message',e=>{
+      if(e.source!==sw.controller||e.data?.type!=='release')return;
+      if(e.data.version===RELEASE){
+        try{sessionStorage.removeItem('vd-restart-'+location.pathname)}catch{}
+        return;
+      }
+      updatePending=e.data.version;
+      if(current)notify('Новая версия готова. Обновим при выходе в меню.');
+      restartIfReady();
+    });
+    await sw.register('./sw.js',{scope:'./',updateViaCache:'none'});
     const reg=await navigator.serviceWorker.ready;
-    function offerUpdate() {
-      if (!reg.waiting || !navigator.serviceWorker.controller) return;
-      $('upgrade').hidden=false;
-      $('upgrade').onclick=()=>{
-        if(current) return;
-        if(!reg.waiting){location.reload();return}
-        navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
-        reg.waiting.postMessage('update');
-      };
+    checkVersion();
+    function refresh(){
+      if(document.hidden)return;
+      restartIfReady();
+      checkVersion();
+      if(!reloading && navigator.onLine && !reg.installing)reg.update().catch(()=>{});
     }
-    function watchInstall(){
-      const installing=reg.installing;
-      installing?.addEventListener('statechange',()=>{if(installing.state==='installed')offerUpdate()});
-    }
-    offerUpdate();watchInstall();reg.addEventListener('updatefound',watchInstall);
+    window.addEventListener('online',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+    setInterval(refresh,120000);
     const channel=new MessageChannel();
     channel.port1.onmessage=e=>{clearTimeout(timer); status(e.data===true); channel.port1.close();};
     reg.active.postMessage('ready?',[channel.port2]);
   } catch { clearTimeout(timer); status(false); }
 }
 
+const viewport=document.querySelector('meta[name=viewport]');
+const normalViewport=viewport.content;
+let lockEvents=null;
+function lockField(playing) {
+  if(playing===!!lockEvents)return;
+  document.documentElement.classList.toggle('in-match',playing);
+  if(!playing){
+    lockEvents.abort();
+    lockEvents=null;
+    viewport.content=normalViewport;
+    return;
+  }
+  viewport.content=normalViewport+', minimum-scale=1, maximum-scale=1, user-scalable=no';
+  lockEvents=new AbortController();
+  const options={passive:false,capture:true,signal:lockEvents.signal};
+  const stop=e=>{if(e.cancelable)e.preventDefault()};
+  // В окнах правил и сообщений один палец прокручивает только содержимое окна.
+  const inside=e=>modal.open&&modal.contains(e.target);
+  for(const name of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(name,stop,options);
+  document.addEventListener('touchstart',e=>{if(e.touches.length>1)stop(e)},options);
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||!inside(e))stop(e)},options);
+  document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey||!inside(e))stop(e)},options);
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))stop(e);
+    if(!modal.open&&['Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stop(e);
+  },options);
+}
 function screen(view) {
   for (const section of document.querySelectorAll('.view')) section.hidden=section.id!==view;
   $('install').hidden=!['home','library'].includes(view);
   $('fast').hidden=view!=='library';
   document.body.dataset.view=view;
+  lockField(view==='game');
   document.title=(view==='library'?'Игры для двоих':games[chosen][0])+' · Вдвоём';
   $('notice').hidden=true;
   if (modal.open) modal.close();
   window.scrollTo(0,0);
+  restartIfReady();
+}
+if(!CSS.supports('width','1cqh')&&window.ResizeObserver){
+  new ResizeObserver(([entry])=>{
+    const h=entry.contentRect.height;
+    $('arena').style.setProperty('--limit',Math.max(0,h-8)+'px');
+    $('arena').style.setProperty('--box-limit',Math.max(0,h*.82)+'px');
+  }).observe($('arena'));
 }
 function stopScan() {
   stopCamera?.();
@@ -449,7 +511,7 @@ function ping(ctx) {
   const n=++ctx.num;
   ctx.sent.set(n,performance.now());
   if(ctx.sent.size>14) ctx.sent.delete(ctx.sent.keys().next().value);
-  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed});
+  send(ctx,{type:'ping',n,side:ctx.side,game:ctx.match.id,seed:ctx.match.seed,courseSize:course.size});
 }
 function connected(ctx) {
   if(ctx.ready) return;
@@ -485,6 +547,9 @@ function receive(ctx,data) {
   if (!m || m.room!==ctx.link.id || m.v!==2) return;
   if (m.type==='bye') { fail(ctx,'Друг вышел из игры.'); return; }
   if(m.type==='ping' && Number.isSafeInteger(m.n) && m.side===1-ctx.side) {
+    if((ctx.host?ctx.match.id:m.game)==='run' && m.courseSize!==course.size){
+      fail(ctx,'На втором устройстве старая версия «Коридора». Обновите игру на обоих устройствах и подключитесь снова.');return;
+    }
     if(!ctx.host&&!ctx.heard){
       if(!ids.includes(m.game)||!Number.isInteger(m.seed)||m.seed<10||m.seed>99){
         fail(ctx,'На телефонах разные версии игры. Обновите приложение и попробуйте снова.');return;
@@ -560,6 +625,8 @@ function play(ctx) {
   $('exchange').hidden=!ctx.paper;
   const id=ctx.match.id;
   $('playing').textContent=games[id][0];
+  $('game').style.setProperty('--tile',colors[id]);
+  $('board').setAttribute('aria-label',games[id][0]+', игровое поле');
   for(const [index,name] of ['red','mint'].entries()){
     const player=$(name);
     player.firstElementChild.outerHTML=badge(id,index);
@@ -577,14 +644,18 @@ function move(ctx,i) {
 }
 function paint(ctx) {
   const m=ctx.match,id=m.id;
+  const changed=ctx.key!==m.round+'/'+m.seq;
+  const active=m.finished?(m.winner===null?-1:m.winner^m.x):m.turn;
+  $('game').dataset.active=String(active);
+  $('game').classList.toggle('finished',m.finished);
   const labels=id==='xo'?['Крестики','Нолики']:['Коралл','Мята'];
   for(const side of [0,1]){
     const me=ctx.side===(side^m.x);
     const el=$(side?'mint':'red');
-    el.classList.toggle('on',!m.finished&&side===m.turn);
+    el.classList.toggle('on',side===active);
     $(side?'mintname':'redname').textContent=ctx.local?labels[side]:me?'Вы':'Друг';
     const extra=$('stat'+side);
-    extra.textContent=id==='run'?'Стен '+m.stock[side]+(m.boost[side]?' · Рывок':''):
+    extra.textContent=id==='run'?'Стен '+m.stock[side]:
       ['boxes','pairs','kalah','draughts','flip'].includes(id)?({boxes:'Квадраты',pairs:'Пары',draughts:'Шашки',kalah:'Камни',flip:'Фишки'})[id]+' '+m.score[side]:'';
     extra.hidden=!extra.textContent;
   }
@@ -601,6 +672,29 @@ function paint(ctx) {
   else title=m.next===ctx.side?'Ваш ход':'Ход друга';
   $('turn').textContent=title;
   $('turn').classList.toggle('done',m.finished);
+  if(!m.seq)$('arena').querySelectorAll('.prize').forEach(el=>el.remove());
+  if(changed&&m.seq&&$('arena').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    $('turn').animate?.([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});
+    if(m.finished&&m.winner!==null){
+      const el=$(active?'po':'px');
+      el.animate?.([{transform:'scale(1)'},{transform:'scale(1.38) rotate(-6deg)'},{transform:'scale(1)'}],{duration:425,easing:'ease-out'});
+      const colors=['#ff7359','#49ddbc','#ffda5b','#7282ff'];
+      for(let i=0;i<18;i++){
+        const bit=document.createElement('i');
+        bit.className='prize';
+        bit.setAttribute('aria-hidden','true');
+        bit.style.background=colors[i%4];
+        $('arena').append(bit);
+        const angle=i*2.4,dx=Math.cos(angle)*(58+11*(i%6)),dy=Math.sin(angle)*63-44;
+        const animation=bit.animate([
+          {opacity:0,transform:'translate(0,0)'},
+          {opacity:1,transform:`translate(${dx*.62}px,${dy*.8}px) rotate(${angle}rad)`,offset:.3},
+          {opacity:0,transform:`translate(${dx}px,${dy+110}px) rotate(${angle*1.6}rad)`}
+        ],{duration:690+i*16,easing:'ease-out'});
+        animation.onfinish=()=>bit.remove();
+      }
+    }
+  }
   paintTable(ctx,move,paint);
   $('again').hidden=!m.finished;
   $('again').disabled=!!ctx.stale || m.votes[ctx.side];

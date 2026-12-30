@@ -14,7 +14,7 @@ export function initPaper(ctx,dialog,draw) {
   }
   modal.addEventListener('close',cancel);
   function ticket(id,cell) {
-    const header=`VDM2.${m.id}.${id}.${m.round}.${m.seq}.${cell+1}.`;
+    const header=`VDM2.${m.id==='run'?'runclassic':m.id}.${id}.${m.round}.${m.seq}.${cell+1}.`;
     let check=0;
     for(const c of header+m.history) check=(check*31+c.charCodeAt(0))%97;
     const tail=String(check).padStart(2,'0');
