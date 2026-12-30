@@ -7,7 +7,7 @@ export function initPaper(ctx,dialog,draw) {
   const sent=[];
   const m=ctx.match;
   const modal=$('modal');
-  let stop=null;
+  let stop=null,showAfterPeek=false;
   function cancel(){
     stop?.();
     stop=null;
@@ -88,18 +88,24 @@ export function initPaper(ctx,dialog,draw) {
       if(!m.apply(msg,ctx.side)) return;
       sent.push({...offer,num:m.seq});
       draw(ctx);
-      show();
+      // Дайте игроку запомнить обе карты до открытия QR-кода.
+      if(ctx.peek)showAfterPeek=true;
+      else show();
     },
-    reset() { sent.length=0; },
+    reset() { sent.length=0;showAfterPeek=false; },
     paint(){
       const last=sent.length>0;
       const wait=!m.finished && m.next!==ctx.side;
-      $('read-move').hidden=!wait;
-      $('show-move').hidden=!last;
-      $('exchange-tip').textContent=m.finished ?
+      $('read-move').hidden=!wait||!!ctx.peek;
+      $('show-move').hidden=!last||!!ctx.peek;
+      $('exchange-tip').textContent=ctx.peek?'Запомните рисунки на картах.':m.finished ?
         'Передайте последний ход и нажмите «Сыграть ещё» на обоих телефонах.' :
-        wait ? (last?'Примите ответный ход друга.':'Примите первый ход друга.') :
-        'Выберите клетку, затем покажите код другу.';
+        wait ? (m.seq?'Примите следующий ход друга.':'Примите первый ход друга.') :
+        'Сделайте ход и покажите код другу.';
+      if(showAfterPeek&&!ctx.peek){
+        showAfterPeek=false;
+        if(!modal.open&&last)show();
+      }
     },
     close(){
       cancel();

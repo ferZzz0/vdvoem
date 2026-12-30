@@ -12,13 +12,17 @@ const modal=$('modal');
 let mode='near', current=null, stopCamera=null, noteTimer, unread=0;
 let chosen='run',filter='Все',catalogScroll=0;
 const clock='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function filteredGames(){
+  return filter==='Все'?ids:ids.filter(g=>games[g][1]===filter);
+}
 function catalog(){
-  $('feature').innerHTML=`<button data-game="run" class="run-hero" aria-label="Играть в Коридор">
+  const featured=filter==='Все';
+  $('feature').innerHTML=!featured?'':`<button data-game="run" class="run-hero" aria-label="Играть в Коридор">
       <span class="banner-copy"><strong>Коридор</strong><span>Перекройте путь сопернику и обгоните его.</span>
       <span class="play-hero"><svg viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></svg>Играть</span></span>
       ${cover('run')}</button>`;
   $('filters').innerHTML=['Все','Быстрые','Тактика','На память'].map(v=>`<button data-type="${v}" aria-pressed="${filter===v}">${v}</button>`).join('');
-  $('shelf').innerHTML=ids.filter(g=>filter==='Все'?g!=='run':games[g][1]===filter).map(g=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]}">
+  $('shelf').innerHTML=filteredGames().filter(g=>!featured||g!=='run').map(g=>`<button class="game-cover" data-game="${g}" style="--tile:${colors[g]}">
     <span class="cover-img">${cover(g)}</span><strong>${games[g][0]}</strong>
     <span class="minutes">${clock}${games[g][2]}</span></button>`).join('');
 }
@@ -38,8 +42,11 @@ $('library').onclick=e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   if(btn.dataset.game)lobby(btn.dataset.game);
-  else if(btn.dataset.type){filter=btn.dataset.type;catalog();}
-  else if(btn.id==='random')lobby(ids[Math.floor(Math.random()*ids.length)]);
+  else if(btn.dataset.type){filter=btn.dataset.type;catalog();window.scrollTo(0,0);}
+  else if(btn.id==='random'){
+    const options=filteredGames();
+    lobby(options[Math.floor(Math.random()*options.length)]);
+  }
 };
 $('fast').onclick=()=>{choose('net');begin('net',false)};
 $('all').onclick=()=>{screen('library');window.scrollTo(0,catalogScroll)};

@@ -1,7 +1,7 @@
 // Отдельный кеш для каждого репозитория на одном домене github.io.
 const BASE = new URL('./',self.location.href);
 const PREFIX = 'vdxo-' + encodeURIComponent(BASE.pathname) + ':';
-const CACHE = PREFIX + '2.0.0';
+const CACHE = PREFIX + '2.0.1';
 const ASSETS = [
   'index.html','app.js','style.css','links.js','board.js','art.js','table.js','club.css','scan.js','paper.js','manifest.webmanifest',
   'assets/app-180.png','assets/app-192.png','assets/app-512.png','assets/app-maskable.png',
