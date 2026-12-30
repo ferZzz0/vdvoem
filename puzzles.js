@@ -246,9 +246,9 @@ function drawMines({m,btn,play,ui,redraw,wait,ctx}){
   const clue=!remaining?'Все мины рядом найдены':remaining===targets.length?
     (remaining===1?'В отмеченной клетке мина':'Во всех отмеченных клетках мины'):
     minesLeft(remaining)+' в '+targets.length+' клетках';
-  const tip=m.finished?'Найдено мин · '+score(m):wait?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':
-    nearby.length?clue:hit?player(ctx,m,1-m.turn)+' +1 · Цель 6 мин':
-    m.seq?'На поле ещё '+minesLeft(left):'Найдите 6 мин · Коснитесь числа';
+  const recent=m.seq?player(ctx,m,1-m.turn)+(hit?' +1':' · '+spot(m.last,7).toLowerCase()):'';
+  const tip=m.finished?'Найдено мин · '+score(m):nearby.length?clue:
+    recent?recent+' · '+(hit?'Цель 6 мин':minesLeft(left)):wait?(ctx.training?'Ход бота':'Ход друга')+' · Цель 6 мин':'Найдите 6 мин · Коснитесь числа';
   function pick(v){
     if(typeof v==='number')return play(v);
     const index=Number(v.slice(4));
@@ -285,8 +285,10 @@ function drawCode({ctx,m,ui,btn,redraw,play,wait}){
     return btn(i,svg(s)+(at>=0?'<b>'+(at+1)+'</b>':''),'pz-sign'+(at>=0?' pz-spent':full?' pz-unavailable':''),
       (at>=0&&!m.finished?'Убрать ':'')+signNames[i],!full||at>=0,' aria-pressed="'+(at>=0)+'"');
   }).join('')+'</div>';
-  const tip=m.finished?(m.winner===null?'Никто не угадал · Ответ внизу':'Код разгадан!'):wait?(ctx.training?'Бот':'Соперник')+' подбирает код':
-    used>=0?'Было в попытке '+(used+1)+' · Замените знак':full?'Проверьте код или уберите знак':'Выберите три разных знака';
+  const last=m.log.at(-1);
+  const tip=m.finished?(m.winner===null?'Никто не угадал · Ответ внизу':'Код разгадан!'):wait?(ctx.training?'Бот':'Друг')+' подбирает код':
+    used>=0?'Было в попытке '+(used+1)+' · Замените знак':full?'Проверьте код или уберите знак':
+    last&&empty===0&&draft.every(v=>v===null)?player(ctx,m,last.side)+' · на месте '+last.right+' · не там '+last.off:'Выберите три разных знака';
   function pick(v){
     if(v==='check')return play(encode(draft));
     const at=typeof v==='number'?draft.indexOf(v):Number(v[1]);
@@ -326,10 +328,35 @@ function prize(n){
   const pile=list(n).map(i=>at((i-(n-1)/2)*10,i%2===0?2:-4,coin,.88)).join('');
   return svg(pile,'-25 -18 50 36')+'<b>'+n+'</b>';
 }
+// Браузер может остановить все таймеры сразу после visibilitychange.
+// Наблюдаем только пока показаны призы или вспышки. После паузы,
+// завершения и перерисовки у старого показа нет обработчиков.
+export function watchPreview(ui,pause){
+  const doc=globalThis.document;
+  if(!doc?.addEventListener)return;
+  const dialog=doc.querySelector('dialog');
+  const stop=()=>{
+    doc.removeEventListener('visibilitychange',hide);
+    doc.removeEventListener('freeze',hide);
+    observer?.disconnect();
+    ui.stopPreview=null;
+  };
+  const hide=event=>{
+    if(event?.type!=='freeze'&&!doc.hidden&&!dialog?.open)return;
+    stop();
+    clearTimeout(ui.timer);ui.timer=null;
+    pause();
+  };
+  const observer=dialog?new MutationObserver(hide):null;
+  observer?.observe(dialog,{attributes:true,attributeFilter:['open']});
+  doc.addEventListener('visibilitychange',hide);
+  doc.addEventListener('freeze',hide);
+  ui.stopPreview=stop;
+}
 // Пауза не возобновляет отсчёт с нуля. Повторный показ доступен
 // только на остаток времени, в течение которого игрок ещё не видел призы.
 function pauseVaults(ui){
-  ui.seen=Math.max(0,Date.now()-ui.begin);
+  ui.seen=Math.max(1,Date.now()-ui.begin);
   ui.phase=ui.seen>=3000?'choose':'ready';
 }
 function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
@@ -360,10 +387,14 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     const left=Math.max(0,3000-elapsed);
     html+='<span class="pz-progress"><i style="animation-delay:-'+Math.min(elapsed,3000)+'ms"></i><b>Запомните · '+Math.ceil(left/1000)+' с</b></span>';
     tip='Ищите сейфы с тремя монетами';
+    const active=()=>!ctx.closed&&ctx.puzzle===ui&&ui.key===m.round+'/'+m.seq;
+    watchPreview(ui,()=>{
+      if(active()&&ui.phase==='show'){pauseVaults(ui);redraw()}
+    });
     // Перерисовка не продлевает показ и не заводит второй таймер.
     const tick=()=>{
       ui.timer=null;
-      if(ctx.closed||ctx.puzzle!==ui||ui.key!==m.round+'/'+m.seq)return;
+      if(!active()){ui.stopPreview?.();return}
       const current=Math.max(0,Date.now()-ui.begin);
       if(ctx.stale||globalThis.document?.hidden||globalThis.document?.querySelector('dialog[open]'))pauseVaults(ui);
       else if(current>=3000)ui.phase='choose';
@@ -389,7 +420,9 @@ function drawVaults({ctx,m,ui,btn,redraw,play,wait}){
     const title=wait?(ctx.training?'Ход бота':'Ход друга'):paused?'Продолжить показ':'Запомнить · '+attempt+'/3';
     html+=(old?badge(old.side)+' +'+old.gain:'')+btn('show',title,'pz-confirm',title,!delay);
     tip=paused?'Показ на паузе · Осталось '+Math.ceil((3000-ui.seen)/1000)+' с':
-      wait?(ctx.training?'Ожидаем ход бота':'Ожидаем ход соперника'):ctx.local&&old?'Передайте телефон · '+team(m.turn):'На запоминание 3 секунды';
+      ctx.local&&old?'Передайте телефон · '+team(m.turn):
+      old?player(ctx,m,old.side)+' +'+old.gain+' · '+(wait?(ctx.training?'Ход бота':'Ход друга'):'Ваша попытка '+attempt+'/3'):
+      wait?(ctx.training?'Ожидаем ход бота':'Ожидаем ход соперника'):'На запоминание 3 секунды';
   }
   html+='</div>';
   function pick(v){
@@ -408,6 +441,7 @@ const screens={mines:drawMines,code:drawCode,garden:drawGarden,vaults:drawVaults
 export function render(env){
   const {ctx,m,table,aid,hint,wait,lock,fresh}=env;
   const key=m.round+'/'+m.seq;
+  ctx.puzzle?.stopPreview?.();
   if(ctx.puzzle?.timer)clearTimeout(ctx.puzzle.timer);
   if(ctx.puzzle?.key!==key)ctx.puzzle={
     key,draft:[null,null,null],fruit:-1,clue:-1,phase:'ready',begin:0,cols:Array(m.rows?.length||0).fill(-1),

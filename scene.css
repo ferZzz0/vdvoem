@@ -134,53 +134,77 @@
 }
 @media(prefers-reduced-motion:reduce){#poster .art,#game .player.on>b,#home .switch [aria-pressed=true] svg{animation:none}}
 
-/* Праздник по центру поля. У всех слоёв выключена обработка касаний. */
+/* Фильм занимает экран до панели итогов. Штатные кнопки остаются над ним. */
 #victory{
- --a-light:#ffd596;--a-mid:#ff754e;--a-dark:#df3044;
- position:fixed;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;z-index:25;
- animation:award-fade 7.2s ease-out both
+ --a-end:calc(100dvh - 80px);--accent:#ffad7d;
+ position:fixed;inset:0;z-index:25;isolation:isolate;overflow:hidden;pointer-events:auto;touch-action:none;
+ color:#fff;background:radial-gradient(ellipse at 40% 29%,#303967,transparent 64%),#040719;
+ text-align:center;user-select:none;-webkit-user-select:none
 }
-#victory.aqua{--a-light:#c2ffdb;--a-mid:#12d4b8;--a-dark:#0879aa}
-#victory *{pointer-events:none}
-#victory .award-light,#victory canvas{position:absolute;inset:0;width:100%;height:100%;
- mask-image:linear-gradient(to bottom,#000 0,#000 calc(var(--a-end) - 74px),transparent var(--a-end))}
-#victory .award-light{
- background:radial-gradient(circle at var(--acx) var(--acy),#7041ce 0%,#312995f2 32%,#191550fa 65%,#0d1038f7);
+#victory.aqua{--accent:#7cecf9}
+#victory canvas,#victory .award-stage{
+ display:block;position:absolute;top:0;left:0;width:100%;height:var(--a-end)
+}
+#victory:after{
+ content:"";position:absolute;inset:auto 0 0;height:calc(100% - var(--a-end) + 48px);
+ background:linear-gradient(transparent,#050819 48px)
 }
 #victory .award-stage{
- position:absolute;left:var(--acx);top:var(--acy);width:var(--award-size);
- transform:translate(-50%,-50%);aspect-ratio:400/416
+ display:grid;place-items:center;align-content:center;gap:clamp(10px,2.3svh,22px);
+ padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+ background:radial-gradient(ellipse at center,#07091fc9 3%,#090e27a8 27%,transparent 69%);
+ opacity:0;transform-origin:center
 }
-#victory .champion{position:relative;display:block;width:100%;height:100%;overflow:visible;
- filter:drop-shadow(0 6px 0 #17153fb8) drop-shadow(0 12px 17px #15055373);
- animation:cup-entry .86s .13s cubic-bezier(.15,.83,.3,1) both}
-#victory text{font-family:var(--display);font-weight:800}
-#victory .award-rays,#victory .award-wave{position:absolute;inset:-45%;margin:auto;aspect-ratio:1;border-radius:50%}
-#victory .award-rays{background:repeating-conic-gradient(#fff6af60 0 7deg,transparent 7.5deg 19deg),
- radial-gradient(closest-side,var(--a-mid) 0%,#9255f89e 46%,transparent);
- mask-image:radial-gradient(closest-side,black 10%,#0007 48%,transparent 100%);
- animation:award-spin 14s linear infinite}
-#victory .award-wave{inset:0;border:4px solid #fff9d8;box-shadow:0 0 22px 4px #ffcd67,inset 0 0 14px #ffe994;
- animation:award-wave 1.65s .22s ease-out 4 both}
-#victory .cup-wings,#victory .cup-banner,#victory .cup-stars,#victory .cup-shimmer use{
- transform-box:fill-box;transform-origin:center
+#victory .award-stage h1{
+ margin:0;padding:.06em 0 .09em .055em;
+ font:800 min(12vw,17svh,98px)/1.14 Unbounded,var(--display);
+ white-space:nowrap;letter-spacing:.055em;color:#fff8db;
+ filter:drop-shadow(0 1.5px 0 #965b1c) drop-shadow(0 0 16px #ffbf503d)
 }
-#victory .cup-wings{animation:award-pop .54s .75s both}
-#victory .cup-stars{animation:award-pop .66s .8s both}
-#victory .cup-banner{animation:award-pop .58s .54s both}
-#victory .cup-shimmer use{animation:cup-star 1.68s ease-in-out infinite}
-#victory .cup-shimmer use:nth-child(2n){animation-delay:-.71s}
-#victory .cup-shimmer use:nth-child(3){animation-delay:-1.1s}
-#victory .cup-float{animation:award-float 2.45s .96s ease-in-out infinite}
-#victory .cup-shine{animation:award-glint 2.04s .85s ease-in-out infinite}
-#victory.calm,#victory.calm *{animation:none!important}
-#victory.calm .award-wave,#victory.calm canvas{display:none}
-#victory.calm .award-rays{opacity:.42}
-@keyframes cup-entry{0%{opacity:0;transform:translateY(17%) scale(.12) rotate(-27deg)}55%{opacity:1;transform:translateY(-3%) scale(1.11) rotate(6deg)}78%{transform:scale(.97) rotate(-2deg)}100%{transform:none}}
-@keyframes award-pop{0%{opacity:0;transform:scale(.37,.08)}60%{opacity:1;transform:scale(1.12,1.08)}84%{transform:scale(.97)}100%{transform:scale(1)}}
-@keyframes award-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
-@keyframes cup-star{0%,100%{transform:scale(.1) rotate(-60deg);opacity:.2}50%{transform:scale(1.33) rotate(30deg);opacity:1}}
-@keyframes award-glint{0%,42%{transform:translateX(0)}100%{transform:translateX(500px)}}
-@keyframes award-spin{to{transform:rotate(360deg)}}
-@keyframes award-wave{0%{opacity:0;transform:scale(.26)}24%{opacity:.75}100%{opacity:0;transform:scale(1.84)}}
-@keyframes award-fade{0%,100%{opacity:0}6%,91%{opacity:1}}
+@supports (-webkit-background-clip:text) or (background-clip:text){
+ #victory .award-stage h1{
+  background:linear-gradient(#fff6de 11%,#fff 32%,#fffdf1 52%,#ffc965 84%,#fff1c8 96%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent
+ }
+}
+#victory .award-stage p{
+ margin:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,22px);
+ font:800 clamp(12px,min(3.55vw,4.3svh),19px)/1.35 Manrope,sans-serif;
+ letter-spacing:.13em;text-transform:uppercase;color:#fff9eb;text-shadow:0 2px 8px #040516
+}
+#victory .award-stage p:before,#victory .award-stage p:after{
+ content:"";width:min(11vw,85px);height:1px;background:linear-gradient(90deg,transparent,#ffd384)
+}
+#victory .award-stage p:after{transform:rotate(180deg)}
+#victory .award-skip{
+ position:absolute;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));
+ pointer-events:auto;touch-action:manipulation;cursor:pointer;
+ display:inline-flex;align-items:center;gap:5px;padding:6px 8px 6px 11px;
+ color:#eff3ff;background:#080e2499;border:1px solid #d1e0ff3d;border-radius:17px;
+ font:700 12px/1.3 Manrope,sans-serif
+}
+#victory .award-skip:before{content:"";position:absolute;inset:-7px}
+#victory .award-skip svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#game #ending.cinema-actions{
+ position:fixed;z-index:26;bottom:max(15px,env(safe-area-inset-bottom));
+ left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
+ margin:auto;max-width:430px;min-width:0;gap:10px;height:clamp(43px,6svh,52px);
+ grid-template-columns:1fr 1.56fr;animation:none
+}
+#game #ending.cinema-actions button{
+ color:#fff;border:1px solid #c9d7ff85;background:linear-gradient(158deg,#263356,#121a30);
+ box-shadow:inset 0 1px #ffffff1c,0 2px 8px #03051f9c;border-radius:14px;
+ font-size:clamp(13px,3.6vw,16px);font-weight:800;padding:4px 6px;white-space:nowrap
+}
+#game #ending.cinema-actions #again{background:linear-gradient(160deg,#755133,#271c27);border-color:#ffd98cbd}
+#game #ending.cinema-actions #totals svg{color:#deebff}
+#game #ending.cinema-actions #again svg{color:#ffda8d}
+#game #ending.cinema-actions button:active{transform:translateY(1px)}
+#game #ending.cinema-actions~#rematch-text{
+ position:fixed;z-index:26;bottom:calc(max(15px,env(safe-area-inset-bottom)) + clamp(43px,6svh,52px) + 5px);
+ left:0;right:0;color:white;text-shadow:0 1px 6px #000
+}
+@media(max-height:380px){
+ #game #ending.cinema-actions{bottom:max(8px,env(safe-area-inset-bottom));height:37px;max-width:360px}
+ #victory .award-skip{top:max(6px,env(safe-area-inset-top));padding:3px 7px 3px 10px;font-size:11px}
+}

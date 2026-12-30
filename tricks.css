@@ -44,6 +44,11 @@
 .tricks .tr-place:first-child .tr-card{transform:rotate(-4deg)}
 .tricks .tr-place:last-child .tr-card{transform:rotate(4deg)}
 .tricks .tr-player{gap:4px;font-size:.95em}
+.tricks .tr-last .tr-player{
+  padding:0 .55em;border-radius:20px;box-shadow:0 0 0 2px #140b3480;
+  background:#140b3480;white-space:nowrap;
+}
+.tricks .tr-last .tr-player:before{outline:1.5px solid white;outline-offset:1px;margin-right:2px}
 .tricks .tr-player:before,.tricks .tr-points i{
   content:"";width:.78em;aspect-ratio:1;border-radius:50%;
   background:var(--tr-player,#271a48);box-shadow:0 1px #170e35, inset 0 1.8px #fff4;
@@ -152,8 +157,7 @@
   html:not(.still) .tricks .tr-deal .tr-play:nth-child(n+6) .tr-card{animation-delay:.06s}
   html:not(.still) .tricks .tr-history{animation:tr-deal .15s ease-out}
   html:not(.still) .tricks.tr-new .tr-back{animation:tr-deal .2s ease-out}
-  html:not(.still) .tricks.tr-new .tr-place:first-child:has(+.tr-result .tr-arrow) .tr-card,
-  html:not(.still) .tricks.tr-new .tr-place:last-child .tr-card{animation:tr-place .2s ease-out}
+  html:not(.still) .tricks.tr-new .tr-last .tr-card{animation:tr-place .2s ease-out}
   html:not(.still) .tricks.tr-new .tr-result .tr-crown{animation:tr-prize .32s ease-out}
 }
 @keyframes tr-deal{from{transform:translateY(8px) rotateY(34deg);opacity:.25}}

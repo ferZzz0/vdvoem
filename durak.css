@@ -60,7 +60,15 @@
 .durak .dk-card .dk-crown{position:absolute;top:4px;right:3px;width:26%;height:auto;max-width:18px;fill:#ffce49;stroke:#905614;stroke-width:1.8}
 .durak .dk-play:active:not(:disabled){transform:translateY(-7px)}
 .durak .dk-desk{border-radius:17px;background:#071e2e29;box-shadow:inset 0 2px #1225332e;padding:clamp(6px,1.7cqh,8px) 5px}
-.durak .dk-previous{position:relative;padding-bottom:clamp(26px,8cqh,36px)}
+.durak .dk-desk:has(.dk-caption){position:relative;padding-bottom:clamp(26px,8cqh,36px)}
+.durak .t0{--tone:#ff846c}
+.durak .t1{--tone:#49ddbc}
+.durak :is(.dk-owner,.dk-caption){display:inline-flex;align-items:center;gap:5px}
+.durak :is(.dk-owner,.dk-caption):before{
+  content:"";width:.76em;aspect-ratio:1;border-radius:50%;
+  background:var(--tone);box-shadow:0 1px #082634,inset 0 2px #fff5;
+}
+.durak .dk-placed.dk-done .dk-card:last-child{outline:2px solid #fff4bf;outline-offset:1px}
 .durak .dk-previous .dk-card{background:var(--dk-muted)}
 .durak .dk-caption{position:absolute;bottom:2px;z-index:1;font-size:clamp(11px,3.8cqw,16px);font-weight:800;border-radius:20px;padding:3px 12px;background:#13264be8;color:#fff4c2;pointer-events:none;line-height:1.25}
 .durak .dk-empty{font-weight:800;font-size:clamp(13px,4cqw,18px);color:#d5fbee;text-align:center}

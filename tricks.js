@@ -100,23 +100,26 @@ function cardsOnTable(m,viewer,{local,training},legal){
   // При свободном сбросе, передаче телефона и ожидании оставляем её нейтральной.
   const required=m.board.length&&legal.length?suit(legal[0]):-1;
   const symbolForReply=required>=0&&(required===suit(m.board[0])||required===m.trump)?symbol(required):'';
-  const slot=(p,c)=>{
+  const slot=p=>{
+    const c=p===leader?(previous?previous.first:m.board[0]):previous?.second;
     const won=previous?.winner===p;
+    const last=!!previous?p!==leader:!!m.board.length&&p===leader;
     const figure=c===undefined?`<span class="tr-slot" aria-hidden="true">${symbolForReply||'<i>?</i>'}</span>`:face(c,m.trump);
-    const title=label(p)+(c===undefined?'':', '+name(c))+(won?', взятка':'');
-    return `<div class="tr-place tr-seat${p}${won?' tr-won':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
+    const title=label(p)+(c===undefined?'':', '+name(c))+(won?', взятка':'')+(last?', последний ход':'');
+    return `<div class="tr-place tr-seat${p}${won?' tr-won':''}${last?' tr-last':''}" role="img" aria-label="${title}">${figure}<span class="tr-player">${label(p)}</span></div>`;
   };
-  let caption=m.board.length?'Ответ':'Первый ход';
+  let caption=!m.board.length?'Первый ход':local?'Ответ':m.turn===viewer?'Ваш ответ':training?'Ответ бота':'Ответ друга';
   if(previous){
     if(local)caption=previous.winner?'Мята взяла':'Коралл взял';
     else caption=previous.winner===viewer?'Ваша взятка':training?'Взятка бота':'Взятка друга';
   }
-  const badge=previous?crownIcon:'<svg class="tr-arrow" viewBox="0 0 46 22" aria-hidden="true"><path d="M2 11H42M32 2L42 11L32 20"/></svg>';
-  return `<div class="tr-duel">${slot(leader,previous?previous.first:m.board[0])}<div class="tr-result">${badge}${caption}</div>${slot(1-leader,previous?.second)}</div>`;
+  const badge=previous?crownIcon:`<svg class="tr-arrow" viewBox="0 0 46 22" aria-hidden="true"><path d="${leader?'M44 11H4M14 2L4 11L14 20':'M2 11H42M32 2L42 11L32 20'}"/></svg>`;
+  // Места на столе всегда соответствуют шапке и истории. Меняется направление хода.
+  return `<div class="tr-duel">${slot(0)}<div class="tr-result">${badge}${caption}</div>${slot(1)}</div>`;
 }
-function progress(m){
+function progress(m,viewer,ctx){
   const points=Array.from({length:9},(_,i)=>`<i class="${m.tricks[i]?'tr-seat'+m.tricks[i].winner:i===m.tricks.length?'tr-now':''}"></i>`).join('');
-  const labels=m.tricks.map(t=>seat(t.winner)).join(', ');
+  const labels=m.tricks.map(t=>ctx.local?seat(t.winner):t.winner===viewer?'Вы':ctx.training?'Бот':'Друг').join(', ');
   return `<div class="tr-points" role="img" aria-label="${labels?'Взятки по порядку. '+labels:'Взяток пока нет'}">${points}</div>`;
 }
 function history(m,viewer,ctx){
@@ -162,7 +165,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     lower=history(m,viewer,ctx);
     hint.textContent='Стрелка показывает ход, корона — победу';
   }else if(m.finished){
-    lower=`<div class="tr-final">${progress(m)}<strong>${m.score[0]} ∶ ${m.score[1]}</strong>Все взятки разыграны</div>`;
+    lower=`<div class="tr-final">${progress(m,viewer,ctx)}<strong>${m.score[0]} ∶ ${m.score[1]}</strong>Все взятки разыграны</div>`;
     hint.textContent='';
   }else if(hidden){
     lower=`<div class="tr-show"><span class="tr-back" aria-hidden="true">${crownIcon}</span>${seat(viewer)}, ваш ход</div>`;
@@ -172,7 +175,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     const weight=c=>c+(trumped(c,m.trump)?36:0);
     const cards=[...m.hands[viewer]].sort((a,b)=>weight(a)-weight(b));
     const buttons=cards.map(c=>`<button type="button" class="tr-play" data-play="${c}" aria-label="${name(c)}${trumped(c,m.trump)?', козырь':''}" ${legal.includes(c)?'':'disabled'}>${face(c,m.trump)}</button>`).join('');
-    lower=`<div class="tr-bar"><span>${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m)}</div><div class="tr-hand${cards.length>5?' tr-two':''}${ui.reveal||!old?' tr-deal':''}">${buttons}</div>`;
+    lower=`<div class="tr-bar"><span class="tr-player tr-seat${viewer}">${ctx.local?seat(viewer):'Ваши карты'} · ${cards.length}</span>${progress(m,viewer,ctx)}</div><div class="tr-hand${cards.length>5?' tr-two':''}${ui.reveal||!old?' tr-deal':''}">${buttons}</div>`;
     ui.reveal=false;
     hint.textContent=ctx.stale?'Восстанавливаем соединение':!legal.length?(ctx.training?'Бот':'Друг')+(m.board.length?' выбирает ответ':' начинает взятку'):hintFor(m,legal);
   }

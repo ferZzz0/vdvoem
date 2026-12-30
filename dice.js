@@ -42,7 +42,8 @@ export const rules={dice:{
       return;
     }
     const p=m.turn,row=cell-32,value=points(m.dice)[row];
-    m.sheet[p][row]=value;m.score[p]+=value;m.scored={p,row,value};
+    // Последняя открытая комбинация видна и после сброса кубиков для следующего игрока.
+    m.sheet[p][row]=value;m.score[p]+=value;m.scored={p,row,value,faces:m.dice.slice()};
     m.rolls=0;
     if(m.sheet.every(column=>!column.includes(null)))m.tally();
     else m.dice.fill(0);
@@ -103,12 +104,13 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     `<button type="button" class="${cl}" data-play="${act}"${active&&!lock?'':' disabled'}${label?' aria-label="'+label+'"':''}${extra}>${html}</button>`;
   const progress=done?5:6-m.sheet[p].filter(v=>v===null).length;
   const report=last?targets[last.row][0]+' +'+last.value:'';
+  const previous=!ctx.local&&!rolling&&!done&&last;
   table.className='table fd-board'+(fresh?' fd-changed':'');
   const steps=indices.map(i=>'<i class="'+(i<progress-1||done?'fd-done':i===progress-1?'fd-now':'')+'"></i>').join('');
   const header=`<div class="fd-head"><span>Ход ${progress} / 5</span><span class="fd-steps" aria-hidden="true">${steps}</span><strong>${done?'Итог':rolling?'Бросок '+m.rolls+' / 3':report||'До трёх бросков'}</strong></div>`;
-  const row=m.dice.map((n,i)=>{
+  const row=(previous?last.faces:m.dice).map((n,i)=>{
     const keep=held(i),moving=fresh&&rolling&&!(m.last&(1<<i));
-    const label='Кубик '+(i+1)+(n?', '+n:'')+(again&&!wait?(keep?', отпустить':', оставить'):'');
+    const label=(previous?'Последний бросок, '+seat(last.p)+'. ':'')+'Кубик '+(i+1)+(n?', '+n:'')+(again&&!wait?(keep?', отпустить':', оставить'):'');
     const state=moving?' fd-roll':ui.flip===i?(keep?' fd-locked':' fd-unlocked'):'';
     return button('keep'+i,dieSvg(n,keep)+(keep?pin:''),'fd-die'+state,again,label,' aria-pressed="'+keep+'"');
   }).join('');
@@ -128,18 +130,19 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
     const detail=i===0?'':`<em>${desc}</em>`;
     return button(32+i,`<span>${badges[i]}<span class="fd-title">${title}${detail}</span><small>${reward[i]}</small></span>${score}`,cl,open,label);
   }).join('');
-  table.innerHTML=header+'<div class="fd-tray'+(rolling?'':' fd-rest')+'">'+row+'</div>'+heading+sheet;
+  table.innerHTML=header+'<div class="fd-tray'+(previous?' fd-previous t'+last.p:rolling||done?'':' fd-rest')+'">'+row+'</div>'+heading+sheet;
   aid.innerHTML='';
-  if(done)hint.textContent='Итог · '+m.score.join(' : ');
+  if(done)hint.textContent=ctx.local?'Итог · '+m.score.join(' : '):'Вы '+m.score[viewer]+' · '+rival+' '+m.score[1-viewer];
   else if(ctx.stale)hint.textContent='Восстанавливаем связь…';
-  else if(wait)hint.textContent=rival+(rolling?' выбирает комбинацию':' готовится к броску');
+  else if(wait)hint.textContent=rolling?rival+' · бросок '+m.rolls+' из 3 · сумма '+preview[0]:
+    previous?'Вы записали '+last.value+' · ход '+(ctx.training?'бота':'друга'):rival+' готовится к броску';
   else if(ui.confirm>=0){
     aid.innerHTML='<div class="fd-confirm">'+button('cancel','Отмена','btn',true)+button('zero','Записать 0','btn primary',true)+'</div>';
     hint.textContent='Закрыть строку «'+targets[ui.confirm][0]+'» без очков?';
   }else{
     if(!rolling||again&&loose)aid.innerHTML=button(ui.mask,reroll+(rolling?'Перебросить · '+loose:'Бросить кубики'),'btn primary fd-throw',true);
     if(again&&!loose)aid.innerHTML=button('free','Отпустить все кубики','btn fd-throw',true);
-    hint.textContent=!rolling?(last&&ctx.local?'Передайте ход игроку «'+seat(p)+'»':'Заполните все пять строк'):
+    hint.textContent=!rolling?(previous?rival+' записал '+last.value+' · ваш бросок':last&&ctx.local?'Передайте ход игроку «'+seat(p)+'»':'Заполните все пять строк'):
       !again?'Выберите строку для записи очков':!loose?'Выберите строку или отпустите кубик':
       loose===5?'Кубик — оставить, строка — записать':'Оставили '+(5-loose)+' из 5 · можно записать очки';
   }
@@ -167,7 +170,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,redraw,fresh}){
       const prev=ctx.fdTap;
       if(cell<32&&prev&&prev.round===m.round&&prev.next===m.seq&&
         e.timeStamp-prev.at<210&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24)return;
-      ctx.fdTap={round:m.round,next:m.seq+1,x:e.clientX,y:e.clientY,at:e.timeStamp};
+      // После отправки кода пользователь уже подтвердил ход отдельной кнопкой.
+      ctx.fdTap=ctx.paper?null:{round:m.round,next:m.seq+1,x:e.clientX,y:e.clientY,at:e.timeStamp};
     }
     play(cell);
   };

@@ -79,6 +79,9 @@
 #board.treasure .tr-pirate.tr-active:before,#board.treasure .tr-pirate.tr-won:before{
  box-shadow:0 0 0 var(--tr-edge) #fff,0 3px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8;
 }
+#board.treasure .tr-pirate.tr-me:not(.tr-active):before{
+ box-shadow:0 0 0 var(--tr-edge) #ffe76b,0 3px var(--ink),inset 0 -3px var(--tr-shadow),inset 0 2px #fff8;
+}
 #board.treasure .tr-active:after,#board.treasure .tr-won:after{
  content:'';position:absolute;top:-3%;width:29%;height:20%;background:#fff;
  clip-path:polygon(0 0,100% 0,100% 30%,50% 100%,0 30%);

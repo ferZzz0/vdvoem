@@ -214,6 +214,10 @@ body:has(dialog[open]) #board.pz-vaults .pz-preview>* {visibility:hidden}
 }
 #board.more.race .st-north:before{--line-color:#ee5d44;top:0}
 #board.more.race .st-south:before{--line-color:#0f957f;bottom:0}
+#board.more.race.st-mint-view .st-north:before{--line-color:#0f957f}
+#board.more.race.st-mint-view .st-south:before{--line-color:#ee5d44}
+#board.corners.st-mint-view:before{inset:auto auto var(--rim) var(--rim)}
+#board.corners.st-mint-view:after{inset:var(--rim) var(--rim) auto auto}
 #board.more.race .tile .st-pawn{width:88%;height:88%}
 #board.more.race .tile.selectable .st-pawn{filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 0 1px #fff)}
 #board.more.race .tile.origin:not(.picked){background:#d6e5fe}
@@ -717,10 +721,26 @@ body:has(dialog[open]) #board.pz-vaults .pz-preview>* {visibility:hidden}
 @keyframes pg-flag{0%,55%{transform:rotate(-15deg)}80%{transform:rotate(22deg)}}
 @keyframes sm-engrave{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 
+/* Метка остаётся после анимации и поворота экрана. */
+#board.sos .letter.new-piece .ss-pin{
+  position:absolute;z-index:3;top:-3%;right:-3%;font:800 clamp(9px,2.95cqw,13px)/1.1 Manrope,sans-serif;
+  padding:1px 3px;border-radius:5px;background:#ff9981;color:#122352;
+  box-shadow:0 0 0 1.4px #162653,0 1.5px 1.5px #14265050;pointer-events:none
+}
+#board.sos .letter.ss-by1 .ss-pin{background:#65edd2}
+#board.more.sos .letter.new-piece{outline-color:#152653}
+#board.sum .sm-row b.new-piece{outline:2px solid #162653;outline-offset:-1px}
+#board.domino .dm-latest .bone{outline:2px solid #6affd6;box-shadow:0 0 0 3px #125349,0 3px 6px #06263780}
+#board.fd-board .fd-previous{--fd-owner:#ffab98;box-shadow:inset 0 0 0 2px var(--fd-owner),inset 0 3px 7px #09153399}
+#board.fd-board .fd-previous.t1{--fd-owner:#75f2d6}
+#board.fd-board .fd-previous .fd-die{opacity:.83;transform:scale(.88)}
+#board.fd-board .fd-previous .fd-die>svg{filter:drop-shadow(0 1px 1px #080f3a70)}
+#board.fd-board .fd-recent{box-shadow:inset 0 0 0 2px #162653,inset 0 0 0 3px #fff}
+
 /* Морской бой. Большая карта для стрельбы, малая — журнал входящих выстрелов. */
 #board.more.fleet{
  --axis:clamp(17px,min(6.6cqh,6.6cqw),28px);
- --sea-gap:2px;gap:0;
+ --sea-gap:2px;gap:0;touch-action:none;
  background:radial-gradient(ellipse at 86% 30%,#3dbcd477,transparent 58%),linear-gradient(146deg,#124d80,#065b8f 44%,#132f66);
  border-radius:5.7%;box-shadow:0 4px #102454,inset 0 2px #c2efff8f;
 }
@@ -739,20 +759,37 @@ body:has(dialog[open]) #board.pz-vaults .pz-preview>* {visibility:hidden}
 #board.more.fleet .sea svg{width:53%;height:53%}
 #board.more.fleet .sea:enabled:is(:active,:focus-visible){background:#73ddfa;color:#143760;outline-color:#ffeb75}
 #board.fleet .fw-sight{
- display:none;position:absolute;inset:auto auto calc(100% + 15px) 50%;transform:translateX(-50%);place-items:center;pointer-events:none;border-radius:12px;
- padding:6px 8px;min-width:36px;font:800 clamp(12px,min(4.4cqw,4.4cqh),18px)/1 Manrope,sans-serif;
+ display:none;position:absolute;inset:auto auto calc(100% + 24px) 50%;transform:translateX(-50%);place-items:center;pointer-events:none;border-radius:12px;
+ padding:6px 8px;min-width:39px;font:800 clamp(14px,min(4.8cqw,4.8cqh),18px)/1 Manrope,sans-serif;
  background:#122e60;color:#ffef83;box-shadow:0 0 0 1px #fff;
 }
 #board.fleet .sea:enabled:is(:active,:focus-visible) .fw-sight{display:grid}
 #board.fleet.fw-tracing .sea:enabled:not(.fw-aim) .fw-sight{display:none}
 #board.fleet.fw-tracing .fw-aim .fw-sight{display:grid;box-shadow:0 0 0 2px #ffef83}
-#board.fleet .water:nth-child(-n+20) .fw-sight{bottom:auto;top:calc(100% + 19px)}
+#board.fleet .water:nth-child(-n+20) .fw-sight{bottom:auto;top:calc(100% + 26px)}
+#board.more.fleet.fw-tracing .water.fw-scan:not(.fw-aim){background-color:#86d3ec;color:#115e8a}
+#board.more.fleet.fw-tracing .water.fw-scan:not(.sea){box-shadow:inset 0 0 0 2px #9becff}
+#board.more.fleet.fw-tracing .fw-scan :is(.file,.rank){background:#ffed75;color:#122856;border-radius:6px}
+#board.more.fleet.fw-tracing .fw-aim svg{opacity:0}
+#board.more.fleet.fw-tracing .fw-aim:after{
+ content:'';position:absolute;inset:19%;border:2px solid #142654;border-radius:50%;
+ background:radial-gradient(circle,#142654 0 21%,transparent 23%);pointer-events:none;
+}
 #board.more.fleet.fw-tracing .water.fw-aim{background:#7deeff;outline:2.5px solid #ffef83;outline-offset:-2px;z-index:3}
 #board.fleet .water .file,#board.fleet .water .rank{text-shadow:none}
 #board.fleet .water.splash.latest:not(.fired){outline-color:#b4edff;outline-style:dashed;outline-width:1.5px}
 #board.fleet .water.blast:not(.sunk){background:radial-gradient(#ffe281,#ff8555 57%,#ee4435)}
 #board.fleet .water.sunk{background:linear-gradient(155deg,#b7354d,#75244c)}
 #board.fleet .fleet-hull{background:linear-gradient(#41284e,#18234e)}
+#board.more.fleet.fw-defense{background:linear-gradient(145deg,#185170,#064f66 40%,#102b57)}
+#board.more.fleet.fw-defense .water.sea{background-color:#19396252;color:#c0effe88;box-shadow:none}
+#board.more.fleet.fw-defense .water.fw-deck{background:#50c4c54d;box-shadow:none}
+#board.fleet.fw-defense .water:not(.sunk) .fleet-hull{
+ border-color:#c3ffe8;background:linear-gradient(155deg,#56f4c2,#28b8a3);box-shadow:0 2px 0 #083749;
+}
+#board.fleet.fw-defense .fw-port{position:relative;width:28%;aspect-ratio:1;border-radius:50%;background:#102e58;box-shadow:0 1px #fff8}
+#board.fleet.fw-defense .water.blast:not(.sunk) .fleet-hull{background:#ef7447;border-color:#ffc488}
+#board.more.fleet.fw-defense .water.latest{outline:2.5px solid #ffeb67;outline-offset:-2px;z-index:2}
 #game[data-title=fleet] #actions .fleet-rack{
  width:100%;margin:auto;justify-content:center;gap:clamp(14px,5vw,25px);
  font-size:clamp(12px,3.55vw,15px);color:#16325e;line-height:1.2;
@@ -765,14 +802,37 @@ body:has(dialog[open]) #board.pz-vaults .pz-preview>* {visibility:hidden}
 .fleet-rack .fw-incoming{display:flex;gap:9px;align-items:center;padding-left:clamp(14px,5vw,25px);border-left:1.5px solid #7d9bc65c}
 .fleet-rack .fw-incoming span{display:grid;gap:3px;white-space:nowrap;justify-items:center}
 .fleet-rack .fw-incoming b{font-size:1.08em}
-.fleet-rack .fw-incoming svg{width:clamp(44px,12.7vw,57px);aspect-ratio:1;border:1.5px solid #152552;border-radius:17%;background:linear-gradient(145deg,#126099,#152d5f);box-shadow:0 1px #122950,inset 0 1px #fff5}
+.fleet-rack .fw-incoming svg{--fw-radar:clamp(44px,12.7vw,57px);width:var(--fw-radar);height:var(--fw-radar);flex:none;aspect-ratio:1;border:1.5px solid #152552;border-radius:17%;background:linear-gradient(145deg,#126099,#152d5f);box-shadow:0 1px #122950,inset 0 1px #fff5}
 .fleet-rack .fw-incoming .fw-ring{transform-box:fill-box;transform-origin:center}
+.fleet-rack .fw-incoming.fw-toggle{
+ font:inherit;min-height:44px;gap:7px;justify-content:center;cursor:pointer;border:1.5px solid #25427d;
+ border-radius:14px;padding:3px 4px 3px 9px;color:#153469;background:linear-gradient(#eefaff,#c7e9ff);
+ box-shadow:0 2px #142856;touch-action:manipulation;
+}
+.fleet-rack .fw-toggle:active{transform:translateY(2px);box-shadow:none}
+.fleet-rack .fw-toggle:focus-visible{outline:3px solid #307fff;outline-offset:3px}
+.fleet-rack .fw-toggle span{min-width:5.5em}
+.fleet-rack .fw-toggle.fw-back{background:linear-gradient(#174e95,#153264);color:white}
+.fleet-rack .fw-incoming.fw-inbound:not(.fw-back) b{
+ color:white;background:#115f95;border-radius:7px;min-width:3.4em;padding:1px 5px;
+}
+.fleet-rack .fw-incoming.fw-inbound.fw-damage:not(.fw-back) b{background:#b33138}
+.fleet-rack .fw-inbound svg{border-color:#59cfff;box-shadow:0 0 0 1px #103e73}
+.fleet-rack .fw-inbound.fw-damage svg{border-color:#ff8868}
+.fleet-rack .fw-incoming .fw-ring{stroke-width:3.2px;stroke:#ffef69}
+@media(max-width:360px){
+ #game[data-title=fleet] #actions .fleet-rack{gap:10px;font-size:12px}
+ .fleet-rack .fw-incoming.fw-toggle{padding:3px 4px 3px 7px;gap:4px}
+ .fleet-rack .fw-ships{gap:4px}
+ .fleet-rack .fw-ships .fleet-ship i{width:5px}
+}
 .fleet-rack .fleet-ship{background:linear-gradient(#2874af,#215998)}
 .fleet-rack .fleet-ship.lost{background:#713349}
 @media(max-height:470px) and (min-aspect-ratio:6/5){
  #game[data-title=fleet] #actions .fleet-rack{gap:9px;font-size:12px}
  .fleet-rack .fw-incoming{padding-left:9px;gap:5px}
- .fleet-rack .fw-incoming svg{width:36px}
+ .fleet-rack .fw-incoming svg{--fw-radar:36px}
+ .fleet-rack .fw-incoming.fw-toggle{padding:3px 4px;gap:3px}
  .fleet-rack .fw-ships{gap:4px}
  .fleet-rack .fleet-ship{padding:3px}
  .fleet-rack .fw-ships .fleet-ship i{width:5px}

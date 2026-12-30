@@ -180,21 +180,36 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const suitMark=m.deck.length?short(m.deck[0]):suits[m.trump];
   const status=`<div class="dk-status"><span class="dk-meter" style="--pct:${m.deck.length/24*100}%">Колода <b>${m.deck.length}</b></span><span class="dk-trump">Козырь <b class="${m.trump%2?'dk-red':''}">${suitMark}</b></span><span class="dk-meter" style="--pct:${m.discard.length/36*100}%">Бито <b>${m.discard.length}</b></span></div>`;
   const previous=!m.board.length&&m.previous.length>0;
-  let caption='';
+  const label=p=>ctx.local?seat(p):p===viewer?'Вы':rival;
+  let caption='',marked=-1;
   if(previous){
     const n=countCards(m.previous),p=m.previousTaker;
     const who=ctx.local?seat(p)+' берёт':p===viewer?'Вы взяли':rival+' взял';
-    caption=p===-1?'Бито · '+howMany(n):who+' '+howMany(n);
+    marked=p<0?m.lead:p;
+    caption=p===-1?label(marked)+' · Бито · '+howMany(n):who+' '+howMany(n);
+  }else if(m.board.length){
+    // Учитываем передачу хода после подкидки и выбор «Взять».
+    // Для подписи достаточно открытых карт, историю рук не читаем.
+    const defence=m.last>=100;
+    marked=m.last===TAKE||defence?1-m.lead:m.lead;
+    if(m.last===TAKE)caption=label(marked)+(ctx.local||marked!==viewer?' берёт карты':' берёте карты');
+    else if(defence){
+      const attack=m.board[Math.floor((m.last-100)/36)][0];
+      caption=label(marked)+' · защита '+short(attack)+' → '+short((m.last-100)%36);
+    }else{
+      const c=m.board[m.board.length-1][0];
+      caption=label(marked)+(m.board.length>1?' · подкидка ':' · атака ')+short(c);
+    }
   }
   const tableCards=(previous?m.previous:m.board).map(([a,d],i)=>{
     const defending=isDefence&&d<0&&!previous;
     const selected=defending&&i===ui.target;
     const choose=defending&&targets.length>1&&targets.includes(i);
     const label=name(a)+(d>=0?', бита '+name(d):previous?', взята':', для защиты');
-    const placed=m.last===(d>=0?cover(i,d):a);
+    const placed=m.last===(d>=0?cover(i,d):a)||m.last===PASS&&i===m.board.length-1;
     return `<button type="button" class="dk-duo${d>=0?' dk-done':''}${selected?' dk-focus':''}${placed?' dk-placed':''}" data-target="${i}" aria-label="${label}" ${choose?'aria-pressed="'+selected+'"':'disabled'}>${card(a)}${d>=0?card(d):''}</button>`;
   }).join('');
-  const desk=`<div class="dk-desk${previous?' dk-previous':''}">${previous?`<span class="dk-caption" role="status">${caption}</span>`:''}${tableCards||opening}</div>`;
+  const desk=`<div class="dk-desk${previous?' dk-previous':''}">${caption?`<span class="dk-caption t${marked}" role="status">${caption}</span>`:''}${tableCards||opening}</div>`;
   const codeFor=c=>attacking?c:cover(Math.max(0,ui.target),c);
   const playable=c=>legal.includes(codeFor(c));
   const order=c=>(suit(c)===m.trump?40:0)+c;
@@ -208,7 +223,7 @@ export function render({m,ctx,table,aid,hint,lock,wait,play,redraw}){
   const back=`<div class="dk-handoff">${backs}${seat(viewer)}, ваш ход</div>`;
   const role=attacking?(m.board.length?'Подкидка '+m.board.length+'/'+m.limit:'Атака · до '+m.limit):open.length>1?'Защита · '+open.length:'Защита';
   const owner=ctx.local?seat(viewer):pager?'Карты':'Ваши карты';
-  const hand=`<div class="dk-row"><span>${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand${ui.reveal||fresh&&!m.seq?' dk-reveal':''}">${face}</div>`;
+  const hand=`<div class="dk-row"><span class="dk-owner t${viewer}">${owner} · ${cards.length}</span>${pager}<span>${wait?(ctx.training?'Ход бота':'Ход друга'):role}</span></div><div class="dk-hand${ui.reveal||fresh&&!m.seq?' dk-reveal':''}">${face}</div>`;
   const end=m.winner===null?'У обоих закончились карты':ctx.local?'Без карт · '+seat(m.winner^m.x):m.winner===ctx.side?'Вы вышли без карт':rival+' вышел без карт';
   table.innerHTML=status+desk+(m.finished?`<div class="dk-handoff dk-end">${crown}${end}</div>`:hidden?back:hand);
   ui.reveal=false;

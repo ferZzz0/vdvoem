@@ -1,5 +1,11 @@
 Библиотеки QR-кодов собраны и минифицированы для браузера. Шрифты поставляются в формате WOFF2. MQTT.js распространяется в виде сборки для браузера.
 
+NASA Blue Marble | Reto Stöckli, NASA/GSFC
+https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/
+Для победной сцены карта уменьшена и сохранена в формате WebP. Облачный слой создан процедурно. В приложении текстура проецируется на сферу.
+
+-----------------
+
 qrcode-generator | MIT
 Copyright (c) 2009 Kazuhiko Arase
 

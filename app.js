@@ -158,7 +158,7 @@ function installation() {
 }
 $('install').onclick=installation;
 $('help').onclick=()=>!$('home').hidden||!$('game').hidden?rules(chosen):help();
-const RELEASE='2.6.0';
+const RELEASE='2.7.0';
 bindSettings({showDialog,resume,version:RELEASE,changed(){catalog();showDetails(chosen)}});
 let updatePending='',reloading=false,retryInvite='';
 function restartIfReady(){

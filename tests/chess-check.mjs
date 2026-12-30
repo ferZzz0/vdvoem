@@ -108,6 +108,25 @@ test('Чёрные видят развёрнутую доску, при ожид
   assert.match(ui.table.innerHTML,/^<button[^>]*data-play="63"[^>]*disabled/);
   assert.equal(ui.table.innerHTML.match(/ disabled/g).length,64);
 });
+test('За чёрных поля рокировки, взятия на проходе и превращения сохраняют свои координаты',()=>{
+  const castling=game('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 e1g1 f8c5 d2d3');
+  const castle=screen(castling,false,1);
+  castle.click('e8');assert.match(castle.hint.textContent,/Рокировка.*g8/);
+  castle.click('g8');
+  assert.equal(castling.board[5],'r');assert.equal(castling.board[6],'k');
+  const table={style:{setProperty(){}},classList:{add(){}}};
+  render({m:castling,ctx:{local:false,side:1,sel:null},table,aid:{},hint:{},wait:true,lock:true,fresh:true});
+  assert.match(table.innerHTML,/data-play="6"[^>]+--ch-x:200%/);
+  assert.match(table.innerHTML,/data-play="5"[^>]+--ch-x:-200%/);
+  const ep=game('a2a3 e7e5 a3a4 e5e4 d2d4'),capture=screen(ep,false,1);
+  capture.click('e4');assert.match(capture.hint.textContent,/на проходе.*d3/);
+  capture.click('d3');
+  assert.equal(ep.board[chessIndex('d3')],'p');assert.equal(ep.board[chessIndex('d4')],'');
+  const promotion=game('h2h3 a7a5 b2b4 a5b4 a2a3 b4a3 h3h4 a3a2 h4h5'),ui=screen(promotion,false,1);
+  ui.click('a2');ui.click('b1');assert.match(ui.hint.textContent,/b1/);
+  ui.click('promotion'+find(promotion,'a2b1n'));
+  assert.equal(promotion.board[chessIndex('b1')],'n');
+});
 test('Отпускание фигуры на разрешённой цели, за пределами доски и отмена жеста',()=>{
   const m=game(),ui=screen(m),t=ui.table;
   const classList={add(){},remove(){}};

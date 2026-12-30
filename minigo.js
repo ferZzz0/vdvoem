@@ -152,9 +152,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   aid.innerHTML=m.finished?'':'<div class="minigo-actions">'+
     '<button type="button" data-play="area" aria-pressed="'+show+'"'+(ctx.stale?' disabled':'')+'>'+mapIcon+(show?'Скрыть':'Площадь')+'</button>'+
     '<button type="button" data-play="'+PASS+'"'+off+'>'+passIcon+(m.passes?'Пас и итог':'Пас')+'</button></div>';
-  hint.textContent=m.finished?'Площадь · '+m.score.join(' : '):
+  // Счёт всегда идёт слева направо, в том же порядке, что и игроки в шапке.
+  const viewer=ctx.side^m.x,other=ctx.training?'Бот':'Друг';
+  const score=values=>ctx.local?values.join(' : '):(viewer?other:'Вы')+' '+values.join(' : ')+' '+(viewer?'Вы':other);
+  hint.textContent=m.finished?'Площадь · '+score(m.score):
     ctx.stale?'Восстанавливаем связь…':
-    show?(m.passes?'Пас · ':'')+'Площадь '+estimate.score.join(' : '):
+    show?(m.passes?'Пас · ':'')+'Площадь '+score(estimate.score):
     m.passes?'Ещё один пас завершит партию':
     m.changed.length?coord(m.lastStone)+' · Снято камней '+m.changed.length:
     wait?(ctx.training?'Ход бота':'Ход соперника'):legal.size===1?'Ходов нет, нажмите «Пас»':

@@ -68,6 +68,15 @@
 .twenty .fc-over .fc-track i{background:#ff825f}
 .twenty .fc-exact .fc-track i{background:var(--fc-gold)}
 .twenty .fc-divider{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe485}
+.twenty .fc-last{
+  display:inline-flex;align-items:center;gap:.45em;line-height:1.2;
+  min-height:clamp(20px,7cqh,32px);border-radius:1em;padding:0 .8em;
+  background:#102e41;color:#fff4ab;font-variant-emoji:text;white-space:nowrap;
+}
+.twenty .fc-last:before{
+  content:"";width:.8em;aspect-ratio:1;border-radius:50%;
+  background:var(--tone);box-shadow:inset 0 2px #fff5;
+}
 .twenty .fc-divider:before,.twenty .fc-divider:after{content:"";height:1px;flex:1;background:#f8d77f70;margin-inline:3%}
 .twenty .fc-divider b{
   display:grid;place-items:center;width:2.7em;height:2.7em;
@@ -126,6 +135,9 @@
   box-shadow:inset 0 0 0 1px #fff3;white-space:nowrap;
 }
 .fc-foot{text-align:center;align-self:end;color:#f7fbff;font-size:.96em;min-width:0}
+.fc-recap{display:flex;gap:.48em;align-items:center;white-space:nowrap;font-size:clamp(10px,3.35cqw,14px)}
+.fc-recap b{background:#1524518c;border-radius:8px;padding:.26em .4em}
+.fc-recap .fc-prior-win{background:var(--tone);color:#152451;box-shadow:inset 0 0 0 1px #fff7}
 .fc-outcome{
   color:var(--ink);background:var(--tone,var(--fc-white));padding:.4em .86em;
   border:2px solid var(--ink);box-shadow:0 3px var(--ink);
@@ -250,6 +262,14 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #actions .ch-legend,#actions .ch-record{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #actions .ch-record{font-weight:800;font-size:14px;border:1px solid #c5d0e0;border-radius:8px;color:#213553;background:#f8fbff;padding:1px 8px 1px 4px}
 #actions .ch-record .royal{height:22px;width:22px;filter:grayscale(1) contrast(1.12)}
+#actions .ch-record .ch-arrow{
+ width:1.15em;height:1.15em;fill:none;stroke:#296350;stroke-width:2.55;stroke-linecap:round;
+ stroke-linejoin:round;transform:rotate(var(--ch-dir));flex-shrink:0
+}
+#actions :is(.sim-counter,.mill-stocks) .net-mine{
+ outline:1.5px solid #6a7fc6;outline-offset:3px;border-radius:6px
+}
+:root[data-theme=night] #actions :is(.sim-counter,.mill-stocks) .net-mine{outline-color:#a9c5ff}
 #actions .ch-legend i{width:10px;height:10px;border-radius:50%;background:#213867;box-shadow:0 0 0 1px #fff}
 #actions .ch-legend i+i{margin-left:7px}
 #actions .ch-legend i:nth-child(2){width:14px;height:14px;border-radius:4px;border:2px solid #cb303e;background:#fff}
@@ -673,6 +693,33 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  background:linear-gradient(90deg,transparent,#fff9,transparent)
 }
 :root[data-theme=night] #board.pairs .memory>.pair-back{border-color:#8695f7;box-shadow:0 3px #080f2b,inset 0 -3px #202473}
+/* Последний ход с другого устройства. Точка и двойной обод видны и без анимации. */
+#board.line-away:is(.four,.five,.flip) .recent:not(.hot) .stone{
+ outline:2px solid #ffdc53;outline-offset:0;
+ box-shadow:inset 0 -3px var(--shade),inset 0 2px #fff6,0 0 0 3px #152451
+}
+#board.line-away:is(.four,.five,.flip) .recent:not(.hot) .stone:after{
+ width:32%;background:#ffde58;box-shadow:0 0 0 1.5px #fff
+}
+#board.xo.line-away .cell.recent:not(.hot){
+ box-shadow:inset 0 0 0 3px #ffdc53,inset 0 -7px var(--c),0 4px var(--ink)
+}
+#board.xo.line-away .cell.recent:not(.hot):before{
+ width:10%;background:#ffde58;box-shadow:0 0 0 1.5px #fff
+}
+#board:is(.four,.five) .recent.hot .stone:after,
+#board.xo .cell.recent.hot:before{
+ content:"";position:absolute;top:2%;right:2%;width:24%;height:auto;aspect-ratio:1;
+ border-radius:50%;border:1.5px solid var(--ink);background:#fff;box-shadow:0 0 0 1px #ffdc53
+}
+#board.xo .cell.recent.hot:before{width:9%;top:9%;right:9%}
+#board.pairs .pair-latest .pair-front{
+ box-shadow:0 3px var(--shade),inset 0 0 0 3px var(--c),inset 0 0 0 4px #fff
+}
+#board.pairs.line-away .pair-latest .pair-front{
+ box-shadow:0 3px var(--shade),inset 0 0 0 3px #ffde58,inset 0 0 0 4px #fff
+}
+#board.pairs.line-away .pair-latest .pair-front:after{background:#ffde58}
 @media(hover:hover){
  #board.xo .cell:enabled:hover:after{opacity:.45}
  #board.four .column:enabled:hover .land:before{border-color:var(--ink)}
@@ -685,6 +732,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  #board.flip .cell:enabled:hover .flip-target{display:grid}
 }
 @media(prefers-reduced-motion:no-preference){
+ html:not(.still) #board.line-away.played:is(.flip,.five,.four) .recent:not(.hot) .stone:after,
+ html:not(.still) #board.xo.line-away.played .cell.recent:not(.hot):before{
+  animation:line-locate .48s var(--drop-time,.22s) ease-out both
+ }
  html:not(.still) #board:is(.xo,.four,.five).played .streaks circle{
   animation:line-pin .18s calc(var(--drop-time,.25s) + .36s) ease-out both
  }
@@ -703,6 +754,11 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
  html:not(.still) #board.xo.played .streaks path{animation-delay:.27s}
  html:not(.still) #board.five.played .recent .stone{animation:line-place .24s ease-out}
  html:not(.still) #board.pairs .pair-won .pair-front:before{animation:line-gleam .48s .23s ease-in-out}
+}
+@keyframes line-locate{
+ 0%{transform:scale(.6)}
+ 45%{transform:scale(1.38);box-shadow:0 0 0 3px #fffb}
+ to{transform:scale(1)}
 }
 @keyframes line-pin{from{opacity:0}to{opacity:1}}
 @keyframes line-ring{
@@ -898,6 +954,10 @@ html.still #board.twenty .facecard,html.still #actions .fc-choice{transition:non
 #board.run .square.to-green{--flag:#16775f70}
 #board.run .square.to-red:not(.can):after{top:6%}
 #board.run .square.to-green:not(.can):after{bottom:6%}
+#board.run.run-flipped .square.to-red:not(.can):after{top:auto;bottom:6%}
+#board.run.run-flipped .square.to-green:not(.can):after{bottom:auto;top:6%}
+#board.run.run-flipped .square.to-red:empty:not(.can):before{transform:translateY(-17%) rotate(135deg)}
+#board.run.run-flipped .square.to-green:empty:not(.can):before{transform:translateY(17%) rotate(-45deg)}
 :root[data-theme=night] #board.run .square:is(.to-red,.to-green){--flag:#fff6}
 #board.run .square.can.goal-step:before,#board.run .square.hot:before{
  content:"";position:absolute;inset:6%;background:#fffa;

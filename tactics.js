@@ -2,7 +2,7 @@
 // Выбор фигуры и примерка хода остаются на устройстве до последнего касания.
 export const info={
   amazons:['Амазонки','Тактика','5–9 мин','Заприте обеих амазонок соперника.',
-    'В короткой версии на поле 6×6 у каждого по две амазонки. Перетащите одну из них или коснитесь её и выберите клетку. Пройдите по прямой или диагонали на любое расстояние. Перепрыгивать через фигуры и преграды нельзя.',
+    'На поле 6×6 у каждого по две амазонки. На своём телефоне вы начинаете снизу, на общем экране снизу играет Коралл. Перетащите фигуру или коснитесь её и выберите клетку. Ходите по прямой или диагонали на любое расстояние. Перепрыгивать через фигуры и преграды нельзя.',
     'Из новой клетки обязательно выпустите стрелу. Она летит по тем же правилам. Можно выстрелить в освободившуюся клетку или через неё. В месте попадания навсегда остаётся камень.',
     'До выстрела нажмите «Назад», чтобы изменить шаг. Счётчик показывает число доступных перемещений обеих фигур. Если в начале хода вам некуда идти, побеждает соперник.'],
   fox:['Лиса и гуси','Тактика','5–10 мин','Поймайте девять гусей или окружите лису.',
@@ -13,7 +13,7 @@ export const info={
     'Коралл ставит крестики и ходит первым. Мята ставит нолики. По очереди выбирайте пустые клетки на поле 4×4. До отпускания пальца можно сдвинуть знак на другую пустую клетку.',
     'Кто поставит хотя бы три своих знака подряд по горизонтали, вертикали или диагонали, тот проиграет. Если поле заполнено и троек нет, объявляется ничья.'],
   stairs:['Ступени','Тактика','6–12 мин','Первым поднимитесь на третий этаж.',
-    'На поле 5×5 у каждого по два строителя. Их начальные позиции заданы. Перетащите строителя или выберите его и коснитесь соседней свободной клетки. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любое число этажей.',
+    'На поле 5×5 у каждого по два строителя. На своём телефоне вы начинаете снизу, на общем экране снизу играет Коралл. Перетащите строителя или выберите его и коснитесь соседней свободной клетки. За шаг можно подняться на один этаж, остаться на той же высоте или спуститься на любое число этажей.',
     'Теперь добавьте этаж рядом с тем же строителем. Можно строить и там, откуда ушли. Шагать и строить разрешено по диагонали. Над третьим этажом ставится синий купол, который навсегда закрывает клетку. До постройки повторное касание строителя отменяет шаг.',
     'Звёздочка отмечает шаг на третий этаж. Он сразу приносит победу. Если у соперника нет доступного шага, вы тоже выигрываете. Счётчик рядом с именем показывает высоту того из ваших строителей, кто стоит выше.']
 };
@@ -293,7 +293,7 @@ function segment(n,i,j,cl){
   const xy=k=>[(k%n+.5)*64,(row(k,n)+.5)*64];
   return '<path class="'+cl+'" pathLength="1" d="M'+xy(i)+'L'+xy(j)+'"/>';
 }
-function diagram(m,n,a,to){
+function diagram(m,n,a,to,view){
   let s='';
   if(m.line){
     for(const line of lossLines(m)){
@@ -301,9 +301,9 @@ function diagram(m,n,a,to){
       s+=segment(n,l,r,'tk-line-shadow')+segment(n,l,r,'tk-line');
     }
   }else if(m.id==='amazons'){
-    if(to!==null)s+=segment(n,a,to,'tk-route');
+    if(to!==null)s+=segment(n,view(a),view(to),'tk-route');
     else if(a===null&&m.from>=0){
-      s+=segment(n,m.from,m.last,'tk-route')+segment(n,m.last,m.changed[0],'tk-shot');
+      s+=segment(n,view(m.from),view(m.last),'tk-route')+segment(n,view(m.last),view(m.changed[0]),'tk-shot');
     }
   }
   return s?'<svg class="tk-diagram" viewBox="0 0 '+n*64+' '+n*64+'" aria-hidden="true">'+s+'</svg>':'';
@@ -352,15 +352,17 @@ function guide(hint,text,icon,back){
 const delta=(x,y,n,prefix)=>'--'+prefix+'x:'+((x%n-y%n)*100)+'%;--'+prefix+'y:'+((row(x,n)-row(y,n))*100)+'%;';
 const angle=(i,j,n)=>Math.atan2(row(j,n)-row(i,n),j%n-i%n)*180/Math.PI;
 const jumpMark=(i,j)=>put(0,0,icons.jump,1,angle(i,j,7)+90);
+const traceArrow=dot(0,0,14,milk,ink,2.4)+path('M-8 0H7M1-7L8 0 1 7','none',ink,3.8);
+const traceStar=dot(0,0,11,ink,milk,1.3)+put(0,0,star,.8);
 
 // Вторая часть хода не сдвигает фигуру повторно. Показываем результат
 // постройки либо линию прицеливания до отпускания пальца.
-function dragPreview(table,m,start,i,cell,aim){
+function dragPreview(table,m,start,i,cell,aim,view){
   if(m.id==='misere')return m.turn?'Поставить нолик':'Поставить крестик';
   if(m.id==='fox')return jumped(start,i)?'Поймать гуся':'Шаг по линии';
   if(m.id==='amazons'){
     if(!aim)return 'Переместить амазонку';
-    table.querySelector('.tk-diagram').insertAdjacentHTML('beforeend',segment(6,start,i,'tk-sight'));
+    table.querySelector('.tk-diagram').insertAdjacentHTML('beforeend',segment(6,view(start),view(i),'tk-sight'));
     return 'Закрыть клетку';
   }
   const h=m.heights[i];
@@ -368,7 +370,7 @@ function dragPreview(table,m,start,i,cell,aim){
   cell.insertAdjacentHTML('beforeend',svg(tower(h+1),'tk-projection'));
   return h===3?'Поставить купол':'Построить этаж '+(h+1);
 }
-function dragging(table,ctx,m,hint,sources,valid,aim){
+function dragging(table,ctx,m,hint,sources,valid,aim,view){
   let drag;
   const n=Math.sqrt(m.board.length),stamp=m.id==='misere';
   const moving=!aim&&!stamp;
@@ -381,7 +383,7 @@ function dragging(table,ctx,m,hint,sources,valid,aim){
   const index=(e,r)=>{
     const x=Math.floor(n*(e.clientX-r.left)/r.width),y=Math.floor(n*(e.clientY-r.top)/r.height);
     if(x<0||y<0||x>=n||y>=n)return -1;
-    const i=x+y*n;
+    const i=view(x+y*n);
     // У плиток с зазорами доли ширины поля не совпадают с их границами.
     // В просвете отпускание отменяет действие, как и обычное касание.
     if(stamp||m.id==='stairs'){
@@ -424,7 +426,7 @@ function dragging(table,ctx,m,hint,sources,valid,aim){
     if(targets.has(i)){
       const target=table.querySelector('[data-play="'+i+'"]');
       target.classList.add('tk-over');
-      const message=dragPreview(table,m,start,i,target,aim);
+      const message=dragPreview(table,m,start,i,target,aim,view);
       if(guideText)guideText.textContent=message;
     }else if(guideText)guideText.textContent=i===start||i===-1?'Отпустите для отмены':'Сюда нельзя';
   };
@@ -453,6 +455,11 @@ function dragging(table,ctx,m,hint,sources,valid,aim){
 export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const {id,turn:p,board:b}=m;
   const n=Math.sqrt(b.length),key=[id,m.round,m.seq].join('/');
+  // Перевод из экранной клетки в игровую и обратно одинаков. В журнал,
+  // выбор фигуры и код хода попадают только игровые индексы.
+  const bottom=id==='fox'?1:0;
+  const flipped=!ctx.local&&ctx.side!=null&&id!=='misere'&&(ctx.side^m.x)!==bottom;
+  const view=i=>flipped?b.length-1-i:i;
   const previewed=ctx.tkPlaced===m.last||ctx.tkKey!==key&&ctx.tkChoice?.[1]===m.last;
   if(ctx.tkKey!==key){ctx.tkKey=key;ctx.tkChoice=[null,null]}
   const current=ctx.tkChoice;
@@ -492,7 +499,8 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const previewMove=to!==null&&ctx.tkPlaced!==to&&ctx.tkShown!==to;
   ctx.tkShown=to;ctx.tkPlaced=undefined;
   table.className='table tk tk-'+id+(fresh?' tk-fresh':'')+(previewed?' tk-previewed':'')+(to!==null?' tk-draft':'')+(previewMove?' tk-preview-step':'');
-  const buttons=b.map((value,i)=>{
+  const buttons=b.map((_,slot)=>{
+    const i=view(slot),value=b[i];
     if(value===-2)return '<span aria-hidden="true"></span>';
     const who=to===null?value:i===a?-1:i===to?p:value;
     const selected=i===(to??a),target=targets.has(i),can=choices.has(i);
@@ -500,10 +508,10 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     const action=to!==null?id==='stairs'?(h===3?'cap':'build'):'aim':jump?'jump':h===3?'win':h&&h>m.heights[a]?'climb':'step';
     const last=to===null&&i===m.last;
     const change=to===null&&m.changed.includes(i);
-    let body='',label='Ряд '+(row(i,n)+1)+', клетка '+(i%n+1);
+    let body='',label='Ряд '+(row(slot,n)+1)+', клетка '+(slot%n+1);
     const cl=['tk-cell'];
-    if((i%n+row(i,n))%2)cl.push('tk-alt');
-    if(who===-1&&!h&&!target)body+=ground(id,i);
+    if((slot%n+row(slot,n))%2)cl.push('tk-alt');
+    if(who===-1&&!h&&!target&&i!==m.from)body+=ground(id,slot);
     if(id==='misere'&&target){
       body+=svg(marks[p],'tk-preview');
       label+=', поставить '+names[id][p];
@@ -513,15 +521,17 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
       label+=h===4?', купол':', этаж '+h;
     }
     if(who>=0){
-      let icon=id==='amazons'&&who===2&&change?struck(m.last,i):tokens[id][who];
+      let icon=id==='amazons'&&who===2&&change?struck(view(m.last),slot):tokens[id][who];
       if(id==='amazons'&&who===2)cl.push('tk-stone');
-      if(id==='fox'&&who===1&&i%7>3)icon='<g transform="scale(-1 1)">'+icon+'</g>';
+      if(id==='fox'&&who===1&&slot%7>3)icon='<g transform="scale(-1 1)">'+icon+'</g>';
       if(h)icon=put(-5,-9,icon,.79);
       body+=svg(icon);
       label+=', '+names[id][who];
     }
-    if(id==='fox'&&m.from===i&&!target&&who===-1){
-      body+=svg(put(0,0,b[m.last]===0?tracks:stepPrint,1,angle(i,m.last,7)+90),'tk-print');
+    if(id==='fox'&&m.from===i&&who===-1){
+      const print=put(0,0,b[m.last]===0?tracks:stepPrint,1,angle(slot,view(m.last),7)+90);
+      const badge=target?put(-19,-19,dot(0,0,14,milk,ink,2)+print,.76):print;
+      body+=svg(badge,'tk-print');
       label+=', отсюда ходил'+(b[m.last]===0?'а лиса':' гусь');
     }
     if(id==='fox'&&change&&!target){
@@ -535,14 +545,27 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
       if(!foxTurn)label+=', отменить выбор';
       else cl.push('tk-hunter');
     }else if(target&&id!=='misere'){
-      const marker=jump?jumpMark(a,i):icons[action];
+      const marker=jump?jumpMark(view(a),slot):icons[action];
       body+=svg(h?put(-6,-4,marker,.9):marker,'tk-marker');
       label+=', '+({step:'шаг',jump:'прыжок',aim:'выстрел',build:'построить этаж',cap:'поставить купол',climb:'подъём',win:'победный шаг'})[action];
       cl.push('tk-target','tk-'+action);
     }else if(can&&who>=0)cl.push('tk-source');
     if(jump&&who===1&&targets.has(2*i-a))cl.push('tk-prey');
     if(last||change)cl.push('tk-last');
+    if(last)label+=', последний ход';
+    // Направление шага остаётся видно и после анимации. Если на том же
+    // месте построили этаж или выпустили стрелу, оставляем метку в углу.
+    if((id==='amazons'||id==='stairs')&&to===null&&i===m.from){
+      label+=', начало последнего хода';
+      if(a===null){
+        const corner=change||h;
+        body+=svg(put(corner?-19:0,corner?-19:0,traceArrow,corner?.78:1,angle(slot,view(m.last),n)),'tk-trace');
+      }
+    }
+    if(last&&id==='misere'&&!m.line)body+=svg(put(21,-21,traceStar,.77),'tk-trace');
     if(change&&(id==='stairs'||id==='amazons')){
+      label+=id==='stairs'?', здесь только что построили':', сюда попала стрела';
+      if(id==='stairs'&&a===null)body+=svg(put(20,-20,icons.build,.76),'tk-trace');
       const burst=put(-21,-13,star,.7)+put(22,-6,star,.62)+put(15,18,star,.46);
       body+=svg(burst,'tk-sparks');
     }
@@ -552,27 +575,27 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
     if(m.line?.includes(i))cl.push('tk-loss');
     if(m.finished&&id==='stairs'&&last&&h===3)cl.push('tk-picked','tk-summit');
     let style='';
-    if(last&&m.from>=0)style=delta(m.from,i,n,'d');
-    if(i===to)style=delta(a,i,n,'d');
+    if(last&&m.from>=0)style=delta(view(m.from),slot,n,'d');
+    if(i===to)style=delta(view(a),slot,n,'d');
     if(fresh&&change&&id==='amazons'){
-      const shot=put(0,0,arrow,.81,angle(m.last,i,n)-135);
+      const shot=put(0,0,arrow,.81,angle(view(m.last),slot,n)-135);
       body+=svg(shot,'tk-missile');
-      style+=delta(m.last,i,n,'s');
+      style+=delta(view(m.last),slot,n,'s');
     }
     if(fresh&&change&&id==='fox')body+=svg(feather,'tk-feather');
     if(last&&id==='fox'&&m.changed.length)cl.push('tk-leap');
     const shift=style?' style="'+style+'"':'';
     return '<button type="button" class="'+cl.join(' ')+'" data-play="'+i+'" aria-label="'+label+'"'+shift+(can?'':' disabled')+'>'+body+'</button>';
   }).join('');
-  table.innerHTML='<div class="tk-grid" style="--tk-n:'+n+'">'+(id==='fox'?field+foxScore(m):'')+buttons+diagram(m,n,a,to)+'</div>';
+  table.innerHTML='<div class="tk-grid" style="--tk-n:'+n+'">'+(id==='fox'?field+foxScore(m):'')+buttons+diagram(m,n,a,to,view)+'</div>';
   aid.innerHTML='';
   const text=!m.finished&&ctx.stale?'Восстанавливаем связь…':!m.finished&&wait?(ctx.training?'Компьютер думает…':'Ход соперника'):tip(m,a,to,jump);
   const sample=blocked?null:to!==null?(id==='stairs'?icons.build:icons.aim):
-    jump?(targets.size===1?jumpMark(a,options[0][1]):feather):
+    jump?(targets.size===1?jumpMark(view(a),view(options[0][1])):feather):
     !foxTurn&&a!==null?icons.step:tokens[id][p];
   const back=!blocked&&!foxTurn&&a!==null?()=>choose(to===null?null:a):null;
   guide(hint,text,sample,back);
-  dragging(table,ctx,m,hint,drags,valid,to!==null);
+  dragging(table,ctx,m,hint,drags,valid,to!==null,view);
   table.onclick=e=>{
     const btn=e.target.closest('button[data-play]');
     if(!btn||btn.disabled||!valid()||ctx.tkEatClick&&e.detail)return;

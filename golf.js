@@ -278,8 +278,8 @@ export function render({m,ctx,table,aid,hint,wait,lock,play,fresh}){
     if(drag!==e.pointerId||!current())return;
     const r=table.getBoundingClientRect();
     const dx=(e.clientX-r.left)*W/r.width-from[0],dy=(e.clientY-r.top)*H/r.height-from[1];
-    if(dx*dx+dy*dy<49)return;
     const aimAtCup=Math.hypot(dx+from[0]-cup[0],dy+from[1]-cup[1])<=11;
+    if(!aimAtCup&&dx*dx+dy*dy<49)return;
     Object.assign(trial,aimAtCup?cupAim(from):choose(dx,dy));
     update();
   }

@@ -1,6 +1,6 @@
 // Уголки. У каждого игрока девять фишек и финишный квадрат 3×3.
 export const info={corners:['Уголки','Тактика','5–10 мин','Переведите все девять фишек в противоположный угол.',
- 'Коралл начинает внизу слева и идёт в красный угол справа вверху. Мята идёт из верхнего правого угла в зелёный слева внизу. Стрелка на фишке указывает на её цель.',
+ 'На общем экране коралл стартует слева внизу, мята справа вверху. На своём устройстве и в игре с ботом вы всегда начинаете слева внизу. Стрелки указывают на финишный угол вашего цвета.',
  'Перетащите фишку или нажмите на неё и на цель. Точка означает шаг на соседнюю клетку, кольцо — прыжок через одну фишку любого цвета. Ходите по горизонтали или вертикали. Фишки остаются на доске.',
  'За ход можно сделать один шаг или серию прыжков с поворотами. Выберите конечную клетку. Игра проведёт фишку кратчайшим путём. Число в кольце показывает длину серии.',
  'На финише стрелка превращается в звезду. Дальше фишка движется только внутри этого квадрата. Если достижимое место на финише занято соперником, нажмите на знак обмена ⇄. Чужая фишка перейдёт на ваше прежнее место, и ход закончится.',
@@ -68,18 +68,19 @@ const navy='#162653',coral='#ff7359',mint='#49ddbc',yellow='#ffda5b';
 const place=(x,y,k,body)=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>';
 const dot=(x,y,r,fill,stroke='none',w=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
 const path=(d,fill='none',stroke=navy,w=3)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
-function peg(side,arrived=false){
+function peg(side,arrived=false,flipped=false){
  const paint=side?mint:coral;
  return '<g stroke-linecap="round" stroke-linejoin="round">'+
    path('M-16 -5V2a16 16 0 0 0 32 0v-7Z',side?'#108575':'#ce4939',navy,2.4)+
    dot(0,-3,16,paint,navy,2.4)+
    path('M-11 -7Q-9 -13 -3 -14','none','#fffc',2.4)+
    path('M2 10Q11 9 13 0','none',side?'#108575':'#ce4939',2.2)+
-   '<g transform="translate(0 -3) rotate('+(side&&!arrived?180:0)+')">'+
+   '<g transform="translate(0 -3) rotate('+(!arrived&&side!==Number(flipped)?180:0)+')">'+
    (arrived?path('M0-11 3-4 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-4Z',yellow,navy,1.65):
     path('M-8 5L1-4H-4V-8H8V4H4V-1L-5 8Z','#fffef7',navy,1.35))+'</g></g>';
 }
 const pegs=[peg(0),peg(1)],arrivals=[peg(0,true),peg(1,true)];
+const reversedPegs=[peg(0,false,true),peg(1,false,true)];
 function cover(){
  const sockets=Array.from({length:20},(_,i)=>dot(56+i%5*32,42+(i/5|0)*23,5,'#c7a471','#947446',1.2)).join('');
  const star=path('M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12',yellow,navy,2.4);
@@ -196,7 +197,7 @@ function animateRoute(table,m,dropped){
    back?.animate?.([frame(-x,-y),frame(-x/2,-y/2+dst.offsetHeight*.32,.8),frame(0,0)],{duration,easing:'ease-in-out'});
  }
 }
-function prompt(m,selected,options){
+function prompt(m,selected,options,flipped=false){
  if(m.finished){
    if(m.score.includes(9))return m.winner===null?'Оба угла заполнены':m.swap&&m.score[m.turn]===9?'Обмен завершил чужой угол':'Все 9 фишек на месте!';
    if(m.seq>=LIMIT)return 'На финише · '+m.score.join(' : ');
@@ -205,8 +206,9 @@ function prompt(m,selected,options){
  if(selected===null){
    if(m.seq>=LIMIT-10)return 'До конца партии · '+(LIMIT-m.seq);
    if(m.score[m.turn]===8)return 'Осталась одна фишка!';
-   if(m.swap)return 'Обмен · '+(m.turn?'Цель внизу слева':'Цель вверху справа');
-   return m.turn?'В левый нижний угол':'В правый верхний угол';
+   const down=m.turn!==Number(flipped);
+   if(m.swap)return 'Обмен · '+(down?'Цель внизу слева':'Цель вверху справа');
+   return down?'В левый нижний угол':'В правый верхний угол';
  }
  if([...options.keys()].some(i=>m.board[i]>=0))return '⇄ Обмен на финише';
  if([...options.values()].some(route=>route.length>2))return 'В кольце — число прыжков';
@@ -216,14 +218,20 @@ function prompt(m,selected,options){
 }
 export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  const key=m.round+'/'+m.seq,b=m.board;
+ const flipped=!ctx.local&&(ctx.side^m.x)===1;
+ const view=i=>flipped?63-i:i;
+ const arrows=flipped?reversedPegs:pegs;
+ const roadFor=route=>trace(route.map(view));
  const selected=lock?null:ctx.sel??null;
  const sources=new Set(lock?[]:m.legal().map(code=>code>>6));
  const options=selected===null?new Map():paths(b,selected);
- table.className='table corners'+(fresh?' played':'');
+ table.className='table corners'+(flipped?' st-mint-view':'')+(fresh?' played':'');
  const cellsHtml=cells.map(i=>{
    const owner=b[i],home=goal[i],source=sources.has(i),route=options.get(i);
    const jumps=route?jumpCount(route):0,swap=route&&owner>=0;
-   const label=['Ряд '+(1+(i>>3)), 'клетка '+(1+i%8)];
+   const j=view(i),row=1+(j>>3),col=1+j%8;
+   const label=['Ряд '+row, 'клетка '+col];
+   const place=flipped?'style="grid-area:'+row+' / '+col+'" ':'';
    const classes=['crn-cell'];
    if(home>=0){classes.push('crn-goal'+home);label.push('финиш игрока '+sideName[home])}
    if(owner>=0&&home===owner){classes.push('crn-home');label.push('на месте')}
@@ -233,7 +241,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    if(i===m.last)classes.push('crn-latest');
    let body='';
    if(owner>=0){
-     body='<svg class="crn-peg" aria-hidden="true" viewBox="-21 -21 42 42">'+(home===owner?arrivals:pegs)[owner]+'</svg>';
+     body='<svg class="crn-peg" aria-hidden="true" viewBox="-21 -21 42 42">'+(home===owner?arrivals:arrows)[owner]+'</svg>';
      label.push('фишка '+sideName[owner]);
    }
    if(route){
@@ -245,12 +253,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
      body+='<span aria-hidden="true" class="crn-mark">'+(swap?'⇄':jumps>1?jumps:'')+'</span>';
    }
    return '<button type="button" class="'+classes.join(' ')+'" aria-label="'+label.join(', ')+
-     '" data-play="'+i+'" '+(source||route?'':'disabled')+'>'+body+'</button>';
+     '" data-play="'+i+'" '+place+(source||route?'':'disabled')+'>'+body+'</button>';
  }).join('');
- const road=selected===null?trace(m.route):'';
+ const road=selected===null?roadFor(m.route):'';
  table.innerHTML=cellsHtml+'<svg class="crn-road" viewBox="0 0 800 800" aria-hidden="true">'+road+'</svg>';
  aid.innerHTML='';
- hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?ctx.training?'Ход бота':'Ход соперника':prompt(m,selected,options);
+ hint.textContent=m.finished?prompt(m):ctx.stale?'Восстанавливаем связь…':wait?ctx.training?'Ход бота':'Ход соперника':prompt(m,selected,options,flipped);
  if(fresh&&m.route.length)animateRoute(table,m,ctx.stoneDrop);
  let hover=-1;
  table.onpointermove=selected===null?null:e=>{
@@ -259,7 +267,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    if(hover===i)return;
    hover=i;
    const line=table.querySelector('.crn-road');
-   line.innerHTML=trace(options.get(i)||[]);
+   line.innerHTML=roadFor(options.get(i)||[]);
    if(el&&e.pointerType)el.onpointerleave=()=>{
      if(hover===i){hover=-1;line.innerHTML=''}
    };

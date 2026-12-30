@@ -2,10 +2,10 @@
    местного прицела в историю не входят. Для двух координат хватает 6 + 6 бит. */
 export const info={
  darts:['Дартс','Аркады','1–3 мин','Бросайте по очереди. У каждого шесть дротиков, побеждает игрок с большим счётом.',
-  'Сначала остановите вертикальную линию, затем горизонтальную. Дротик попадёт в точку их пересечения.',
+  'Сначала остановите вертикальную линию, затем горизонтальную. Дротик попадёт в точку их пересечения. Прицел замирает при касании кнопки. Для отмены отпустите палец за её краем.',
   'Число на краю задаёт цену сектора. Узкое внешнее кольцо удваивает её, внутреннее утраивает. Максимум за бросок — 60 за тройную двадцатку. Зелёный центр даёт 25 очков, красное яблочко — 50. За краем мишени очков нет.'],
  hoops:['Баскетбол','Аркады','1–2 мин','Конкурс точности. У каждого по восемь бросков с разных дистанций.',
-  'Бросайте, когда бегунок окажется в зелёной зоне. Золотая середина даёт 3 очка за чистый бросок, зелёные края — 2 за попадание с отскоком. Чем дальше мяч от кольца, тем больше силы нужно. Оба игрока бросают с одной позиции, затем она меняется.'],
+  'Бросайте, когда бегунок окажется в зелёной зоне. Золотая середина даёт 3 очка за чистый бросок, зелёные края — 2 за попадание с отскоком. Оба игрока бросают с одной позиции, затем она меняется. Треугольник под шкалой показывает силу первого броска с этой позиции.'],
  curling:['Кёрлинг','Аркады','2–4 мин','Подведите свои камни ближе к центру дома.',
   'Ведите пальцем по льду или используйте стрелки, чтобы задать направление. Пунктир показывает путь. Нажмите «Пустить», когда прицел окажется в нужной точке. Чем дальше он от старта, тем сильнее бросок. Можно выбивать и подталкивать другие камни.',
   'В каждом из двух эндов у вас по три камня. Второй энд начинает Мята. Достаточно коснуться края большого круга, чтобы попасть в дом. Каждый ваш камень в доме ближе к центру, чем лучший камень соперника, приносит очко. Если лучшие камни на равном расстоянии, энд заканчивается без очков. Золотой ободок отмечает зачётные камни.'],
@@ -241,7 +241,7 @@ function drawDarts(m,aim,active){
    return dot(150+axis(v&63),164+axis(v>>6),3.2,ink,teams[i%2],1.6);
   }).join('');
   const x=150+s.x,y=164+s.y,angle=s.x>28?(y<96?144:-144):(y<96?36:-36);
-  body+=place(x,y,joint('dart',dot(0,0,4.2,paper)+place(0,0,dart(teams[s.p]),angle,1.04)));
+  body+=place(x,y,joint('dart arc-last',dot(0,0,4.2,paper)+place(0,0,dart(teams[s.p]),angle,1.04)));
   if(s.x**2+s.y**2<=112**2)body+=flare(x,y,13);
  }
  if(active){
@@ -284,10 +284,26 @@ function court(night){
 }
 const cities=[court(false),court(true)];
 const arcY=t=>215-103*t-418*t*(1-t);
+// Статический след остаётся и на втором телефоне, даже если получатель
+// отключил анимации или вернулся к игре уже после броска.
+function lastPath(p,points){
+ const path='M'+points.map(([x,y])=>Math.round(x)+' '+Math.round(y)).join('L');
+ return joint('current arc-last',dashed(line(path,ink,3.8)+line(path,teams[p],2.2),'1 8'));
+}
+function basketPath(s){
+ const goalX=s.x+s.dx;
+ return list(17).map(i=>{
+  const t=i/16;
+  // Перелёт отскакивает от щита до плоскости кольца.
+  const x=goalX<=257?s.x+t*s.dx:i<=11?s.x+(242-s.x)*i/11:242-(i-11)*(10+(goalX-257)*.045);
+  return [x,arcY(t)];
+ });
+}
 function drawHoops(m,aim,active){
  const s=m.shot,x=origin(m,m.seq>>1),ideal=(242-x-68)/3;
  const mark=v=>24+4*v;
  let body=cities[+aim.night];
+ if(s)body+=lastPath(s.p,basketPath(s).slice(3));
  if(!m.finished)body+=joint('guide',oval(x,234,20,4)+place(x,215,basketBall(paint('ball')),-16,.73)+
   repeat(5,i=>{
    const t=.055+.042*i;
@@ -334,6 +350,7 @@ function drawCurling(m,aim,active){
   body+=place(p?272:28,87,box(-12,-38,24,76,11,'#13234bc7','#f2faff',1.4)+repeat(3,j=>
     place(0,23-j*23,j<used?dot(0,0,6,'#283f62','#7895b6',1):stone(teamPaint(p)),0,.72)));
  }
+ if(m.shot)body+=lastPath(m.shot.p,m.shot.paths.at(-1).frames);
  if(active)body+=joint('guide',dashed(joint('path',line('M150 263L'+x+' 35',ink,2.5)))+
    place(150,263,stone(teamPaint(m.turn))));
  const scores=curlingPoints(m.board),order=[...m.board].sort((a,b)=>dist(a)-dist(b));
@@ -376,7 +393,15 @@ const onePin=i=>place(pins[i].x,pins[i].y+10,
  line('M-1 16H5','#d84c4052',2)+oval(1,1,12,4)+pin(paint('pin')),0,.9);
 function drawBowling(m,aim,active){
  const start=startX(aim.pos);
- let body=wood+joint('current',pins.map((p,i)=>m.board.includes(i)?'':dot(p.x,p.y+5,7,'#fff8','#8e603c',1.2)+
+ let body=wood;
+ if(m.shot){
+  const {p,a,b}=m.shot;
+  body+=lastPath(p,list(19).map(i=>{
+   const y=267-i*11;
+   return [clamp(laneX(a,b,y),15,285),y];
+  }));
+ }
+ body+=joint('current',pins.map((p,i)=>m.board.includes(i)?'':dot(p.x,p.y+5,7,'#fff8','#8e603c',1.2)+
    place(p.x,p.y+5,line('M-3-3L3 3M3-3L-3 3','#8e603c',1.6))).join('')+[...m.board].reverse().map(onePin).join(''));
  if(m.shot){
   body+=[...m.shot.left].reverse().map(i=>joint('pin arc-pin-'+i,onePin(i))).join('');
@@ -453,16 +478,7 @@ function animateShot(table,m){
  }
  if(id==='hoops'){
   const goalX=s.x+s.dx,long=goalX>257,shortRim=goalX<227&&goalX>204;
-  const points=list(17).map(i=>{
-   const t=i/16;
-   // При перелёте мяч встречает щит до плоскости кольца и отскакивает
-   // в площадку. Раньше он проходил сквозь щит и исчезал за экраном.
-   if(long){
-    const x=i<=11?s.x+(242-s.x)*i/11:242-(i-11)*(10+(goalX-257)*.045);
-    return [x,arcY(t)];
-   }
-   return [s.x+t*s.dx,arcY(t)];
-  });
+  const points=basketPath(s);
   if(long)run('backstop',[{transform:'none'},{transform:'none',offset:.39},{transform:'translateX(3px)',offset:.43},{transform:'none',offset:.52},{transform:'none'}]);
   // Попадание с отскоком касается дужки, чистый мяч идёт через сетку.
   for(let i=1;i<=8;i++){
@@ -538,7 +554,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  const tip=second?(manual?'Выберите высоту ползунком':'Теперь остановите по высоте'):m.second?'Сбейте оставшиеся кегли':manual?manualHints[id]:hints[id];
  hint.textContent=m.finished?'Итог · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':wait?(ctx.training?'Ход бота':'Ход соперника'):tip;
  let flying=false;
- const inTurn=()=>active&&!flying&&!ctx.closed&&!ctx.stale&&key===id+'/'+m.round+'/'+m.seq;
+ const inTurn=()=>active&&!flying&&!ctx.closed&&!ctx.stale&&ctx.arcAim===aim&&key===id+'/'+m.round+'/'+m.seq;
  function pointGauge(){
   if(manual)meter.style.transform=gauge(id,aim,aim.v);
   else{
@@ -557,7 +573,19 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
  if(active&&meter){
   pointGauge();
   if(manual){
-   aid.querySelector('.arc-range').oninput=e=>{
+   const range=aid.querySelector('.arc-range');
+   let initial=null;
+   range.onpointerdown=e=>{
+    if(inTurn()&&e.isPrimary)initial={id:e.pointerId,v:aim.v};
+   };
+   range.onpointerup=e=>{if(initial?.id===e.pointerId)initial=null};
+   range.onpointercancel=e=>{
+    if(!initial||e.pointerId!==initial.id||!inTurn())return;
+    range.value=String(aim.v=initial.v);
+    initial=null;
+    pointGauge();
+   };
+   range.oninput=e=>{
     if(inTurn()){aim.v=Number(e.target.value);pointGauge()}
    };
   }else{
@@ -566,16 +594,48 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    meter.classList.add('arc-sweep');
   }
  }
+ const sweep=()=>manual?null:meter?.getAnimations?.()[0];
  const readMark=()=>{
-  const t=meter?.getAnimations?.()[0]?.effect.getComputedTiming().progress;
+  const t=sweep()?.effect.getComputedTiming().progress;
   return manual||t==null?aim.v:getValue(id,aim,t);
  };
- // Точность определяется началом касания, а не задержкой до события click.
+ const inside=(el,e)=>{
+  const r=el.getBoundingClientRect();
+  return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+ };
+ // Прицел останавливается сразу под пальцем. Отпускание за пределами
+ // кнопки снимает фиксацию, в том числе при неявном захвате на телефонах.
  const submit=aid.querySelector('.arc-throw');
- let pressed=null;
+ let pressed=null,cancelled=false;
  if(active&&submit){
-  submit.onpointerdown=e=>{if(inTurn()&&e.isPrimary)pressed=readMark()};
-  submit.onpointercancel=()=>{pressed=null};
+  submit.onpointerdown=e=>{
+   if(!inTurn()||!e.isPrimary||e.button>0||submit.disabled)return;
+   cancelled=false;
+   pressed={id:e.pointerId,v:readMark(),pos:aim.pos};
+   submit.setPointerCapture?.(e.pointerId);
+   const animation=sweep();
+   if(animation?.pause){
+    // WAAPI завершает паузу в следующем кадре. Сохраняем именно тот
+    // кадр, по которому определено значение, даже на медленном экране.
+    const time=animation.currentTime;
+    animation.pause();
+    if(time!=null)animation.currentTime=time;
+   }
+  };
+  const cancel=e=>{
+   if(!pressed||e&&e.pointerId!==pressed.id)return;
+   cancelled=!!e;
+   pressed=null;
+   sweep()?.play?.();
+  };
+  submit.onpointercancel=cancel;
+  submit.onlostpointercapture=e=>{if(!pressed?.released)cancel(e)};
+  submit.onpointerup=e=>{
+   if(!pressed||e.pointerId!==pressed.id)return;
+   if(!inside(submit,e)){cancel(e);return}
+   pressed.released=true;
+   sweep()?.play?.();
+  };
  }
  aid.onclick=e=>{
   const btn=e.target.closest('button[data-play]');
@@ -583,10 +643,12 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
   const code=btn.dataset.play;
   if(steer&&(code==='left'||code==='right')){steerTo(aim.pos+(code==='left'?-4:4));return}
   if(code!=='throw')return;
-  const v=e.detail===0?readMark():pressed??readMark();
+  if(e.detail>0&&cancelled)return;
+  const v=e.detail===0?readMark():pressed?.v??readMark();
+  const pos=e.detail===0?aim.pos:pressed?.pos??aim.pos;
   pressed=null;
   if(id==='darts'&&!second){aim.x=v;aim.v=12;redraw();return}
-  play(id==='hoops'?v:(id==='darts'?aim.x:aim.pos)+64*v);
+  play(id==='hoops'?v:(id==='darts'?aim.x:pos)+64*v);
  };
  if(steer&&active){
   const steerAt=e=>{
@@ -599,13 +661,26 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    const distance=263-clamp(y,iceY(63),iceY(0));
    steerTo(id==='curling'?32+(x-150)*148/(3*distance):(x-55)/3);
   };
-  table.onclick=steerAt;
+  let drag=null;
+  const endDrag=e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const initial=drag.pos;
+   drag=null;
+   if(!inTurn())return;
+   if(e.type==='pointerup'&&inside(table,e))steerAt(e);
+   else steerTo(initial);
+  };
+  // Синтетический click после pointerup иногда несёт начальные координаты.
+  table.onclick=e=>{if(!e.detail)steerAt(e)};
   table.onpointerdown=e=>{
-   if(!inTurn()||!e.isPrimary)return;
+   if(!inTurn()||!e.isPrimary||e.button>0||drag||pressed)return;
+   drag={id:e.pointerId,pos:aim.pos};
    table.setPointerCapture?.(e.pointerId);
+   table.addEventListener?.('lostpointercapture',endDrag,{once:true});
    steerAt(e);
   };
-  table.onpointermove=e=>{if(table.hasPointerCapture?.(e.pointerId))steerAt(e)};
+  table.onpointermove=e=>{if(drag?.id===e.pointerId)steerAt(e)};
+  table.onpointerup=table.onpointercancel=endDrag;
  }
  if(fresh&&m.shot&&!still&&table.animate){
   animateShot(table,m);
@@ -615,8 +690,15 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,redraw,fresh}){
    // следующую попытку. Отключение привязано к анимации, без таймеров.
    const controls=aid.querySelectorAll('button,input');
    flying=true;
+   const current=sweep();
+   current?.pause?.();
    controls.forEach(el=>el.disabled=true);
-   const unlock=()=>{flying=false;controls.forEach(el=>el.disabled=false)};
+   const unlock=()=>{
+    flying=false;
+    if(!inTurn()||submit?.isConnected===false)return;
+    current?.play?.();
+    controls.forEach(el=>el.disabled=false);
+   };
    motion.finished.then(unlock,unlock);
   }
  }

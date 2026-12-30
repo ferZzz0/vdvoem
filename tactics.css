@@ -96,10 +96,13 @@
   box-shadow:inset 0 3px 4px #30246238,inset 0 -2px #fff3;
 }
 #board.tk-amazons .tk-changed {box-shadow:inset 0 0 0 2px #a45430}
+#board.tk-amazons .tk-moved {box-shadow:inset 0 0 0 2px #81682f}
 #board.tk-amazons .tk-target {box-shadow:inset 0 0 0 2px #66519e33}
-#board.tk-amazons .tk-origin:not(.tk-changed):before {
-  content:"";width:20%;aspect-ratio:1;border:2px solid var(--tk-line);border-radius:50%;
-}
+#board.tk .tk-trace {z-index:3;filter:drop-shadow(0 1px #16265344)}
+#board.tk.tk-sliding .tk-trace {visibility:hidden}
+#board.tk-stairs .tk-moved {box-shadow:inset 0 0 0 2px #94712d,inset 0 -4px #94693947}
+#board.tk-stairs .tk-origin:not(.tk-changed,.tk-target) {--tk-bg:#fff3ce}
+#board.tk-fox .tk-target .tk-print {z-index:2}
 #arena #board.table.tk-previewed {--tk-travel:.02s}
 #arena #board.table.tk-fox {
   background:radial-gradient(#5d9c5326 1.5px,transparent 1.6px) center/14px 14px,linear-gradient(142deg,#d0f7a4,#a6dc80 40%,#87ce8a);
@@ -224,6 +227,15 @@
   box-shadow:0 0 0 1.5px #c0cff7,0 4px #7486c2,inset 0 2px #fff6;
 }
 :root[data-theme=night] #board.tk .tk-inlay {opacity:.45}
+:root[data-theme=night] #arena #board.table.tk-amazons {
+  --tk-start:#a397d1;--tk-latest:#e3c682;--tk-line:#fff8ce;
+}
+:root[data-theme=night] #board.tk-amazons .tk-changed {
+  --tk-bg:#dfac8f;box-shadow:inset 0 0 0 2px #854e36;
+}
+:root[data-theme=night] #board.tk-amazons .tk-route {
+  opacity:1;filter:drop-shadow(0 1px #32235e);
+}
 :root[data-theme=night] #arena #board.table.tk-stairs {
   --tk-light:#639c95;--tk-dark:#457f79;--tk-start:#879d86;--tk-latest:#dec981;
   background:linear-gradient(130deg,#326487,#264475);
@@ -235,7 +247,7 @@
   --tk-light:#3f4d75;--tk-stamp:#8999bd;--tk-stamp-line:#12244d;--tk-latest:#6d6485;
   background:repeating-linear-gradient(130deg,transparent 0 7px,#fff1 7px 12px),linear-gradient(130deg,#ac5963,#864965);
 }
-:root[data-theme=night] #board.tk-misere .tk-cell {box-shadow:inset 0 -4px #19284d4d,inset 0 2px #fff2}
+:root[data-theme=night] #board.tk-misere .tk-cell:not(.tk-last,.tk-loss) {box-shadow:inset 0 -4px #19284d4d,inset 0 2px #fff2}
 @keyframes tk-step {
   from {transform:translate(var(--dx,0),var(--dy,0)) scale(.9)}
   70% {transform:translate(0,-5%) scale(1.05)}
@@ -288,6 +300,7 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   html:not(.still) #board.tk-fresh .tk-sparks {animation:tk-spark .4s calc(var(--tk-travel) + .21s) both}
+  html:not(.still) #board.tk-fresh .tk-trace {animation:tk-reveal .18s var(--tk-travel) ease-out both}
   html:not(.still) #board.tk-fresh.tk-misere .tk-imprint {animation:tk-ring .33s .11s ease-out both}
   html:not(.still) #board.tk-fresh.tk-fox .tk-print {animation:tk-track .2s .06s ease-in both}
   html:not(.still) #board.tk-fresh.tk-fox .tk-caught {animation:tk-track .24s .31s ease-out both}

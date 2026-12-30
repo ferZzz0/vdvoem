@@ -299,8 +299,9 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     }
   }
   const valid=()=>active&&!ctx.closed&&key===m.round+'/'+m.seq&&field.isConnected;
-  const ready=now=>!document.hidden&&!ctx.stale&&now-state.heard<grace;
-  const inPlay=()=>valid()&&!m.finished&&!ctx.stale&&!document.hidden;
+  const awake=()=>!document.hidden&&!ctx.stale;
+  const ready=now=>awake()&&now-state.heard<grace;
+  const inPlay=()=>valid()&&!m.finished&&awake();
   const mine=s.bats[me];
   // После возврата из фона нужен ответ на новый снимок. Задержавшиеся
   // подтверждения предыдущего соединения не должны оживить бросок.
@@ -308,7 +309,10 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     state.sent.clear();state.heard=-Infinity;
     if(ctx.host&&state.waitingGoal)Object.assign(s,createRink(m),{bats:s.bats});
     state.waitingGoal=false;
-    if(document.hidden||ctx.stale)state.touch=null;
+    // После заморозки Safari может вообще не прислать pointerup. Не доигрываем
+    // оборванный взмах при возврате на страницу.
+    state.touch=null;
+    for(const b of s.bats){b.tx=b.x;b.ty=b.y;b.vx=b.vy=0}
     accumulator=0;view.dx=view.dy=0;history=[];
     trail.setAttribute('points','');core.setAttribute('points','');
   }
@@ -316,9 +320,12 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     if(document.hidden)pause();
     lastTime=performance.now();
   }
-  if(document.hidden||ctx.stale)pause();
+  if(!awake())pause();
   if(state.touch&&old!==state){
     const b=old.world.bats[me];
+    // Если палец остался на поле после гола, не переносим биту на старт.
+    mine.x=b.x;
+    mine.y=me?Math.min(b.y,H/2-GAP-4):Math.max(b.y,H/2+GAP+4);
     target(mine,me,b.tx,b.ty);
   }
   function coords(e){
@@ -438,17 +445,17 @@ export function render({m,ctx,table,aid,hint,send,goal}){
     // Если связь пропала раньше, возвращаем шайбу в центр без изменения счёта.
     if(ctx.host&&state.waitingGoal){
       const {serial,scorer,expires}=state.waitingGoal;
-      if(now>=expires||ctx.stale||document.hidden)pause();
+      if(now>=expires||!awake())pause();
       else if(state.acked>=serial){goal(scorer);return}
     }
-    if(!document.hidden&&!ctx.stale&&now-state.lastTx>=period){
+    if(awake()&&now-state.lastTx>=period){
       state.lastTx=now;
       state.sent.set(++state.seq,now);
       state.sent.delete(state.seq-Math.ceil(grace/period)-1);
       send({r:m.round,n:m.seq,s:state.seq,ack:state.rx,a:ctx.host?snapshot(s):[q(mine.tx),q(mine.ty)]});
       if(!valid())return;
     }
-    if(!document.hidden&&ready(now)&&!state.waitingGoal){
+    if(ready(now)&&!state.waitingGoal){
       accumulator+=dt;
       while(accumulator>=STEP){
         accumulator-=STEP;

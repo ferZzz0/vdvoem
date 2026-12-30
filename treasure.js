@@ -110,7 +110,7 @@ function tracks(m){
 const signed=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
 const names=['Коралл','Мята'];
 export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
- const legal=m.legal(),key=m.round+'/'+m.seq;
+ const legal=m.legal(),key=m.round+'/'+m.seq,viewer=ctx.local?m.turn:ctx.side^m.x;
  const stops=lock?[]:legal.filter(i=>!paths[i].some(j=>m.board[j]));
  table.className='table treasure'+(fresh?' tr-played':'')+(ctx.trDrop===key?' tr-dropped':'');
  table.onpointerdown=table.onpointermove=table.onpointerup=table.onpointercancel=null;
@@ -120,7 +120,8 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
   let kind='',body='',label='';
   if(p>=0){
    kind='tr-pirate tr-p'+p+(p===m.turn&&!m.finished?' tr-active':'')+(m.winner===(p^m.x)?' tr-won':'');
-   label='Пират '+names[p]+(p===m.turn&&!m.finished?', сейчас ходит':'');
+   label=(!ctx.local&&viewer===p?'Ваш пират ':'Пират ')+names[p]+(p===m.turn&&!m.finished?', сейчас ходит':'');
+   if(!ctx.local&&p===viewer&&!m.finished)kind+=' tr-me';
    body=icon(pirate[p]);
    if(last){
     kind+=' tr-land'+(m.loot<0?' tr-trap':'');
@@ -149,7 +150,7 @@ export function render({ctx,m,table,aid,hint,wait,lock,play,fresh}){
  aid.innerHTML='';
  const previous=m.repeat?m.turn:1-m.turn;
  const rival=ctx.training?'Бот':'Друг';
- const who=ctx.local?names[previous]:(ctx.side^m.x)===previous?'Вы':rival;
+ const who=ctx.local?names[previous]:viewer===previous?'Вы':rival;
  const report=who+' · '+(m.gain?labels[m.loot]+' '+signed(m.gain):'Ловушка без потерь');
  hint.textContent=m.finished?'Монеты · '+m.score.join(' : '):ctx.stale?'Восстанавливаем связь…':
   !m.seq?(wait?rival+' выбирает островок':'Нажмите на островок или перетащите пирата'):

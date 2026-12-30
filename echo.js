@@ -1,3 +1,5 @@
+import {watchPreview} from './puzzles.js';
+
 export const info={echo:['Эхо','На память','1–2 мин','Повторяйте вспышки кристаллов. Побеждает первый, кто наберёт 5 очков.',
  'Нажмите «Показать» и запомните, в каком порядке загораются кристаллы. Номер рядом с камнем показывает шаг серии. Один кристалл может вспыхнуть несколько раз подряд. После показа повторите серию. Ваши нажатия появятся внизу.',
  'Начальная серия состоит из трёх вспышек. Если всё верно, добавьте любую вспышку. Вы получите очко, а соперник увидит серию на одну вспышку длиннее. После шести вспышек добавлять ничего не нужно. Следующая серия начнётся с трёх.',
@@ -90,6 +92,7 @@ const facets='<path fill="#fff" d="M-27-33Q-26-26-20-25Q-26-24-27-17Q-28-24-34-2
 const icons=stones.map(s=>'<svg viewBox="-42 -40 84 82" aria-hidden="true">'+s+'</svg>');
 export function render({ctx,m,table,hint,wait,lock,play}){
  const key=keyOf(m),n=m.series.length,report=m.echoResult;
+ ctx.echo?.stopPreview?.();
  if(ctx.echo?.key!==key){
   clearTimeout(ctx.echo?.timer);
   ctx.echo={key,phase:'ready',at:0,light:-1,code:0,due:0,keyboard:false};
@@ -98,6 +101,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
  // При открытии правил сохраняем номер прерванной вспышки. Начинать
  // серию заново нельзя, иначе можно повторно подсмотреть все кристаллы.
  function pause(){
+  state.stopPreview?.();
   state.phase='ready';state.paused=true;state.light=-1;
  }
  if(ctx.stale&&state.phase==='show')pause();
@@ -124,7 +128,9 @@ export function render({ctx,m,table,hint,wait,lock,play}){
    button.disabled=!canType;
    const good=ready&&!resume&&report?.expected===i,bad=ready&&!resume&&report?.actual===i;
    const lit=show&&state.light===i;
-   const added=ready&&!resume&&report?.added===i;
+   // Добавленный камень входит в будущий ответ. Подтверждение видит
+   // только отправитель на своём телефоне, пока ждёт хода друга.
+   const added=wait&&!m.finished&&ready&&!resume&&report?.added===i;
    button.className='echo-gem'+(lit?' echo-lit':'')+(good?' echo-good':bad?' echo-bad':added?' echo-added':'');
    button.setAttribute('data-step',lit?String(state.at+1):'');
    button.setAttribute('aria-label',names[i]+(good?', правильный кристалл':bad?', ошибка':added?', добавлен':lit?', вспышка '+(state.at+1):''));
@@ -151,12 +157,15 @@ export function render({ctx,m,table,hint,wait,lock,play}){
  // Показ начинается по кнопке, когда телефон уже у следующего игрока.
  // Время вспышек и незавершённый ввод остаются только на этом устройстве.
  function schedule(ms){
+  if(!state.stopPreview)watchPreview(state,()=>{
+   if(active()&&state.phase==='show'){pause();update()}
+  });
   state.due=Date.now()+ms;
   state.timer=setTimeout(flash,ms);
  }
  function flash(){
   state.timer=null;
-  if(!active()||state.phase!=='show')return;
+  if(!active()||state.phase!=='show'){state.stopPreview?.();return}
   if(document.hidden||document.querySelector('dialog[open]')){
    pause();update();return;
   }
@@ -164,6 +173,7 @@ export function render({ctx,m,table,hint,wait,lock,play}){
    state.light=-1;
    state.at++;
    if(state.at===n){
+    state.stopPreview?.();
     state.at=0;state.phase='type';update();
     if(state.keyboard)buttons[0].focus({preventScroll:true});
     return;
